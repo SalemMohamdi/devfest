@@ -1,104 +1,141 @@
-"""Step 2 - deep checks on transactions_hourly_train.csv vs banks.csv (launch dates, gaps, dupes, nulls, outliers)."""
-import sys
+"""Describe temporal behavior on the active hourly grid produced by ml.clean."""
+import argparse
 from pathlib import Path
+
 import pandas as pd
-import numpy as np
 
-pd.set_option("display.width", 250)
-pd.set_option("display.max_columns", 50)
-DATA = Path(sys.argv[1])
+RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
+SERIES = ["bank_id", "channel"]
+DAYS = ["Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim."]
+LAGS = (1, 24, 168, 336, 672)
 
-tx = pd.read_csv(DATA / "transactions_hourly_train.csv")
-banks = pd.read_csv(DATA / "banks.csv")
 
-print("== timestamp formats")
-print(tx.timestamp_hour.str.len().value_counts())
-print("non +01:00 offsets:", (~tx.timestamp_hour.str.endswith("+01:00")).sum())
-bad_minutes = ~tx.timestamp_hour.str.slice(13, 19).eq(":00:00")
-print("timestamps not on the hour:", bad_minutes.sum())
-tx["ts"] = pd.to_datetime(tx.timestamp_hour, format="ISO8601")
-print("min", tx.ts.min(), "max", tx.ts.max(), "distinct hours", tx.ts.nunique())
-full = pd.date_range(tx.ts.min(), tx.ts.max(), freq="h")
-print("expected hours", len(full), "missing hours globally", len(full.difference(tx.ts.unique())))
+def summarize(groups):
+    result = groups.agg(active_rows="size", observed_rows="count", mean_tx="mean")
+    result["coverage"] = result.observed_rows / result.active_rows
+    return result
 
-print("\n== duplicates")
-key = ["timestamp_hour", "bank_id", "channel"]
-print("full-row dupes", tx.duplicated().sum(), "| key dupes", tx.duplicated(key).sum())
-kd = tx[tx.duplicated(key, keep=False)].sort_values(key)
-print("key-dupes that differ in values:", (kd.groupby(key).nunique(dropna=False).max(axis=1) > 1).sum())
-print(kd.head(6).to_string())
-print("dupes by bank/channel:\n", tx[tx.duplicated(key)].groupby(["bank_id", "channel"]).size())
 
-tx = tx.drop_duplicates(key)
+def analyze_seasonality(frame, calendar):
+    tx = frame[["ts", *SERIES, "tx_count"]].sort_values([*SERIES, "ts"]).copy()
+    tx["hour"] = tx.ts.dt.hour
+    tx["weekday"] = tx.ts.dt.day_of_week
+    series = tx.groupby(SERIES, observed=True).tx_count
+    series_mean = series.transform("mean")
+    tx["relative_to_series_mean"] = tx.tx_count / series_mean.where(series_mean.gt(0))
 
-print("\n== rows per bank x channel (after dedupe) and first/last timestamps")
-g = tx.groupby(["bank_id", "channel"]).agg(rows=("ts", "size"), first=("ts", "min"), last=("ts", "max"),
-                                          zeros=("tx_count", lambda s: (s == 0).sum()),
-                                          nulls=("tx_count", lambda s: s.isna().sum()),
-                                          mean=("tx_count", "mean"), maxv=("tx_count", "max"))
-print(g.to_string())
-print("total combos:", len(g), "| expected full rows per combo:", len(full))
+    date = tx.ts.dt.strftime("%Y-%m-%d")
+    month = tx.ts.dt.strftime("%Y-%m")
+    week = tx.ts.dt.strftime("%G-W%V")
+    grouped_hours = tx.groupby("ts").tx_count
+    complete = grouped_hours.count().eq(grouped_hours.size())
+    profiles = {}
+    for name, key in (("daily", date), ("weekly", week), ("monthly", month)):
+        grouped = tx.groupby(key).tx_count
+        profile = summarize(grouped)
+        profile["observed_tx_total"] = grouped.sum(min_count=1)
+        granularity = {"daily": "%Y-%m-%d", "weekly": "%G-W%V", "monthly": "%Y-%m"}[name]
+        complete_network = complete.groupby(complete.index.strftime(granularity)).agg(["sum", "size"])
+        profile["network_hours_complete"] = complete_network["sum"]
+        profile["network_hours_active"] = complete_network["size"]
+        profiles[name] = profile.rename_axis({"daily": "date", "weekly": "iso_week", "monthly": "month"}[name])
 
-print("\n== launch dates vs data")
-for _, b in banks.iterrows():
-    for ch in ["TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"]:
-        launch = pd.Timestamp(b[f"launch_{ch}"])
-        sub = tx[(tx.bank_id == b.bank_id) & (tx.channel == ch)]
-        before = sub[sub.ts < launch]
-        nz_before = before[before.tx_count.fillna(0) > 0]
-        if launch > tx.ts.min() or len(before):
-            print(f"{b.bank_id} {ch}: launch {launch} | rows before launch {len(before)} | nonzero before {len(nz_before)} | first nonzero {sub[sub.tx_count>0].ts.min()}")
+    cells = summarize(tx.groupby(["weekday", "hour"]).tx_count)
+    cells["mean_relative_to_series"] = tx.groupby(["weekday", "hour"]).relative_to_series_mean.mean()
+    groups = tx.groupby(["channel", "hour"], observed=True)
+    channel_hour = summarize(groups.tx_count)
+    channel_hour["mean_relative_to_series"] = groups.relative_to_series_mean.mean()
+    bank_hour = summarize(tx.groupby(["bank_id", "hour"], observed=True).tx_count)
+    hourly = summarize(tx.groupby("hour").tx_count)
+    weekday = summarize(tx.groupby("weekday").tx_count)
+    day_of_month = summarize(tx.groupby(tx.ts.dt.day).tx_count).rename_axis("day_of_month")
 
-print("\n== null rows pattern")
-nul = tx[tx.tx_count.isna()]
-print("null rows by bank/channel:\n", nul.groupby(["bank_id", "channel"]).size())
-nul_sorted = nul.sort_values(["bank_id", "channel", "ts"])
-runs = (nul_sorted.groupby(["bank_id", "channel"]).ts.diff() != pd.Timedelta("1h")).cumsum()
-rl = nul_sorted.groupby(runs).agg(bank=("bank_id", "first"), ch=("channel", "first"), start=("ts", "min"), n=("ts", "size"))
-print("null runs: count", len(rl), "length distribution:\n", rl.n.describe())
-print(rl.sort_values("n", ascending=False).head(5).to_string())
+    rows = []
+    for (bank, channel), group in tx.groupby(SERIES, observed=True):
+        y = group.tx_count
+        for lag in LAGS:
+            lagged = y.shift(lag)
+            paired = y.notna() & lagged.notna()
+            corr = y.corr(lagged) if paired.sum() >= 2 and y[paired].nunique() > 1 and lagged[paired].nunique() > 1 else None
+            rows.append((bank, channel, lag, int(paired.sum()), corr))
+    correlations = pd.DataFrame(rows, columns=[*SERIES, "lag_hours", "pairs", "pearson_r"])
 
-print("\n== missing (bank,channel,hour) rows after launch")
-for (bk, ch), sub in tx.groupby(["bank_id", "channel"]):
-    launch = pd.Timestamp(banks.set_index("bank_id").loc[bk, f"launch_{ch}"])
-    exp = full[full >= launch]
-    miss = exp.difference(sub.ts)
-    if len(miss):
-        print(bk, ch, "missing hours:", len(miss), "e.g.", list(miss[:3]))
+    comparable = tx[tx.ts.dt.month.le(10)].assign(year=lambda data: data.ts.dt.year)
+    season_stability = summarize(comparable.groupby(["year", "weekday", "hour"]).tx_count)
+    year_mean = comparable.groupby("year").tx_count.mean()
+    season_stability["mean_relative_to_year"] = season_stability.mean_tx / season_stability.index.get_level_values("year").map(year_mean)
+    ramadan = pd.Series(False, index=tx.index)
+    periods = calendar.loc[calendar.category.eq("Ramadan"), ["start_datetime", "end_datetime"]]
+    for start, end in periods.itertuples(index=False, name=None):
+        ramadan |= tx.ts.between(pd.Timestamp(start), pd.Timestamp(end))
+    ramadan_profile = summarize(tx.groupby([ramadan.rename("ramadan"), "hour"]).tx_count)
+    return {**profiles, "hour": hourly, "weekday": weekday, "day_of_month": day_of_month,
+            "hour_weekday": cells, "channel_hour": channel_hour, "bank_hour": bank_hour,
+            "lag_correlations": correlations, "year_hour_weekday": season_stability, "ramadan_hour": ramadan_profile}
 
-print("\n== consistency checks")
-ok = tx.dropna(subset=["tx_count"])
-print("tx != approved+declined:", (ok.tx_count != ok.approved_count + ok.declined_count).sum())
-print("negative values:", (ok[["tx_count", "approved_count", "declined_count", "amount_dzd"]] < 0).sum().to_dict())
-print("non-integer tx_count:", (ok.tx_count % 1 != 0).sum())
-print("amount>0 when approved==0:", ((ok.approved_count == 0) & (ok.amount_dzd > 0)).sum())
-ok = ok.assign(decl_rate=ok.declined_count / ok.tx_count.replace(0, np.nan),
-               avg_ticket=ok.amount_dzd / ok.approved_count.replace(0, np.nan))
-print("decline rate by channel:\n", ok.groupby("channel").decl_rate.describe()[["mean", "min", "max"]])
-print("avg ticket DZD by channel:\n", ok.groupby("channel").avg_ticket.median())
 
-print("\n== outliers: robust z vs same bank/channel/hour-of-week median")
-ok = ok.assign(how=ok.ts.dt.dayofweek * 24 + ok.ts.dt.hour)
-med = ok.groupby(["bank_id", "channel", "how"]).tx_count.transform("median")
-ratio = ok.tx_count / med.replace(0, np.nan)
-print("ratio quantiles:", ratio.quantile([0.001, 0.01, 0.5, 0.99, 0.999]).round(2).to_dict())
-print("ratio > 5:", (ratio > 5).sum(), "| ratio < 0.2 (non-night):", ((ratio < 0.2) & (med > 50)).sum())
-print(ok[ratio > 5].sort_values("tx_count", ascending=False).head(8)[["timestamp_hour", "bank_id", "channel", "tx_count"]].to_string())
+def plots(tables, output):
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ModuleNotFoundError as exc:
+        if exc.name != "matplotlib":
+            raise
+        print("PNG indisponibles. Les données des graphiques sont disponibles en CSV.")
+        return
 
-print("\n== aggregate patterns (all banks)")
-tot = ok.groupby("ts").tx_count.sum()
-print("total per hour: mean", round(tot.mean()), "max", tot.max(), "at", tot.idxmax())
-print("mean by hour of day:\n", tot.groupby(tot.index.hour).mean().round(0).to_dict())
-print("mean by weekday (0=Mon):\n", tot.groupby(tot.index.dayofweek).mean().round(0).to_dict())
-monthly = tot.resample("MS").mean().round(0)
-print("monthly mean/hour:\n", monthly.to_string())
-print("day of month mean:\n", tot.groupby(tot.index.day).mean().round(0).to_dict())
+    matrix = tables["hour_weekday"].mean_tx.unstack("hour")
+    fig, ax = plt.subplots(figsize=(12, 4.2), layout="constrained")
+    image = ax.imshow(matrix, aspect="auto", cmap="YlGnBu", interpolation="nearest")
+    ax.set(xticks=range(24), yticks=range(7), yticklabels=DAYS, xlabel="Heure locale (UTC+01)",
+           title="Volume moyen par série et par heure observée")
+    fig.colorbar(image, ax=ax, label="Transactions par heure-série observée")
+    fig.savefig(output / "02_heatmap_hour_weekday.png", dpi=155)
+    plt.close(fig)
 
-print("\n== peak hour per bank vs capacity (sum of channels)")
-bh = ok.groupby(["bank_id", "ts"]).tx_count.sum()
-cap = banks.set_index("bank_id").capacity_tx_per_hour
-mx = bh.groupby(level=0).max()
-p99 = bh.groupby(level=0).quantile(0.99)
-print(pd.DataFrame({"max": mx, "p99": p99, "capacity": cap, "max/cap": (mx / cap).round(2),
-                    "hours>=80%cap": bh.groupby(level=0).apply(lambda s: (s >= 0.8 * cap[s.name]).sum()),
-                    "hours>cap": bh.groupby(level=0).apply(lambda s: (s > cap[s.name]).sum())}).to_string())
+    monthly = tables["monthly"]
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(11, 6), sharex=True, layout="constrained",
+                                       gridspec_kw={"height_ratios": [3, 1]})
+    top.plot(monthly.index, monthly.observed_tx_total / 1e6, marker="o", color="#154c67")
+    top.set(title="Volumes mensuels observés et couverture", ylabel="Millions de transactions")
+    bottom.plot(monthly.index, monthly.coverage * 100, color="#ae4927", marker=".")
+    bottom.set(ylabel="Couverture (%)", xlabel="Mois")
+    for axis in (top, bottom):
+        axis.grid(axis="y", alpha=.25)
+    bottom.tick_params(axis="x", rotation=45)
+    fig.savefig(output / "02_monthly_volume.png", dpi=155)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(10, 5), layout="constrained")
+    for name, rows in tables["channel_hour"].groupby(level="channel", observed=True):
+        ax.plot(rows.index.get_level_values("hour"), rows.mean_relative_to_series, label=name)
+    ax.axhline(1, color="grey", linestyle=":", linewidth=1)
+    ax.set(xticks=range(0, 24, 2), xlabel="Heure locale (UTC+01)", ylabel="Volume / moyenne de la série",
+           title="Profils horaires des canaux à échelle comparable")
+    ax.legend(ncols=3)
+    ax.grid(alpha=.2)
+    fig.savefig(output / "02_channel_profiles.png", dpi=155)
+    plt.close(fig)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("raw_dir", nargs="?", default=RAW_DIR, type=Path)
+    parser.add_argument("--output-dir", type=Path)
+    args = parser.parse_args()
+    processed = args.raw_dir.parent / "processed"
+    output = args.output_dir or processed / "eda"
+    frame = pd.read_parquet(processed / "tx_clean.parquet")
+    calendar = pd.read_csv(args.raw_dir / "calendar_events.csv", encoding="utf-8")
+    tables = analyze_seasonality(frame, calendar)
+    output.mkdir(parents=True, exist_ok=True)
+    for key, value in tables.items():
+        value.to_csv(output / f"02_{key}.csv", index=not isinstance(value.index, pd.RangeIndex))
+    plots(tables, output)
+    print(tables["weekday"].round(3).to_string())
+    print(tables["monthly"].tail(3).round(4).to_string())
+
+
+if __name__ == "__main__":
+    main()
