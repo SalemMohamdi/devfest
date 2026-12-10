@@ -178,5 +178,80 @@
         "false_alarm_rate": 0.40540540540540543
       }
     }
+  },
+  "release": {
+    "trained_through": "2026-10-31T23:00:00+01:00",
+    "n_events": 39,
+    "by_type": {
+      "billetterie_en_ligne": {
+        "factor": 1.511786587898124,
+        "q25": 1.4339643955222665,
+        "q75": 1.757475855643971,
+        "n_events": 4
+      },
+      "campagne_de_factures": {
+        "factor": 1.089510416559547,
+        "q25": 0.99690311726857,
+        "q75": 1.2789778078607483,
+        "n_events": 8
+      },
+      "campagne_de_souscription": {
+        "factor": 1.3760506368586947,
+        "q25": 1.1735211875912381,
+        "q75": 1.6050961316670138,
+        "n_events": 6
+      },
+      "maintenance_ou_incident_planifie": {
+        "factor": 0.33645777101634194,
+        "q25": 0.28994776676260525,
+        "q75": 0.3486100676183321,
+        "n_events": 5
+      },
+      "mise_en_service_d_un_service_numerique": {
+        "factor": 1.2408245022629993,
+        "q25": 1.1767296210063187,
+        "q75": 1.385819386531714,
+        "n_events": 4
+      },
+      "promotion_commercant": {
+        "factor": 1.1609521262369618,
+        "q25": 0.9666627393408816,
+        "q75": 1.2020334615824622,
+        "n_events": 7
+      },
+      "tranche_aadl": {
+        "factor": 1.4697618810401514,
+        "q25": 1.4315704643900473,
+        "q75": 1.5208966298277815,
+        "n_events": 5
+      }
+    },
+    "by_impact": {
+      "faible": {
+        "factor": 1.1534384332008951,
+        "q25": 1.1087770939256087,
+        "q75": 1.2031319588569451,
+        "n_events": 9
+      },
+      "moyen": {
+        "factor": 1.0884539754438909,
+        "q25": 0.8325821090426122,
+        "q75": 1.292120597710539,
+        "n_events": 18
+      },
+      "eleve": {
+        "factor": 1.4940468519976369,
+        "q25": 1.1915934824451335,
+        "q75": 1.605571499129778,
+        "n_events": 12
+      }
+    },
+    "source_sha256": {
+      "tx_clean": "9be88aa00c77c627ab8437236d65103713d2e88686b29f4074a014798b4631a4",
+      "banks": "3e244bffafff5d6be76d34f4870ee43c31b4fab6bd1542d04542bf1d435c9675",
+      "calendar_events": "462e43fbecb69ba328352fa72614abb0988b671447910d8e171ef5551a533ee6",
+      "declared_events": "93b374c20bc42d04f226eecdfdfa75c97044cd91086ba1d3b322ecad0b1d2cf3",
+      "event_audit_log": "4542fcb38bbb3ce8eff5e331980ba4f06d9cb9a1c5e76e9c1b935fa9eb442684"
+    }
   }
 }

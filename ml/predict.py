@@ -5,14 +5,15 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from ml.config import CHANNELS, FORECAST_DECIMALS, HORIZONS, KEY, ML4_REPORTS, MODELS, PEAK_MIN_VOLUME, PEAK_PCT, TZ
+from ml.config import ARTIFACTS, CHANNELS, FORECAST_DECIMALS, HORIZONS, KEY, ML4_REPORTS, MODELS, PEAK_MIN_VOLUME, PEAK_PCT, TZ
 from ml.bands import band_metadata, bounds, load_bands
 from ml.clean import sha256
 from ml.events import EVENT_COLUMNS, EventHistory, build_event_matrix
 from ml.features import add_trends, build_inference_features, to_volume
-from ml.uplift import UPLIFT_FILE, declared_factors
+from ml.selection import json_fingerprint, selected_horizons, serving_metrics
+from ml.uplift import UPLIFT_FILE, declared_factors, historical_uplift
 
-MODEL_VERSION = "ml7_lightgbm_with_seasonal_fallback"
+MODEL_VERSION = "ml9_per_horizon_selection"
 MODEL_DIRECTORY = ML4_REPORTS / "final_optimization"
 HOURS_PER_WEEK = 168
 NORMAL_WEEKS = (1, 2, 3, 4)
@@ -176,7 +177,8 @@ def seasonal_forecast(
 
 @lru_cache(maxsize=4)
 def _read_uplift(path, signature):
-    return json.loads(path.read_text(encoding="utf-8")), sha256(path)
+    table = json.loads(path.read_text(encoding="utf-8"))
+    return table, json_fingerprint(historical_uplift(table))
 
 
 @lru_cache(maxsize=12)
@@ -191,23 +193,36 @@ def _load_booster(path, signature, expected_hash):
     return lgb.Booster(model_file=str(path))
 
 
+def _load_selected(directory, policy, checksums):
+    models = {}
+    for horizon in sorted(policy.intersection(HORIZONS)):
+        path = directory / f"model_h{horizon}.txt"
+        expected = checksums.get(str(horizon))
+        if expected and path.is_file():
+            model = _load_booster(path, path.stat().st_mtime_ns, expected)
+            if model is not None:
+                models[horizon] = model
+    return models
+
+
 def _artifacts(origin):
     try:
         table, uplift_hash = _read_uplift(UPLIFT_FILE, UPLIFT_FILE.stat().st_mtime_ns)
     except FileNotFoundError:
         return None, {}, False
     current = band_metadata()
+    quantiles_hash = json_fingerprint(current)
+    policy = selected_horizons(quantiles_hash)
+    release = serving_metrics(quantiles_hash).get("release")
+    if release and origin >= pd.Timestamp(release["trained_through"]):
+        final_table = table.get("release")
+        if (final_table and release.get("quantiles_sha256") == quantiles_hash
+                and json_fingerprint(final_table) == release.get("uplift_sha256")):
+            checksums = {h: model["sha256"] for h, model in release["models"].items()}
+            return final_table, _load_selected(ARTIFACTS, policy, checksums), True
     compatible = (current.get("uplift_sha256") == uplift_hash
                   and origin >= pd.Timestamp(current["calibrated_through"]))
-    models = {}
-    if compatible:
-        for horizon in HORIZONS:
-            path = MODEL_DIRECTORY / f"model_h{horizon}.txt"
-            expected = current.get("optimized_model_sha256", {}).get(str(horizon))
-            if expected and path.is_file():
-                model = _load_booster(path, path.stat().st_mtime_ns, expected)
-                if model is not None:
-                    models[horizon] = model
+    models = _load_selected(MODEL_DIRECTORY, policy, current.get("optimized_model_sha256", {})) if compatible else {}
     return table, models, compatible
 
 

@@ -11,7 +11,6 @@ from time import perf_counter
 
 import lightgbm as lgb
 import numpy as np
-import optuna
 import pandas as pd
 
 from ml.capacity_backtest import (
@@ -121,6 +120,8 @@ def suggested_parameters(trial):
 
 
 def run_search(folds, settings, horizon):
+    import optuna
+
     study = optuna.create_study(
         direction="minimize", sampler=optuna.samplers.TPESampler(seed=SEED + horizon, n_startup_trials=4),
         pruner=optuna.pruners.MedianPruner(n_startup_trials=3, n_warmup_steps=0, n_min_trials=3),
@@ -182,6 +183,8 @@ def baseline_validation(tx, horizon, expected_folds):
 
 
 def run_horizon(horizon):
+    import optuna
+
     started = perf_counter()
     fingerprints = snapshot_hashes()
     _, originals, _ = _load_models()

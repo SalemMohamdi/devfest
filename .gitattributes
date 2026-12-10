@@ -9,3 +9,6 @@
 *.png binary
 *.jpg binary
 *.ico binary
+
+# Keep the exact LightGBM serialization used by the release checksums.
+ml/artifacts/model_h*.txt binary

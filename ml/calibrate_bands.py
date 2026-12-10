@@ -13,8 +13,9 @@ from ml.config import BAND_QUANTILES, FORECAST_DECIMALS, HORIZONS, KEY, MODELS, 
 from ml.evaluate import _baseline_block
 from ml.features import add_context, add_trends, build_features, to_volume
 from ml.predict import MODEL_DIRECTORY
+from ml.selection import json_fingerprint
 from ml.train import read_inputs, snapshot_hashes
-from ml.uplift import UPLIFT_FILE, declared_factors
+from ml.uplift import UPLIFT_FILE, declared_factors, historical_uplift
 
 
 def replay(tx, banks, events, models, uplift, lookup, start, end):
@@ -38,11 +39,16 @@ def replay(tx, banks, events, models, uplift, lookup, start, end):
             grid = lookup[horizon].reindex(pd.MultiIndex.from_frame(group[KEY])).reset_index(drop=True)
             context = add_trends(add_context(grid, events, banks, group.as_of, horizon))
             baseline = context.lag_168.fillna(context.lag_336).fillna(context.lag_504)
+            normal = context.normal.copy()
             if baseline.isna().any():
                 missing = group.loc[baseline.isna()]
                 fallback = _baseline_block(tx, banks, pd.DatetimeIndex(missing.as_of.unique()))
-                fallback = fallback.set_index(["as_of", *KEY]).baseline
-                baseline.loc[missing.index] = fallback.reindex(pd.MultiIndex.from_frame(missing[["as_of", *KEY]])).to_numpy()
+                fallback = fallback.set_index(["as_of", *KEY]).reindex(pd.MultiIndex.from_frame(missing[["as_of", *KEY]]))
+                baseline.loc[missing.index] = fallback.baseline.to_numpy()
+                normal.loc[missing.index] = normal.loc[missing.index].fillna(
+                    pd.Series(fallback.normal.to_numpy(), index=missing.index)
+                )
+            group["normal"] = normal
             group["seasonal_naive"] = baseline
             factor = declared_factors(group, events, group.as_of, uplift).factor
             group["declared_effect"] = factor.ne(1)
@@ -60,8 +66,8 @@ def main():
     hashes = snapshot_hashes()
     tx, banks, events = read_inputs(TEST_END)
     models = {h: lgb.Booster(model_file=str(MODEL_DIRECTORY / f"model_h{h}.txt")) for h in HORIZONS}
-    uplift_hash = sha256(UPLIFT_FILE)
-    uplift = json.loads(UPLIFT_FILE.read_text(encoding="utf-8"))
+    uplift = historical_uplift(json.loads(UPLIFT_FILE.read_text(encoding="utf-8")))
+    uplift_hash = json_fingerprint(uplift)
     if uplift["source_sha256"] != hashes:
         raise ValueError("The declared-effect table uses a different data snapshot")
     lookup = {h: build_features(tx, h).set_index(KEY, drop=False) for h in HORIZONS}
@@ -106,7 +112,9 @@ def main():
     score = terminal_rows.groupby("horizon")[["observed", "baseline_error", "model_error"]].sum()
     terminal_wape = score[["baseline_error", "model_error"]].div(score.observed, axis=0)
     print(terminal_wape.to_string(), flush=True)
-    if hashes != snapshot_hashes() or uplift_hash != sha256(UPLIFT_FILE):
+    if hashes != snapshot_hashes() or uplift_hash != json_fingerprint(
+        historical_uplift(json.loads(UPLIFT_FILE.read_text(encoding="utf-8")))
+    ):
         raise RuntimeError("Input snapshot changed")
     payload = {"calibrated_through": VALID_END.isoformat(), "residual": "log1p_observed_minus_log1p_forecast",
                "quantile_levels": list(BAND_QUANTILES), "origin_step_hours": 17, "source_sha256": hashes,
@@ -122,7 +130,7 @@ def main():
                                           "optimized_lightgbm": float(row.model_error)}
                                  for h, row in terminal_wape.iterrows()}}
     staged = Path(str(BAND_FILE) + ".tmp")
-    staged.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    staged.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     staged.replace(BAND_FILE)
 
 

@@ -310,3 +310,25 @@ Le facteur s’applique uniquement à la banque et aux canaux visés, avec le st
 Les bandes ont été recalibrées en juin avec la correction ML‑6 active. Sur juillet–octobre, LightGBM atteint **83,01 %, 82,18 % et 82,59 %** de couverture globale. Pour les seuls points corrigés par ML‑6, la couverture est **64,44 %, 72,28 % et 73,88 %**, avec 90, 1 937 et 11 936 points. Sur les heures terminales du même rejeu, sa WAPE est 17,60 %, 18,68 % et 19,75 %, contre 27,81 %, 28,59 % et 28,66 % pour le saisonnier corrigé.
 
 Le rejeu d’une origine avec l’audit reproduit les 4 200 prévisions du moteur de bout en bout. Le service backend a servi 840 points pour BNK_01. Un événement de billetterie de test augmente de 51,18 % trois heures ECOMMERCE, avec une fourchette de 43,40 % à 75,75 %. En attente, il agit seulement sur le scénario. La suite ML/API a exécuté **154 tests** sur une base SQLite isolée. Les fonctions M1 sont disponibles pour BE‑11, qui expose le scénario et les explications sur la route HTTP.
+
+## ML‑8 · Sélection du moteur par horizon
+
+`python -m ml.select_models` rejoue **164 origines** espacées de 17 heures. Pour chaque horizon, les deux moteurs sont évalués aux mêmes échéances terminales observées. La correction des événements déclarés ML‑6 s’applique aux deux moteurs. LightGBM est sélectionné uniquement quand sa WAPE est strictement inférieure à celle de la baseline. `forecast()` lit la décision dans `ml/artifacts/metrics.json` et vérifie que les bandes et les boosters correspondent aux artefacts évalués. Une égalité ou une sélection indisponible renvoie au moteur saisonnier.
+
+| Horizon | Points observés | WAPE baseline | WAPE LightGBM | Moteur retenu | Couverture sélectionnée, au point terminal |
+|---|---:|---:|---:|---|---:|
+| +1 h | 4 090 | 27,81 % | 17,60 % | LightGBM | 83,01 % |
+| +24 h | 4 085 | 28,59 % | 18,68 % | LightGBM | 81,81 % |
+| +168 h | 4 075 | 28,66 % | 19,75 % | LightGBM | 81,87 % |
+
+À +168 h, le rappel des pics est de 8,70 % pour LightGBM et de 15,42 % pour la baseline. La sélection porte sur l’erreur de volume. Les scores de juillet à octobre décrivent le rejeu déjà consulté. La sélection rétrospective est commune à ce rejeu. Novembre reste réservé. Le rapport ML‑4 a été conservé dans `data/processed/ml4/benchmark_metrics.json`.
+
+L’endpoint authentifié `/api/model/metrics` a renvoyé les trois décisions et le service de prévision a calculé les 840 points de BNK_01 avec ces décisions. Les empreintes des fichiers JSON sont calculées sur leur contenu pour rester stables entre les fins de lignes Windows et LF. **231 tests ont réussi** sur une base isolée. Les boosters évalués proviennent encore du dossier expérimental. Le réentraînement et le conditionnement de livraison relèvent de ML‑9.
+
+## ML‑9 · Modèles livrables pour la démonstration
+
+`python -m ml.refit` réentraîne les recettes figées puis publie la livraison locale. Les trois modèles utilisent **380 248 lignes admissibles par horizon**. Les données vont jusqu’au **31 octobre 2026 à 23 h, heure d’Alger**. Les volumes manquants, les cibles annotées comme incidents ou maintenances et les heures d’événements déclarés approuvés sont exclus de l’apprentissage. Les recettes gardent la perte asymétrique ×1,25 à +1 h (417 itérations), la perte asymétrique ×1,5 à +24 h (420 itérations) et L1 à +168 h (412 itérations). Les trois modèles ont été rechargés et leurs prévisions de contrôle reproduites.
+
+Les fichiers à synchroniser sont `ml/artifacts/model_h1.txt`, `model_h24.txt`, `model_h168.txt`, `metrics.json`, `quantiles.json` et `uplift.json`. Les trois fichiers modèle sont versionnés sans conversion de fins de lignes pour préserver leur empreinte. Le moteur charge les modèles finaux à partir de la date de clôture du réentraînement. Les replays antérieurs utilisent les modèles expérimentaux vérifiés s’ils sont disponibles, ou la baseline avec la correction historique. La table livrée ML‑6 est réestimée sur **39 événements approuvés**.
+
+Les bandes sont transférées depuis la calibration hors échantillon de juin. Les WAPE et couvertures historiques de `metrics.json` restent celles de ML‑8. La livraison n’a pas de score mesuré sur novembre. Après récupération du dépôt et installation des dépendances, les membres de l’équipe chargent les modèles directement. Une base de démo fraîche peut être initialisée avec `python -m backend.scripts.seed`.

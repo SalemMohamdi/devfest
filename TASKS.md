@@ -62,7 +62,7 @@
 - [x] ML-5 [P1] Quantiles résiduels juin par horizon × canal, bandes branchées dans `ml.predict.forecast()` pour la baseline, quantiles LightGBM exportés séparément. Rejeu juillet–octobre sur 686 095 points par moteur. **151 tests réussis**.
 - [x] ML-6 [P0] `uplift.py` et `uplift.json` générés à partir de 27 événements approuvés. Sept types avec médiane, q25, q75 et repli par impact. Rejeu des heures affectées et **152 tests réussis**.
 - [x] ML-7 [P0] LightGBM et repli saisonnier branchés sur `forecast()`, effet des déclarations isolé par banque et canal, scénario et contrefactuel dans le contrat M1. Bandes recalibrées avec ML‑6. Parité sur 4 200 points, service vérifié sur 840 points, **154 tests réussis** sur une base isolée.
-- [ ] ML-8 [P1] Per-horizon model selection (`selected` in metrics.json)
+- [x] ML-8 [P1] `metrics.json` sélectionne LightGBM aux trois horizons sur le rejeu commun de 164 origines. Sélection lue par `forecast()`, repli testé en cas d’égalité ou de référence périmée. API des métriques vérifiée et **231 tests réussis**.
 
 **M2 — Backend**
 - [x] BE-6 [P0] Events CRUD + validation rules + audit service
