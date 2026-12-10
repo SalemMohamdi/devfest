@@ -1,0 +1,17 @@
+user_id,role,bank_id,full_name,email,created_at
+USR_ADM_00,administrateur_central,,Supervision Centrale SATIM,admin.central@satim-sim.dz,2024-12-01T08:00:00+01:00
+USR_B01_ADM,administrateur_banque,BNK_01,Admin Monétique BNK_01,admin.bnk_01@banque-sim.dz,2024-12-05T09:00:00+01:00
+USR_B01_U01,utilisateur_banque,BNK_01,Opérateur Exploitation 1 BNK_01,op1.bnk_01@banque-sim.dz,2024-12-10T09:00:00+01:00
+USR_B01_U02,utilisateur_banque,BNK_01,Opérateur Exploitation 2 BNK_01,op2.bnk_01@banque-sim.dz,2024-12-10T09:00:00+01:00
+USR_B02_ADM,administrateur_banque,BNK_02,Admin Monétique BNK_02,admin.bnk_02@banque-sim.dz,2024-12-05T09:00:00+01:00
+USR_B02_U01,utilisateur_banque,BNK_02,Opérateur Exploitation 1 BNK_02,op1.bnk_02@banque-sim.dz,2024-12-10T09:00:00+01:00
+USR_B02_U02,utilisateur_banque,BNK_02,Opérateur Exploitation 2 BNK_02,op2.bnk_02@banque-sim.dz,2024-12-10T09:00:00+01:00
+USR_B03_ADM,administrateur_banque,BNK_03,Admin Monétique BNK_03,admin.bnk_03@banque-sim.dz,2024-12-05T09:00:00+01:00
+USR_B03_U01,utilisateur_banque,BNK_03,Opérateur Exploitation 1 BNK_03,op1.bnk_03@banque-sim.dz,2024-12-10T09:00:00+01:00
+USR_B03_U02,utilisateur_banque,BNK_03,Opérateur Exploitation 2 BNK_03,op2.bnk_03@banque-sim.dz,2024-12-10T09:00:00+01:00
+USR_B04_ADM,administrateur_banque,BNK_04,Admin Monétique BNK_04,admin.bnk_04@banque-sim.dz,2024-12-05T09:00:00+01:00
+USR_B04_U01,utilisateur_banque,BNK_04,Opérateur Exploitation 1 BNK_04,op1.bnk_04@banque-sim.dz,2024-12-10T09:00:00+01:00
+USR_B04_U02,utilisateur_banque,BNK_04,Opérateur Exploitation 2 BNK_04,op2.bnk_04@banque-sim.dz,2024-12-10T09:00:00+01:00
+USR_B05_ADM,administrateur_banque,BNK_05,Admin Monétique BNK_05,admin.bnk_05@banque-sim.dz,2024-12-05T09:00:00+01:00
+USR_B05_U01,utilisateur_banque,BNK_05,Opérateur Exploitation 1 BNK_05,op1.bnk_05@banque-sim.dz,2024-12-10T09:00:00+01:00
+USR_B05_U02,utilisateur_banque,BNK_05,Opérateur Exploitation 2 BNK_05,op2.bnk_05@banque-sim.dz,2024-12-10T09:00:00+01:00
