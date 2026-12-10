@@ -115,13 +115,18 @@ def _counting_events(db: Session, bank_id: str) -> list[Event]:
 ML_STUB_MODEL = "ml_stub_seasonal_naive"  # name shown while ml.predict has no MODEL_VERSION (ML-2 stub)
 
 
-def ml_model_name() -> str:
-    """The model label stored on runs. M1 can set `MODEL_VERSION` in ml/predict.py (e.g. per-horizon selection);
-    we never write "lightgbm" ourselves, so the API can't claim a model that isn't actually served."""
+def ml_model_name(as_of: datetime | None = None) -> str:
+    """The model label stored on runs. `ml.predict.model_label(as_of)` says which engine is really served at
+    that date (final boosters, replay boosters, or baseline if none could be loaded); older ml.predict
+    versions only expose `MODEL_VERSION`. We never write "lightgbm" ourselves, so the API can't claim a
+    model that isn't actually served."""
     try:
         import ml.predict as mp
     except ImportError:
         return BASELINE_MODEL
+    if as_of is not None and hasattr(mp, "model_label"):
+        import pandas as pd
+        return str(mp.model_label(pd.Timestamp(as_of)))
     return str(getattr(mp, "MODEL_VERSION", ML_STUB_MODEL))
 
 
@@ -191,7 +196,7 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
     rules = list(db.scalars(select(AlertRule)))
 
     points = ml_forecast(db, banks, as_of)
-    model = ml_model_name()
+    model = ml_model_name(as_of)
     if points is None:
         points, model = baseline_forecast(db, banks, as_of, rules), BASELINE_MODEL
 
