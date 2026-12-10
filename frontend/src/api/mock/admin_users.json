@@ -1,0 +1,130 @@
+[
+  {
+    "user_id": "USR_ADM_00",
+    "role": "central_admin",
+    "bank_id": null,
+    "full_name": "Supervision Centrale SATIM",
+    "email": "admin.central@satim-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B01_ADM",
+    "role": "bank_admin",
+    "bank_id": "BNK_01",
+    "full_name": "Admin Monétique BNK_01",
+    "email": "admin.bnk_01@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B01_U01",
+    "role": "bank_user",
+    "bank_id": "BNK_01",
+    "full_name": "Opérateur Exploitation 1 BNK_01",
+    "email": "op1.bnk_01@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B01_U02",
+    "role": "bank_user",
+    "bank_id": "BNK_01",
+    "full_name": "Opérateur Exploitation 2 BNK_01",
+    "email": "op2.bnk_01@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B02_ADM",
+    "role": "bank_admin",
+    "bank_id": "BNK_02",
+    "full_name": "Admin Monétique BNK_02",
+    "email": "admin.bnk_02@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B02_U01",
+    "role": "bank_user",
+    "bank_id": "BNK_02",
+    "full_name": "Opérateur Exploitation 1 BNK_02",
+    "email": "op1.bnk_02@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B02_U02",
+    "role": "bank_user",
+    "bank_id": "BNK_02",
+    "full_name": "Opérateur Exploitation 2 BNK_02",
+    "email": "op2.bnk_02@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B03_ADM",
+    "role": "bank_admin",
+    "bank_id": "BNK_03",
+    "full_name": "Admin Monétique BNK_03",
+    "email": "admin.bnk_03@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B03_U01",
+    "role": "bank_user",
+    "bank_id": "BNK_03",
+    "full_name": "Opérateur Exploitation 1 BNK_03",
+    "email": "op1.bnk_03@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B03_U02",
+    "role": "bank_user",
+    "bank_id": "BNK_03",
+    "full_name": "Opérateur Exploitation 2 BNK_03",
+    "email": "op2.bnk_03@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B04_ADM",
+    "role": "bank_admin",
+    "bank_id": "BNK_04",
+    "full_name": "Admin Monétique BNK_04",
+    "email": "admin.bnk_04@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B04_U01",
+    "role": "bank_user",
+    "bank_id": "BNK_04",
+    "full_name": "Opérateur Exploitation 1 BNK_04",
+    "email": "op1.bnk_04@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B04_U02",
+    "role": "bank_user",
+    "bank_id": "BNK_04",
+    "full_name": "Opérateur Exploitation 2 BNK_04",
+    "email": "op2.bnk_04@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B05_ADM",
+    "role": "bank_admin",
+    "bank_id": "BNK_05",
+    "full_name": "Admin Monétique BNK_05",
+    "email": "admin.bnk_05@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B05_U01",
+    "role": "bank_user",
+    "bank_id": "BNK_05",
+    "full_name": "Opérateur Exploitation 1 BNK_05",
+    "email": "op1.bnk_05@banque-sim.dz",
+    "active": true
+  },
+  {
+    "user_id": "USR_B05_U02",
+    "role": "bank_user",
+    "bank_id": "BNK_05",
+    "full_name": "Opérateur Exploitation 2 BNK_05",
+    "email": "op2.bnk_05@banque-sim.dz",
+    "active": true
+  }
+]

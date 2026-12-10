@@ -1,0 +1,268 @@
+// fr.js — ALL user-visible French text lives here (owner: M4, the wording guardian).
+// Rule: never display a raw API code (e.g. "en_attente"). Use label(group, code).
+// Rule: never write "surcharge", "saturation", "overload" — always "Pic de volume attendu".
+
+export const fr = {
+  app: {
+    name: "Transaction Forecast",
+    tagline: "Prévision des volumes de paiement électronique",
+    syntheticData: "Données 100 % synthétiques",
+    asOf: "Situation au",
+  },
+
+  roles: {
+    central_admin: "Administrateur central",
+    bank_admin: "Administrateur banque",
+    bank_user: "Utilisateur banque",
+  },
+
+  channels: {
+    ALL: "Tous canaux",
+    TPE: "TPE (paiement chez le commerçant)",
+    GAB: "GAB (distributeurs)",
+    ECOMMERCE: "E-commerce",
+    MOBILE: "Paiement mobile",
+    GUICHET: "Guichet (agences)",
+  },
+  channelsShort: { ALL: "Tous", TPE: "TPE", GAB: "GAB", ECOMMERCE: "E-commerce", MOBILE: "Mobile", GUICHET: "Guichet" },
+
+  horizons: { "1h": "+1 h", "24h": "+24 h", "168h": "+7 jours" },
+  horizonsLong: { "1h": "Prochaine heure", "24h": "Prochaines 24 heures", "168h": "Prochains 7 jours" },
+
+  // Event statuses (calendar + declared)
+  eventStatus: {
+    confirme: "Confirmé",
+    estime: "Estimé",
+    propose: "Proposé",
+    en_attente: "En attente de validation",
+    approuve: "Approuvé",
+    rejete: "Rejeté",
+    cree: "Créé",
+  },
+  eventStatusHelp: {
+    confirme: "Date et occurrence certaines. Pris en compte dans la prévision.",
+    estime: "Date probable (ex. date lunaire). Pris en compte avec une pondération selon le niveau de confiance.",
+    propose: "Proposition non validée. Non pris en compte, visible uniquement en scénario.",
+    en_attente: "En attente de l'administration. Non pris en compte, visible uniquement en scénario « si approuvé ».",
+    approuve: "Validé. Pris en compte dans la prévision de la banque concernée.",
+    rejete: "Refusé. Jamais pris en compte dans la prévision.",
+  },
+
+  visibility: {
+    public: "Calendrier central",
+    publie_immediatement: "Publié immédiatement",
+    soumis_validation: "Soumis à validation",
+    organisation_uniquement: "Ma banque uniquement",
+  },
+  visibilityHelp: {
+    publie_immediatement: "Visible par tous dès l'enregistrement. Autorisé seulement pour un impact faible (ou moyen pour un administrateur banque) ; sinon l'événement passe en validation.",
+    soumis_validation: "L'administration centrale doit approuver l'événement avant qu'il soit publié et pris en compte.",
+    organisation_uniquement: "Visible uniquement par votre banque (confidentiel). Validé par l'administrateur de votre banque.",
+  },
+
+  impact: { faible: "Faible", moyen: "Moyen", eleve: "Élevé" },
+  impactHelp: "L'impact indique l'ampleur attendue, pas le sens : certains événements font baisser les volumes (ex. jour de l'Aïd, maintenance).",
+
+  source: { calendar: "Calendrier central", declared: "Déclaré par une banque" },
+  confidential: "Confidentiel",
+
+  // Alerts
+  alert: {
+    title: "Pic de volume attendu",
+    priority: { haute: "Haute", moyenne: "Moyenne", basse: "Basse" },
+    status: { nouvelle: "Nouvelle", prise_en_compte: "Prise en compte", remplacee: "Remplacée" },
+    horizon: "Horizon",
+    reason: "Motif",
+    suggestedAction: "Action de vérification suggérée",
+    linkedEvents: "Événements liés",
+    period: "Période",
+    vsNormal: "vs niveau habituel",
+    capacity: (pct) => `Prévision = ${pct} % de la capacité nominale (capacity_tx_per_hour)`,
+    ack: "Prendre en compte",
+    ackComment: "Commentaire (obligatoire)",
+    ackedBy: "Prise en compte par",
+    noAlerts: "Aucune alerte pour cette sélection.",
+    humanDecision: "Suggestion uniquement : la décision revient à un opérateur.",
+    bankTotal: "Total banque (tous canaux)",
+    pageSubtitle: "Pics de volume attendus détectés par la dernière prévision. Chaque alerte est une estimation à vérifier.",
+    ackTitle: "Prendre en compte l'alerte",
+    ackPlaceholder: "Ex. : astreinte e-commerce prévenue, approvisionnement GAB vérifié…",
+    count: (n) => `${n} alerte${n > 1 ? "s" : ""}`,
+  },
+
+  // Forecast & explainability
+  forecast: {
+    observed: "Observé",
+    forecast: "Prévision",
+    band: "Fourchette d'incertitude (80 %)",
+    baseline: "Référence (même heure la semaine dernière)",
+    normal: "Niveau habituel",
+    scenario: "Scénario « si approuvé »",
+    peak: "Pic de volume attendu",
+    deviation: "Écart inhabituel",
+    nextPeak: "Prochain pic attendu",
+    noPeak: "Aucun pic attendu",
+    txPerHour: "tx/h",
+    run: "Générer la prévision",
+    running: "Calcul en cours…",
+    effect: (pct, lo, hi) => `Effet estimé : ${pct > 0 ? "+" : ""}${pct} % (fourchette ${lo > 0 ? "+" : ""}${lo} % à ${hi > 0 ? "+" : ""}${hi} %)`,
+    estimateNote: "Estimation, pas une certitude.",
+    disclaimer: "Les prévisions et les effets d'événements sont des estimations. Aucune décision opérationnelle n'est automatisée.",
+    beforeLaunch: "Canal non encore ouvert à cette date.",
+    replay: "Mode rejeu (comparaison observé / prévision)",
+  },
+
+  // Model quality
+  model: {
+    title: "Qualité du modèle",
+    protocol: "Protocole d'évaluation",
+    split: { train: "Entraînement", val: "Validation", test: "Test" },
+    baselineName: "Référence naïve (même heure, semaine précédente)",
+    modelName: "LightGBM",
+    selected: "Modèle retenu",
+    mae: "Erreur moyenne (tx/h)",
+    wape: "Erreur relative (WAPE)",
+    peakRecall: "Pics détectés",
+    falseAlarm: "Taux de fausses alertes",
+    coverage: "Couverture de la fourchette 80 %",
+    featureImportance: "Facteurs les plus influents",
+    limits: "Limites connues",
+  },
+
+  // Event form
+  eventForm: {
+    title: "Déclarer un événement",
+    fields: {
+      title: "Titre",
+      category: "Catégorie",
+      start: "Début",
+      end: "Fin",
+      scope: "Périmètre",
+      channels: "Canaux concernés",
+      impact: "Impact attendu",
+      description: "Description",
+      source_comment: "Source ou commentaire",
+      visibility: "Diffusion",
+      confidence: "Niveau de confiance",
+      status: "Statut",
+    },
+    submit: "Envoyer",
+    resultPending: "Votre événement est en attente de validation. Il ne modifie pas encore la prévision.",
+    resultPublished: "Votre événement est publié et pris en compte dans la prévision.",
+    resultOrgOnly: "Votre événement est visible uniquement par votre banque.",
+    errorEndBeforeStart: "La fin doit être après le début.",
+    errorRequired: "Champ obligatoire",
+  },
+
+  validation: {
+    title: "Événements à valider",
+    approve: "Approuver",
+    reject: "Rejeter",
+    rejectComment: "Motif du rejet (obligatoire)",
+    ifApproved: (pct) => `Si approuvé : ${pct > 0 ? "+" : ""}${pct} % sur la prévision (estimation)`,
+    empty: "Aucun événement en attente.",
+  },
+
+  audit: {
+    title: "Journal d'audit",
+    columns: { action_timestamp: "Date", actor_user_id: "Acteur", action: "Action", entity_id: "Élément", field_changed: "Champ", old_value: "Ancienne valeur", new_value: "Nouvelle valeur", comment: "Commentaire" },
+    actions: {
+      CREATE: "Création",
+      UPDATE: "Modification",
+      UPDATE_DATES: "Modification des dates",
+      UPDATE_IMPACT: "Modification de l'impact",
+      APPROVE: "Approbation",
+      REJECT: "Rejet",
+      CONFIRM_LUNAR: "Confirmation de date lunaire",
+      ACK: "Alerte prise en compte",
+      RULE_UPDATE: "Règle modifiée",
+      USER_CREATE: "Compte créé",
+      FORECAST_RUN: "Prévision générée",
+      ASSISTANT_DRAFT: "Brouillon assistant IA",
+    },
+    entityTypes: { calendar_event: "Événement du calendrier", declared_event: "Événement déclaré", alert: "Alerte", rule: "Règle", user: "Compte", forecast: "Prévision" },
+    appendOnly: "Journal en ajout seul : aucune entrée ne peut être modifiée ni supprimée.",
+    from: "Du",
+    to: "Au",
+    apply: "Filtrer",
+    count: (n) => `${n} entrée${n > 1 ? "s" : ""}`,
+    empty: "Aucune entrée pour cette sélection.",
+  },
+
+  admin: {
+    title: "Administration",
+    users: "Comptes",
+    alertRules: "Seuils d'alerte",
+    validationRules: "Règles de validation",
+    categories: "Catégories d'événements",
+    pctIncrease: "Hausse minimale vs niveau habituel (%)",
+    minVolume: "Volume minimal (tx/h)",
+    absThreshold: "Seuil absolu (tx/h)",
+    capacityPct: "Seuil de capacité nominale (%)",
+    effectGroup: "Groupe d'effet (pour le modèle)",
+    active: "Actif",
+    save: "Enregistrer",
+    saved: "Enregistré",
+  },
+
+  filters: { period: "Période", bank: "Banque", channel: "Canal", category: "Catégorie", status: "Statut", priority: "Priorité", all: "Tous", reset: "Réinitialiser" },
+
+  nav: {
+    dashboard: "Tableau de bord",
+    calendar: "Calendrier",
+    declare: "Déclarer un événement",
+    validation: "Validation",
+    alerts: "Alertes",
+    model: "Qualité du modèle",
+    audit: "Audit",
+    admin: "Administration",
+    wall: "Mur d'exploitation",
+    assistant: "Assistant",
+    logout: "Déconnexion",
+  },
+
+  auth: { login: "Connexion", user: "Identifiant", password: "Mot de passe", demoAccounts: "Comptes de démonstration", error: "Identifiant ou mot de passe incorrect" },
+
+  errors: {
+    401: "Session expirée, veuillez vous reconnecter.",
+    403: "Accès refusé : ces données ne relèvent pas de votre périmètre.",
+    404: "Élément introuvable.",
+    422: "Données invalides.",
+    network: "Serveur injoignable.",
+  },
+
+  common: { yes: "Oui", no: "Non", cancel: "Annuler", close: "Fermer", details: "Détails", history: "Historique", loading: "Chargement…", none: "—" },
+};
+
+/** label("eventStatus", "en_attente") -> "En attente de validation". Falls back to the code itself (visible bug, easy to spot). */
+export function label(group, code) {
+  return fr[group]?.[code] ?? code;
+}
+
+/** "2026-11-05T10:00:00+01:00" -> "05/11/2026 10:00". Pure string slicing: never converts to the browser's timezone. */
+export function fmtDateTime(iso) {
+  if (!iso) return fr.common.none;
+  const [d, t] = iso.split("T");
+  const [y, m, day] = d.split("-");
+  return `${day}/${m}/${y} ${t.slice(0, 5)}`;
+}
+
+/** Period "05/11/2026 10:00 → 22:00" (same day) or full dates otherwise. */
+export function fmtPeriod(startIso, endIso) {
+  if (!endIso || startIso === endIso) return fmtDateTime(startIso);
+  const sameDay = startIso.slice(0, 10) === endIso.slice(0, 10);
+  return `${fmtDateTime(startIso)} → ${sameDay ? endIso.slice(11, 16) : fmtDateTime(endIso)}`;
+}
+
+/** Number in French format: 15790 -> "15 790" */
+export function num(n) {
+  return n == null ? fr.common.none : new Intl.NumberFormat("fr-FR").format(n);
+}
+
+// Badge colors (Mantine color names) for statuses and priorities
+export const colors = {
+  eventStatus: { confirme: "green", estime: "yellow", propose: "gray", en_attente: "orange", approuve: "teal", rejete: "red" },
+  priority: { haute: "red", moyenne: "orange", basse: "blue" },
+  alertStatus: { nouvelle: "red", prise_en_compte: "green", remplacee: "gray" },
+  impact: { faible: "gray", moyen: "yellow", eleve: "red" },
+};

@@ -1,0 +1,26 @@
+[
+  {
+    "audit_id": "AUD_00239",
+    "entity_type": "declared_event",
+    "entity_id": "DEC_0014",
+    "action": "CREATE",
+    "actor_user_id": "USR_B01_U01",
+    "action_timestamp": "2026-11-03T09:30:00+01:00",
+    "field_changed": "validation_status",
+    "old_value": null,
+    "new_value": "en_attente",
+    "comment": "Déclaration initiale (soumis_validation) : Ouverture paiement électronique 1ère tranche programme national AADL 3"
+  },
+  {
+    "audit_id": "AUD_00240",
+    "entity_type": "declared_event",
+    "entity_id": "DEC_0014",
+    "action": "APPROVE",
+    "actor_user_id": "USR_ADM_00",
+    "action_timestamp": "2026-11-04T10:15:00+01:00",
+    "field_changed": "validation_status",
+    "old_value": "en_attente",
+    "new_value": "approuve",
+    "comment": "Événement validé et intégré au moteur de prévision."
+  }
+]

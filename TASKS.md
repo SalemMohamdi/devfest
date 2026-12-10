@@ -26,12 +26,12 @@
 - [ ] FE-3 [P0] Dashboard: chart (history + forecast), +1h/+24h/+7j cards, filters
 
 **M4 — Frontend #2 / wording / QA**
-- [ ] DO-1 [P0] Mock JSON files — **by 13:00**
-- [ ] DO-2 [P0] `i18n/fr.js` (all labels, statuses with accents, "Pic de volume attendu")
-- [ ] DO-3 [P0] README skeleton (all required headings)
-- [ ] DO-4 [P0] Alerts page + `AlertCard` on mocks
-- [ ] DO-5 [P1] Audit page on mocks
-- [ ] DO-6 [P1] `docs/security_checklist.md` (10 checks)
+- [x] DO-1 [P0] Mock JSON files — **by 13:00**
+- [x] DO-2 [P0] `i18n/fr.js` (all labels, statuses with accents, "Pic de volume attendu")
+- [x] DO-3 [P0] README skeleton (all required headings)
+- [x] DO-4 [P0] Alerts page + `AlertCard` on mocks
+- [x] DO-5 [P1] Audit page on mocks
+- [x] DO-6 [P1] `docs/security_checklist.md` (10 checks)
 
 **🎤 Team demo session 1 (18:45, all)**
 - [ ] TM-1 Demo story + exact demo event + `docs/demo_script.md` v1

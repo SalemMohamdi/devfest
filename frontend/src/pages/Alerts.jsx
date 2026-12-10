@@ -1,0 +1,121 @@
+// Alerts page (DO-4, owner: M4).
+// Uses from api/client.js (M3): api.getAlerts(params), api.ackAlert(alertId, comment), api.getBanks()
+// The server already limits alerts to the user's banks; the bank filter only appears when several banks are visible.
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Button, Group, Loader, Modal, Select, SimpleGrid, Stack, Text, Textarea, Title } from "@mantine/core";
+import AlertCard from "../components/AlertCard.jsx";
+import { api } from "../api/client.js";
+import { fr } from "../i18n/fr.js";
+
+const PRIORITY_ORDER = { haute: 0, moyenne: 1, basse: 2 };
+const opts = (obj) => Object.entries(obj).map(([value, lbl]) => ({ value, label: lbl }));
+
+export default function AlertsPage() {
+  const [alerts, setAlerts] = useState([]);
+  const [banks, setBanks] = useState([]);
+  const [filters, setFilters] = useState({ status: "nouvelle", priority: null, horizon: null, bank_id: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [ackTarget, setAckTarget] = useState(null); // alert being acknowledged
+  const [comment, setComment] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.getBanks().then(setBanks).catch(() => setBanks([]));
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
+    api.getAlerts(params)
+      .then(setAlerts)
+      .catch((e) => setError(fr.errors[e?.status] ?? fr.errors.network))
+      .finally(() => setLoading(false));
+  }, [filters]);
+
+  // Filter again locally (mocks return everything) and sort: priority, then start time.
+  const shown = useMemo(
+    () =>
+      alerts
+        .filter((a) => Object.entries(filters).every(([k, v]) => !v || a[k] === v))
+        .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || a.start.localeCompare(b.start)),
+    [alerts, filters],
+  );
+
+  const setFilter = (key) => (value) => setFilters((f) => ({ ...f, [key]: value }));
+
+  async function confirmAck() {
+    if (!comment.trim()) return;
+    setSaving(true);
+    try {
+      const updated = await api.ackAlert(ackTarget.alert_id, comment.trim());
+      setAlerts((list) => list.map((a) => (a.alert_id === updated.alert_id ? updated : a)));
+      setAckTarget(null);
+      setComment("");
+    } catch (e) {
+      setError(fr.errors[e?.status] ?? fr.errors.network);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Stack gap="md">
+      <div>
+        <Title order={2}>{fr.nav.alerts}</Title>
+        <Text c="dimmed" size="sm">{fr.alert.pageSubtitle}</Text>
+      </div>
+
+      <Group align="flex-end" gap="sm">
+        <Select label={fr.filters.status} placeholder={fr.filters.all} clearable w={180}
+                data={opts(fr.alert.status)} value={filters.status} onChange={setFilter("status")} />
+        <Select label={fr.filters.priority} placeholder={fr.filters.all} clearable w={160}
+                data={opts(fr.alert.priority)} value={filters.priority} onChange={setFilter("priority")} />
+        <Select label={fr.alert.horizon} placeholder={fr.filters.all} clearable w={160}
+                data={opts(fr.horizons)} value={filters.horizon} onChange={setFilter("horizon")} />
+        {banks.length > 1 && (
+          <Select label={fr.filters.bank} placeholder={fr.filters.all} clearable w={160}
+                  data={banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))}
+                  value={filters.bank_id} onChange={setFilter("bank_id")} />
+        )}
+        <Button variant="subtle"
+                onClick={() => setFilters({ status: null, priority: null, horizon: null, bank_id: null })}>
+          {fr.filters.reset}
+        </Button>
+        <Text size="sm" c="dimmed" ml="auto">{fr.alert.count(shown.length)}</Text>
+      </Group>
+
+      {error && <Alert color="red">{error}</Alert>}
+
+      {loading ? (
+        <Loader />
+      ) : shown.length === 0 ? (
+        <Text c="dimmed">{fr.alert.noAlerts}</Text>
+      ) : (
+        <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
+          {shown.map((a) => (
+            <AlertCard key={a.alert_id} alert={a} onAck={setAckTarget} />
+          ))}
+        </SimpleGrid>
+      )}
+
+      <Modal opened={!!ackTarget} onClose={() => setAckTarget(null)} title={fr.alert.ackTitle} centered>
+        {ackTarget && (
+          <Stack>
+            <Text size="sm">
+              {ackTarget.alert_id} · {ackTarget.bank_id} · {ackTarget.reason}
+            </Text>
+            <Textarea label={fr.alert.ackComment} placeholder={fr.alert.ackPlaceholder} autosize minRows={3}
+                      value={comment} onChange={(e) => setComment(e.currentTarget.value)} required />
+            <Text size="xs" c="dimmed">{fr.audit.appendOnly}</Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setAckTarget(null)}>{fr.common.cancel}</Button>
+              <Button onClick={confirmAck} loading={saving} disabled={!comment.trim()}>{fr.alert.ack}</Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
+    </Stack>
+  );
+}

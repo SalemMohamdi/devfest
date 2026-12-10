@@ -1,0 +1,62 @@
+[
+  {
+    "bank_id": "BNK_01",
+    "name": "Banque Nationale Historique (Demo 1)",
+    "capacity_tx_per_hour": 21200,
+    "launches": {
+      "TPE": "2020-01-01T00:00:00+01:00",
+      "GAB": "2020-01-01T00:00:00+01:00",
+      "ECOMMERCE": "2021-06-01T00:00:00+01:00",
+      "MOBILE": "2022-03-01T00:00:00+01:00",
+      "GUICHET": "2020-01-01T00:00:00+01:00"
+    }
+  },
+  {
+    "bank_id": "BNK_02",
+    "name": "Banque Digitale Agile (Demo 2)",
+    "capacity_tx_per_hour": 12400,
+    "launches": {
+      "TPE": "2021-01-01T00:00:00+01:00",
+      "GAB": "2021-01-01T00:00:00+01:00",
+      "ECOMMERCE": "2021-09-01T00:00:00+01:00",
+      "MOBILE": "2025-05-15T00:00:00+01:00",
+      "GUICHET": "2021-01-01T00:00:00+01:00"
+    }
+  },
+  {
+    "bank_id": "BNK_03",
+    "name": "Institution Postale Nationale",
+    "capacity_tx_per_hour": 21600,
+    "launches": {
+      "TPE": "2021-03-01T00:00:00+01:00",
+      "GAB": "2020-01-01T00:00:00+01:00",
+      "ECOMMERCE": "2020-06-01T00:00:00+01:00",
+      "MOBILE": "2020-06-01T00:00:00+01:00",
+      "GUICHET": "2020-01-01T00:00:00+01:00"
+    }
+  },
+  {
+    "bank_id": "BNK_04",
+    "name": "Banque Publique Développement",
+    "capacity_tx_per_hour": 9800,
+    "launches": {
+      "TPE": "2020-01-01T00:00:00+01:00",
+      "GAB": "2020-01-01T00:00:00+01:00",
+      "ECOMMERCE": "2022-01-01T00:00:00+01:00",
+      "MOBILE": "2023-01-01T00:00:00+01:00",
+      "GUICHET": "2020-01-01T00:00:00+01:00"
+    }
+  },
+  {
+    "bank_id": "BNK_05",
+    "name": "Banque Privée Challenger",
+    "capacity_tx_per_hour": 4800,
+    "launches": {
+      "TPE": "2022-06-01T00:00:00+01:00",
+      "GAB": "2022-06-01T00:00:00+01:00",
+      "ECOMMERCE": "2025-09-01T00:00:00+01:00",
+      "MOBILE": "2023-06-01T00:00:00+01:00",
+      "GUICHET": "2022-06-01T00:00:00+01:00"
+    }
+  }
+]

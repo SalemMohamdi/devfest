@@ -1,0 +1,125 @@
+{
+  "as_of": "2026-10-31T23:00:00+01:00",
+  "channels": [
+    "TPE",
+    "GAB",
+    "ECOMMERCE",
+    "MOBILE",
+    "GUICHET"
+  ],
+  "categories": [
+    {
+      "code": "ramadan",
+      "label_fr": "Ramadan",
+      "effect_group": "ramadan"
+    },
+    {
+      "code": "activite_touristique",
+      "label_fr": "activité touristique",
+      "effect_group": "tourism"
+    },
+    {
+      "code": "fete_religieuse",
+      "label_fr": "fête religieuse",
+      "effect_group": "religious (pre_eid / eid_day / religious_minor by title)"
+    },
+    {
+      "code": "jour_ferie_national",
+      "label_fr": "jour férié national",
+      "effect_group": "public_holiday"
+    },
+    {
+      "code": "rentree_scolaire",
+      "label_fr": "rentrée scolaire",
+      "effect_group": "school_start"
+    },
+    {
+      "code": "salaires_pensions_prestations",
+      "label_fr": "salaires/pensions/prestations",
+      "effect_group": "pay_period / pensions (by title)"
+    },
+    {
+      "code": "soldes_et_campagnes_commerciales",
+      "label_fr": "soldes et campagnes commerciales",
+      "effect_group": "commercial_sale"
+    },
+    {
+      "code": "sport",
+      "label_fr": "sport",
+      "effect_group": "sport"
+    },
+    {
+      "code": "echeance_administrative_ou_financiere",
+      "label_fr": "échéance administrative ou financière",
+      "effect_group": "admin_deadline"
+    },
+    {
+      "code": "billetterie_en_ligne",
+      "label_fr": "billetterie en ligne",
+      "effect_group": "declared_uplift"
+    },
+    {
+      "code": "campagne_de_factures",
+      "label_fr": "campagne de factures",
+      "effect_group": "declared_uplift"
+    },
+    {
+      "code": "campagne_de_souscription",
+      "label_fr": "campagne de souscription",
+      "effect_group": "declared_uplift"
+    },
+    {
+      "code": "maintenance_ou_incident_planifie",
+      "label_fr": "maintenance ou incident planifié",
+      "effect_group": "declared_uplift"
+    },
+    {
+      "code": "mise_en_service_d_un_service_numerique",
+      "label_fr": "mise en service d'un service numérique",
+      "effect_group": "declared_uplift"
+    },
+    {
+      "code": "promotion_commercant",
+      "label_fr": "promotion commerçant",
+      "effect_group": "declared_uplift"
+    },
+    {
+      "code": "tranche_aadl",
+      "label_fr": "tranche AADL",
+      "effect_group": "declared_uplift"
+    }
+  ],
+  "statuses": {
+    "calendar": [
+      "confirme",
+      "estime",
+      "propose"
+    ],
+    "declared": [
+      "en_attente",
+      "approuve",
+      "rejete"
+    ],
+    "visibility": [
+      "public",
+      "publie_immediatement",
+      "soumis_validation",
+      "organisation_uniquement"
+    ],
+    "alert": [
+      "nouvelle",
+      "prise_en_compte",
+      "remplacee"
+    ]
+  },
+  "impacts": [
+    "faible",
+    "moyen",
+    "eleve"
+  ],
+  "horizons": [
+    "1h",
+    "24h",
+    "168h"
+  ]
+}

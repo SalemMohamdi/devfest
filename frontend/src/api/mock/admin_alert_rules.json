@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "bank_id": null,
+    "channel": null,
+    "pct_increase": 30,
+    "min_volume": 100,
+    "abs_threshold": null,
+    "capacity_pct": 85
+  },
+  {
+    "id": 2,
+    "bank_id": "BNK_02",
+    "channel": null,
+    "pct_increase": 30,
+    "min_volume": 100,
+    "abs_threshold": 11000,
+    "capacity_pct": 85
+  }
+]

@@ -1,0 +1,174 @@
+{
+  "_mock": true,
+  "_note": "baseline numbers are REAL (seasonal naive, test Jul-Oct 2026, all series); model numbers are PLACEHOLDERS until M1 delivers metrics.json",
+  "split": {
+    "train": [
+      "2025-01-01",
+      "2026-04-30"
+    ],
+    "val": [
+      "2026-05-01",
+      "2026-06-30"
+    ],
+    "test": [
+      "2026-07-01",
+      "2026-10-31"
+    ]
+  },
+  "horizons": [
+    {
+      "horizon": "1h",
+      "baseline": {
+        "mae": 267.3,
+        "wape": 0.2831
+      },
+      "model": {
+        "mae": 213.8,
+        "wape": 0.2265
+      },
+      "selected": "lightgbm",
+      "coverage_80": 0.79,
+      "peak_recall": {
+        "baseline": 0.105,
+        "model": 0.132
+      },
+      "false_alarm_rate": {
+        "baseline": 0.834,
+        "model": 0.667
+      }
+    },
+    {
+      "horizon": "24h",
+      "baseline": {
+        "mae": 267.3,
+        "wape": 0.2831
+      },
+      "model": {
+        "mae": 213.8,
+        "wape": 0.2265
+      },
+      "selected": "lightgbm",
+      "coverage_80": 0.79,
+      "peak_recall": {
+        "baseline": 0.105,
+        "model": 0.132
+      },
+      "false_alarm_rate": {
+        "baseline": 0.834,
+        "model": 0.667
+      }
+    },
+    {
+      "horizon": "168h",
+      "baseline": {
+        "mae": 267.3,
+        "wape": 0.2831
+      },
+      "model": {
+        "mae": 213.8,
+        "wape": 0.2265
+      },
+      "selected": "lightgbm",
+      "coverage_80": 0.79,
+      "peak_recall": {
+        "baseline": 0.105,
+        "model": 0.132
+      },
+      "false_alarm_rate": {
+        "baseline": 0.834,
+        "model": 0.667
+      }
+    }
+  ],
+  "by_channel": [
+    {
+      "channel": "ECOMMERCE",
+      "baseline_wape": 0.2659,
+      "model_wape": 0.2127
+    },
+    {
+      "channel": "GAB",
+      "baseline_wape": 0.3136,
+      "model_wape": 0.2509
+    },
+    {
+      "channel": "GUICHET",
+      "baseline_wape": 0.329,
+      "model_wape": 0.2632
+    },
+    {
+      "channel": "MOBILE",
+      "baseline_wape": 0.2734,
+      "model_wape": 0.2187
+    },
+    {
+      "channel": "TPE",
+      "baseline_wape": 0.2609,
+      "model_wape": 0.2087
+    }
+  ],
+  "labels": [
+    {
+      "label_type": "pic_evenement",
+      "windows": 65,
+      "detected_share": 0.8
+    },
+    {
+      "label_type": "pic_inexplique",
+      "windows": 4,
+      "detected_share": 0.25
+    },
+    {
+      "label_type": "maintenance",
+      "windows": 8,
+      "flagged_as_deviation_share": 0.75
+    },
+    {
+      "label_type": "incident_baisse",
+      "windows": 5,
+      "flagged_as_deviation_share": 0.8
+    }
+  ],
+  "feature_importance": [
+    {
+      "feature": "hour",
+      "gain": 0.24
+    },
+    {
+      "feature": "log_level",
+      "gain": 0.19
+    },
+    {
+      "feature": "day_of_week",
+      "gain": 0.14
+    },
+    {
+      "feature": "lag_168",
+      "gain": 0.11
+    },
+    {
+      "feature": "pay_period",
+      "gain": 0.08
+    },
+    {
+      "feature": "channel",
+      "gain": 0.07
+    },
+    {
+      "feature": "ramadan",
+      "gain": 0.05
+    },
+    {
+      "feature": "pre_eid",
+      "gain": 0.04
+    },
+    {
+      "feature": "day_of_month",
+      "gain": 0.04
+    },
+    {
+      "feature": "eid_day",
+      "gain": 0.04
+    }
+  ]
+}

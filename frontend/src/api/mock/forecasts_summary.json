@@ -1,0 +1,37 @@
+{
+  "_mock": true,
+  "as_of": "2026-10-31T23:00:00+01:00",
+  "bank_id": "BNK_01",
+  "cards": [
+    {
+      "horizon": "1h",
+      "yhat": 3513,
+      "lo": 3092,
+      "hi": 3935,
+      "normal": 3353,
+      "pct_vs_normal": 4.8,
+      "next_peak": null
+    },
+    {
+      "horizon": "24h",
+      "yhat": 3884,
+      "lo": 3418,
+      "hi": 4350,
+      "normal": 3737,
+      "pct_vs_normal": 3.9,
+      "next_peak": null
+    },
+    {
+      "horizon": "168h",
+      "yhat": 4738,
+      "lo": 4170,
+      "hi": 5307,
+      "normal": 4566,
+      "pct_vs_normal": 3.8,
+      "next_peak": {
+        "ts": "2026-11-05T10:00:00+01:00",
+        "yhat": 15790
+      }
+    }
+  ]
+}

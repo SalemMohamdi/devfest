@@ -1,0 +1,9 @@
+{
+  "access_token": "mock-token-USR_B01_U01",
+  "user": {
+    "user_id": "USR_B01_U01",
+    "role": "bank_user",
+    "bank_id": "BNK_01",
+    "full_name": "Opérateur Exploitation 1 BNK_01"
+  }
+}
