@@ -105,3 +105,81 @@ print(points.loc[points.channel.eq("ECOMMERCE") & points.lead.isin([1, 24, 168])
 ```
 
 Le test sur le Parquet a donné **840 points** en 0,045 s pour BNK_01 et **4 200 points** en 0,162 s pour les cinq banques. Sur les 4 200 points, **4 185** utilisent le lag 168 h et **15** le lag 336 h. Les replis supplémentaires sont couverts par des cas de test construits. Le rejeu avant le lancement de BNK_02/MOBILE restitue **672 points** pour quatre canaux. La vérification SQLite en lecture seule a confirmé l’égalité avec les 840 points du Parquet en utilisant directement les timestamps ISO 8601 de la base. La suite `python -m pytest ml/tests -q` a donné **27 tests réussis**. Les volumes de novembre affichés par cet exemple sont des prévisions.
+
+## ML-3 · Features causales et calendrier
+
+`build_features(df, min_lag)` conserve une ligne par banque, canal et heure sur la grille active. Pour chaque cible à l’heure `t`, les valeurs historiques les plus récentes se terminent à `t − min_lag`. Les lags commencent ainsi à 1 h, 24 h ou 168 h selon le modèle. Les moyennes, écarts-types, médianes, maxima et effectifs glissants sur 24 h, 168 h et 672 h utilisent ce même décalage. Le manifeste fixe l’ordre et les types des colonnes, ainsi que les catégories stables de banque, de canal et de type bancaire.
+
+Le niveau habituel `N` est la moyenne des valeurs disponibles aux décalages 168, 336, 504 et 672 h. Les zéros observés comptent dans la moyenne. Les trous restent manquants et le support de la moyenne est fourni séparément. L’entraînement pourra calculer la cible `log1p(tx_count) − log1p(N)` avec `relative_target`. La matrice de features conserve uniquement les mesures historiques décalées, les variables de temps, les attributs bancaires disponibles dans SQLite et les features du calendrier. Les parts par canal du CSV bancaire sont hors de cette matrice, car le schéma SQL actuel ne les fournit pas. La capacité nominale reste réservée à la comparaison opérationnelle des volumes. Les heures dites de bureau dans les features suivent la convention dimanche–jeudi, de 8 h à 16 h inclus. Elles ne changent jamais un volume observé.
+
+### Audit et événements
+
+`EventHistory` reconstitue les versions à partir de `CREATE`, des révisions de champs et des décisions. La version prend effet à l’heure de l’action, avec un ordre déterministe par identifiant d’audit pour les actions simultanées. `créé` reste un état distinct de l’approbation. Le calendrier utilise un poids de 1 pour un événement confirmé et la confiance disponible pour un événement estimé. Un événement proposé intervient dans la matrice de scénario. L’exposition tient compte du canal et du poids régional. Le poids national vaut 1. Le calendrier comprend deux fenêtres Littoral et deux fenêtres Grand Sud, exclues du calcul quantitatif faute de poids explicite pour ces périmètres. La confiance antérieure à 16 confirmations lunaires est inconnue dans le journal fourni. Ces estimations restent visibles dans le snapshot, avec une exposition nulle jusqu’à confirmation.
+
+Les features d’événements indiquent les groupes actifs, leur cumul, le nombre d’événements simultanés, l’impact ordinal et la proximité horaire. La première et la dernière heure recoupées par l’événement sont incluses. Les fenêtres d’anticipation et de retour couvrent jusqu’à 72 h avant et 48 h après. Les déclarations sont traitées dans un masque séparé, limité à la banque déclarante et aux canaux concernés. Un événement en attente peut entrer dans le masque de scénario, tandis que les décisions prises après l’origine restent indisponibles. Le masque servira au filtrage des cibles et à l’uplift des jalons suivants.
+
+Les historiques fournis permettent de rejouer les changements audités, notamment le statut, le début et l’impact. Les autres champs du pack sont traités comme fixes en l’absence de révision connue. Si une ligne SQL a été modifiée après l’origine et que le journal correspondant manque, l’appel conserve cette version pour les origines postérieures à sa modification. Ce point est à prendre en compte dans le futur raccordement des routes de rejeu.
+
+### Vérifications et reproduction
+
+Les deux chemins utilisent les mêmes calculs. Le chemin hors ligne fournit un cutoff par cible, tandis que l’inférence coupe l’historique à une origine fixe. Le modèle H168 demande jusqu’à 839 heures avant sa première cible pour calculer toutes ses fenêtres. Toutes les **392 352 lignes** ont été calculées pour chacun des trois horizons. La parité numérique a été vérifiée sur les points terminaux avec des volumes futurs remplacés et sur les **840 lignes** d’une trajectoire BNK_01 lue depuis SQLite en lecture seule. Le pack de 156 événements donne 249 versions auditées. Le snapshot du 31 octobre contient 151 événements, et les fenêtres déclarées actives à la date de chaque cible recouvrent 6 843 heures-séries.
+
+| Horizon | Colonnes modèle | Temps de construction sur tout l’historique | Taille de la table enrichie |
+|---|---:|---:|---:|
+| H1 | 87 | 2,60 s | 146,7 Mio |
+| H24 | 84 | 2,51 s | 137,7 Mio |
+| H168 | 81 | 2,46 s | 128,7 Mio |
+
+La taille est mesurée sur la table pandas, clés et niveau habituel compris. La vérification sur les données complètes a détecté un résidu d’arrondi de l’écart-type dans des fenêtres constantes du GUICHET. Le calcul force désormais un écart-type nul quand le minimum et le maximum de la fenêtre sont égaux. Le test compare ce cas sur historique entier et tronqué. Le manifeste des trois horizons est généré dans `data/processed/feature_manifest.json`, ignoré par Git.
+
+```powershell
+@'
+import pandas as pd
+from ml.config import RAW, TX_CLEAN
+from ml.events import EventHistory, normalize_events
+from ml.features import add_context, build_features, feature_manifest
+
+def read(name):
+    return pd.read_csv(RAW / f"{name}.csv")
+
+events = EventHistory(normalize_events(read("calendar_events"), read("declared_events")), read("event_audit_log"))
+grid = build_features(pd.read_parquet(TX_CLEAN), min_lag=24)
+origins = grid.ts - pd.Timedelta(hours=24)
+features = add_context(grid, events, read("banks"), origins, min_lag=24)
+manifest = feature_manifest(features, min_lag=24)
+print(f"{len(features):,} rows, {len(manifest['columns'])} model columns")
+'@ | .venv/Scripts/python.exe -
+.venv/Scripts/python.exe -m pytest ml/tests backend/tests -q
+```
+
+## ML-4 · Entraînement et benchmark LightGBM
+
+Les trois modèles directs sont entraînés dans l’ordre H168, H24 puis H1. Le volume est prédit en espace `log1p(tx_count) − log1p(N)`, puis restitué avec `expm1` et une borne inférieure à zéro. La perte donne davantage de poids aux séries de volume élevé via un poids proportionnel à `1 + N`. Les cibles de train sans observation ou sans niveau habituel sont exclues, ainsi que les fenêtres déclarées approuvées et les incidents ou maintenances annotés. La comparaison sur le test conserve les fenêtres d’anomalie observées.
+
+Le **train s’arrête le 30 avril 2026 à 23 h UTC+01**. Le **réglage se fait en mai**, avec des origines postérieures ou égales à la clôture du train. **Juin est réservé à ML-5**. Le **test couvre juillet à octobre**. Les configurations admissibles sont comparées uniquement sur la WAPE de mai dans l’unité d’origine. Les boosters restent des versions de benchmark. La comparaison finale contre la baseline qui déterminera le moteur servi est traitée à ML-8.
+
+Six variantes LightGBM ont été comparées sur les mêmes points de réglage de chaque horizon. H1 utilise la cible normalisée avec la perte L2, H24 et H168 la cible normalisée avec la perte L1. Les trois variantes atteignent le plafond de 320 itérations. Le challenger Poisson sur le volume brut atteint 18,71 % de WAPE en mai à H1, contre 18,98 % pour la variante normalisée. Il reste un diagnostic, car l’architecture prescrit la cible normalisée. À perte L1 identique, l’ajout des features calendrier fait évoluer la WAPE de 20,50 % à 19,28 % à H1, de 26,96 % à 22,84 % à H24 et de 30,99 % à 29,52 % à H168.
+
+L’évaluation rejoue 465 origines espacées de six heures, sur 25 séries. À chaque origine, la baseline saisonnière reçoit jusqu’aux six semaines de données disponibles. Les trois tranches LightGBM utilisent chacune leurs lags autorisés, et les événements sont reconstruits pour l’origine de la trajectoire. Les observations sont jointes aux sorties après calcul. Une comparaison indépendante a remplacé tous les volumes postérieurs à une origine d’octobre et a retrouvé les **4 200 mêmes prévisions** avec un historique explicitement coupé à l’origine, après alignement par banque, canal et heure.
+
+Le test compare les deux moteurs sur les mêmes cibles valides. Le point terminal correspond au dernier pas d’un horizon. La trajectoire retient tous les pas jusqu’à l’horizon et pondère les points par prévision émise, y compris quand plusieurs origines aboutissent à la même heure. Le rappel des pics et le taux de fausses alertes utilisent la règle relative du projet. Le rapport inclut séparément les fenêtres étiquetées et le taux de faux positifs sur les heures sans pic. Les scores de couverture à 80 % et d’écart à la bande restent à renseigner après calibration.
+
+### Scores mesurés
+
+| Horizon | Points terminaux communs | WAPE baseline | WAPE LightGBM | MAE baseline | MAE LightGBM | WAPE trajectoire LightGBM |
+|---|---:|---:|---:|---:|---:|---:|
+| +1 h | 11 575 | 28,17 % | 17,96 % | 262,77 | 167,53 | 17,96 % |
+| +24 h | 11 585 | 28,80 % | 19,56 % | 270,34 | 183,55 | 19,20 % |
+| +168 h | 11 585 | 28,93 % | 20,04 % | 271,90 | 188,35 | 19,61 % |
+
+La MAE est exprimée en transactions par heure-série. Sur les points terminaux, LightGBM réduit la part des fausses alertes aux trois horizons, de **84,25 % à 32,18 %**, **82,60 % à 38,46 %**, puis **83,73 % à 36,21 %**. Le rappel monte de **9,59 % à 14,62 %** à +1 h, puis recule de **10,53 % à 5,43 %** à +24 h et de **10,22 % à 2,54 %** à +168 h. La décision opérationnelle dépend donc aussi du coût des pics manqués. Les scores de la baseline concordent avec ceux du rejeu précédent sur les mêmes origines et points observés. [Graphique du benchmark](../data/processed/ml4/benchmark_terminal.png)
+
+Les deux commandes ont pris **235,19 s** pour l’entraînement et **105,03 s** pour l’évaluation réussie, soit **5 min 40 s** au total. Le premier essai d’évaluation a rencontré un conflit entre l’option pandas `observed` et la colonne de même nom au moment de calculer les totaux bancaires. L’accès explicite à la colonne et un test dédié corrigent le problème. Le rejeu a ensuite été exécuté sur les mêmes boosters. La suite complète donne **107 tests réussis**.
+
+Les boosters provisoires et leur manifeste se trouvent dans `ml/artifacts/tmp/ml4/`. Les prédictions horaires de benchmark et les métriques locales détaillées par banque et canal sont générées dans `data/processed/ml4/`. Le fichier `ml/artifacts/metrics.json` présente les résultats agrégés par horizon et par canal. Les trois boosters ont été rechargés depuis leurs fichiers texte et ont conservé les mêmes prédictions sur l’échantillon de contrôle.
+
+```powershell
+.venv/Scripts/python.exe -m ml.train
+.venv/Scripts/python.exe -m ml.evaluate
+.venv/Scripts/python.exe -m pytest ml/tests backend/tests -q
+```

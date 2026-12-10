@@ -15,8 +15,13 @@
 - [x] ML-2 [P0] `predict.py` stub (baseline, final signature) — **by 13:00**
   - `python -m pytest ml/tests -q` passed 27 tests. The Parquet smoke test returned 840 points for BNK_01 and 4,200 for all banks, with 4,185 using lag 168 h and 15 using lag 336 h. Replay ignored future volumes and returned 672 points before the BNK_02/MOBILE launch.
   - The read-only SQLite smoke test matched all 840 BNK_01 Parquet points. See [the integration example](docs/model_card.md#ml-2--référence-saisonnière-et-contrat-dintégration) for the input and output contract and fallback policy.
-- [ ] ML-3 [P1] `features.py` + `events.py` (effect groups, status weights)
-- [ ] ML-4 [P1] `train.py` + `evaluate.py`, H168 first → `metrics.json`
+- [x] ML-3 [P1] `features.py` + `events.py` (effect groups, status weights)
+  - Built 392,352 hourly rows for each bucket, with 87 / 84 / 81 model columns for H1 / H24 / H168. Terminal offline features matched online results after replacing future volumes. A read-only SQLite check matched all 840 feature rows for BNK_01 against raw CSV/Parquet inputs.
+  - Event replay compiled 249 versions, kept 151 events at the October cutoff, and withheld unavailable historical confidence for 16 lunar estimates. Tests covered event changes after the origin, regional and channel exposure, pending scenarios, private declarations, and status isolation.
+  - `python -m pytest ml/tests backend/tests -q` passed 101 tests. The manifest is produced in `data/processed/feature_manifest.json`. See [the ML-3 report](docs/model_card.md#ml-3--features-causales-et-calendrier) for timings, constraints, and the runnable example.
+- [x] ML-4 [P1] `train.py` + `evaluate.py`, H168 first → `metrics.json`
+  - Running `python -m ml.train` (235.19 s) and `python -m ml.evaluate` (105.03 s) produced three benchmark boosters and [metrics.json](ml/artifacts/metrics.json). Terminal baseline → LightGBM WAPE was 28.17% → 17.96% (H1), 28.80% → 19.56% (H24), and 28.93% → 20.04% (H168) across 465 shared test origins. Baseline scores matched the prior replay for both terminal points and trajectories.
+  - `python -m pytest ml/tests backend/tests -q` passed 107 tests. Reloaded boosters reproduced their control outputs, and a 4,200-point replay with modified future volumes matched the explicit history cutoff by series and hour. See [the ML-4 report](docs/model_card.md#ml-4--entraînement-et-benchmark-lightgbm) for ablation, peak metrics, and reproducible commands.
 
 **M2 — Backend**
 - [x] BE-1 [P0] Repo skeleton, `.gitignore`, `requirements.txt`, `.env.example`, branch protection
@@ -48,7 +53,7 @@
 
 ## Day 2 — full journey
 **M1 — ML**
-- [ ] ML-4 [P1] H24 + H1 models
+- [x] ML-4 [P1] H24 + H1 models
 - [ ] ML-5 [P1] Residual-quantile bands + test coverage
 - [ ] ML-6 [P0] `uplift.py` declared-event table
 - [ ] ML-7 [P0] Real `predict()` + `explain()` + scenario + launch dates respected
