@@ -86,7 +86,7 @@
 - [ ] DO-8 [P0] QA all flows × 3 roles → `docs/bugs.md`
 
 **M1 (also)**
-- [ ] ML-10 [P1] Model card + conditions of use (M4 proofreads)
+- [x] ML-10 [P1] Model card + conditions of use (M4 proofreads) — résumé jury en tête de `docs/model_card.md`, en attente de relecture M4
 
 **🎤 Team demo session 2 (18:45, all)**
 - [ ] TM-2 Pitch slides v1 + one dry run on the real app
