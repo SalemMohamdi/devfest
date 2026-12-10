@@ -1,0 +1,21 @@
+{
+  "_mock": true,
+  "as_of": "2026-10-31T23:00:00+01:00",
+  "banks": [
+    {
+      "bank_id": "BNK_01",
+      "next_peak": {
+        "ts": "2026-11-05T10:00:00+01:00",
+        "yhat": 15790
+      },
+      "alerts_open": 2,
+      "max_capacity_pct": 74.5
+    },
+    {
+      "bank_id": "BNK_02",
+      "next_peak": null,
+      "alerts_open": 0,
+      "max_capacity_pct": 86.3
+    }
+  ]
+}

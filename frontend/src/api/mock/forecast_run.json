@@ -1,0 +1,76 @@
+{
+  "_mock": true,
+  "run_id": "RUN_0002",
+  "as_of": "2026-10-31T23:00:00+01:00",
+  "created_at": "2026-10-31T23:05:00+01:00",
+  "alerts_created": 3,
+  "alerts": [
+    {
+      "alert_id": "ALR_0001",
+      "run_id": "RUN_0002",
+      "bank_id": "BNK_01",
+      "channel": null,
+      "start": "2026-11-05T10:00:00+01:00",
+      "end": "2026-11-05T22:00:00+01:00",
+      "horizon": "168h",
+      "priority": "moyenne",
+      "title": "Pic de volume attendu",
+      "reason": "Prévision max 15 790 tx/h, +50 % vs niveau habituel ; lié à DEC_0051 (approuvé)",
+      "suggested_action": "Vérifier la supervision de la passerelle e-commerce et l'astreinte",
+      "pct_vs_normal": 49.5,
+      "capacity_pct": null,
+      "linked_event_ids": [
+        "DEC_0051"
+      ],
+      "status": "nouvelle",
+      "ack_by": null,
+      "ack_at": null,
+      "ack_comment": null,
+      "_mock": true
+    },
+    {
+      "alert_id": "ALR_0002",
+      "run_id": "RUN_0002",
+      "bank_id": "BNK_01",
+      "channel": "GAB",
+      "start": "2026-11-01T08:00:00+01:00",
+      "end": "2026-11-01T13:00:00+01:00",
+      "horizon": "24h",
+      "priority": "moyenne",
+      "title": "Pic de volume attendu",
+      "reason": "Prévision max 4 120 tx/h, +34 % vs niveau habituel ; lié à CAL_0073 (estimé)",
+      "suggested_action": "Vérifier l'approvisionnement en espèces des GAB",
+      "pct_vs_normal": 34.0,
+      "capacity_pct": null,
+      "linked_event_ids": [
+        "CAL_0073"
+      ],
+      "status": "nouvelle",
+      "ack_by": null,
+      "ack_at": null,
+      "ack_comment": null,
+      "_mock": true
+    },
+    {
+      "alert_id": "ALR_0003",
+      "run_id": "RUN_0002",
+      "bank_id": "BNK_01",
+      "channel": "ECOMMERCE",
+      "start": "2026-11-01T00:00:00+01:00",
+      "end": "2026-11-01T00:00:00+01:00",
+      "horizon": "1h",
+      "priority": "basse",
+      "title": "Pic de volume attendu",
+      "reason": "Prévision 610 tx/h, +31 % vs niveau habituel",
+      "suggested_action": "Vérifier la supervision de la passerelle e-commerce et l'astreinte",
+      "pct_vs_normal": 31.0,
+      "capacity_pct": null,
+      "linked_event_ids": [],
+      "status": "prise_en_compte",
+      "ack_by": "USR_B01_ADM",
+      "ack_at": "2026-10-31T23:10:00+01:00",
+      "ack_comment": "Vu, astreinte e-commerce prévenue",
+      "_mock": true
+    }
+  ]
+}

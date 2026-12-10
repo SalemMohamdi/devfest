@@ -1,0 +1,28 @@
+{
+  "event_id": "DEC_0051",
+  "source": "declared",
+  "bank_id": "BNK_01",
+  "title": "Billetterie en ligne finale Coupe d'Algérie (démo)",
+  "category": "billetterie_en_ligne",
+  "start": "2026-11-05T10:00:00+01:00",
+  "end": "2026-11-05T22:00:00+01:00",
+  "scope": "national",
+  "channels": [
+    "ECOMMERCE",
+    "MOBILE"
+  ],
+  "impact": "eleve",
+  "description": "Ouverture de la billetterie en ligne pour la finale ; forte demande attendue.",
+  "source_comment": "Déclaré par l'équipe e-commerce BNK_01",
+  "status": "en_attente",
+  "visibility": "soumis_validation",
+  "confidence": null,
+  "created_by": "USR_B01_U01",
+  "responsible_user": "USR_B01_U01",
+  "validated_by": null,
+  "validated_at": null,
+  "created_at": "2026-10-31T21:00:00+01:00",
+  "updated_at": "2026-10-31T21:00:00+01:00",
+  "can_edit": true,
+  "can_validate": false
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "role": "bank_admin",
+    "visibility": "organisation_uniquement",
+    "max_impact_auto": "eleve",
+    "result": "approuve"
+  },
+  {
+    "id": 2,
+    "role": "bank_user",
+    "visibility": "organisation_uniquement",
+    "max_impact_auto": null,
+    "result": "en_attente (admin banque)"
+  },
+  {
+    "id": 3,
+    "role": "bank_admin",
+    "visibility": "publie_immediatement",
+    "max_impact_auto": "moyen",
+    "result": "approuve"
+  },
+  {
+    "id": 4,
+    "role": "bank_user",
+    "visibility": "publie_immediatement",
+    "max_impact_auto": "faible",
+    "result": "approuve"
+  },
+  {
+    "id": 5,
+    "role": "*",
+    "visibility": "publie_immediatement",
+    "max_impact_auto": null,
+    "result": "au-dessus du seuil -> soumis_validation"
+  },
+  {
+    "id": 6,
+    "role": "*",
+    "visibility": "soumis_validation",
+    "max_impact_auto": null,
+    "result": "en_attente (admin central)"
+  }
+]
