@@ -110,7 +110,7 @@
 - [ ] [P3] Wall display page (DO-10)
 - [ ] [P3] Cloud Run deployment / Docker
 - [ ] **12:00 feature freeze**
-- [ ] ML-9 Final retrain on all data, artifacts committed
+- [x] ML-9 Réentraînement arrêté au 31 octobre. Trois boosters versionnés (380 248 cibles chacun), chargement vérifié depuis un clone propre sans `data/processed/` et 840 points valides pour BNK_01. Suite complète du clone après préparation des données de test **232 réussites**.
 - [ ] ML-10 Model card final (M4 proofreads)
 - [ ] DO-9 README final, tested on a fresh clone, with AI disclosure
 - [ ] 🎤 TM-3 (13:00, all) Final slides + screenshots + backup video recorded together
