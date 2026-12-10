@@ -9,7 +9,7 @@
 
 | Topic | Default chosen |
 |---|---|
-| Team | **M1** = data/ML (Python, pandas). **M2** = backend (Python API + DB). **M3** = frontend (React). **M4** = beginner: docs, demo, QA, pitch, small UI pages. |
+| Team | **M1** = data/ML (Python, pandas). **M2** = backend (Python API + DB). **M3** = frontend core screens (React). **M4** = frontend #2 (admin/ops pages), UI wording, QA, README. **Demo & pitch = whole team together.** |
 | Stack | **Python 3.11 + FastAPI + SQLite + LightGBM** · **React (Vite, JavaScript) + Mantine UI + Recharts + FullCalendar** |
 | Timing | 3 working days (~10 h each). Deadline = end of Day 3 afternoon. Code freeze 3 hours before. |
 | Machines | Python 3.10+ and Node 18+ on every laptop. Plain commands. Docker is optional (Day 3, if time). |
@@ -164,7 +164,7 @@ transaction-forecast/
 │   │   └── services/         # validation.py, audit.py, forecasting.py, alerts.py, assistant.py
 │   ├── scripts/seed.py       # CSV → app.db (banks, users + demo passwords, transactions, events, audit log)
 │   └── tests/                # test_isolation.py, test_validation.py, test_alert_wording.py, test_audit.py
-├── frontend/                 # OWNER: M3 (M4 helps on simple pages)
+├── frontend/                 # OWNER: M3 (core screens) + M4 (mocks, fr.js, Alerts/Audit/Admin/Wall pages)
 │   ├── package.json  vite.config.js   # proxy /api → http://localhost:8000
 │   └── src/
 │       ├── api/client.js     # ONE function per endpoint; VITE_USE_MOCK=true → returns src/api/mock/*.json
@@ -174,8 +174,11 @@ transaction-forecast/
 │       ├── components/       # Layout, Filters, ForecastChart, HorizonCards, EventForm, EventBadge, AlertCard, MetricTable
 │       └── pages/            # Login, Dashboard, Calendar, DeclareEvent, Validation, Alerts, ModelQuality, Admin, Audit, Wall, Assistant
 └── docs/
-    ├── demo_script.md        # minute-by-minute demo (OWNER: M4)
-    ├── model_card.md         # protocol, metrics, known limits (OWNER: M1 + M4)
+    ├── demo_script.md        # minute-by-minute demo (OWNER: whole team, written together)
+    ├── model_card.md         # protocol, metrics, known limits (OWNER: M1, proofread by M4)
+    ├── security_checklist.md # manual isolation/validation/audit checks (OWNER: M4)
+    ├── bugs.md               # QA bug list (OWNER: M4)
+    ├── slides/               # pitch slides (OWNER: whole team)
     └── screenshots/          # backup if the live demo fails
 ```
 

@@ -1,0 +1,112 @@
+# TASKS.md — tick as we go
+
+> IDs and "done when" checks are in [PLAN.md](PLAN.md) §2. Tick `[x]` in a PR. Priority in brackets: **[P0]** must, **[P1]** scoring, **[P2]** strong extra, **[P3]** only if time.
+
+## Day 1 — everything exists
+**All**
+- [ ] Kickoff: read UNDERSTANDING §3–5, agree on the API contract (ARCHITECTURE §7)
+- [ ] Repo cloned, Python venv + `npm run dev` work on every laptop
+
+**M1 — ML**
+- [ ] ML-1 [P0] `clean.py` → `tx_clean.parquet` (392,352 rows, no dupes, no pre-launch rows)
+- [ ] ML-2 [P0] `predict.py` stub (baseline, final signature) — **by 13:00**
+- [ ] ML-3 [P1] `features.py` + `events.py` (effect groups, status weights)
+- [ ] ML-4 [P1] `train.py` + `evaluate.py`, H168 first → `metrics.json`
+
+**M2 — Backend**
+- [ ] BE-1 [P0] Repo skeleton, `.gitignore`, `requirements.txt`, `.env.example`, branch protection
+- [ ] BE-2 [P0] DB models + `seed.py` (5 banks, 16 users, 392,352 tx, 156 events, 249 audit rows)
+- [ ] BE-3 [P0] Login / me / demo-accounts
+- [ ] BE-4 [P0] `scope.py` + `/banks`, `/meta`, `/history` (403 on other bank)
+- [ ] BE-5 [P0] `/forecasts`, `/forecasts/summary`, `POST /forecasts/run` with the ML stub
+
+**M3 — Frontend**
+- [ ] FE-1 [P0] Vite + Mantine + router + Layout + `api/client.js` (mock switch)
+- [ ] FE-2 [P0] Login page with demo-account buttons + AuthContext
+- [ ] FE-3 [P0] Dashboard: chart (history + forecast), +1h/+24h/+7j cards, filters
+
+**M4 — Frontend #2 / wording / QA**
+- [ ] DO-1 [P0] Mock JSON files — **by 13:00**
+- [ ] DO-2 [P0] `i18n/fr.js` (all labels, statuses with accents, "Pic de volume attendu")
+- [ ] DO-3 [P0] README skeleton (all required headings)
+- [ ] DO-4 [P0] Alerts page + `AlertCard` on mocks
+- [ ] DO-5 [P1] Audit page on mocks
+- [ ] DO-6 [P1] `docs/security_checklist.md` (10 checks)
+
+**🎤 Team demo session 1 (18:45, all)**
+- [ ] TM-1 Demo story + exact demo event + `docs/demo_script.md` v1
+
+**🏁 End of Day 1 check**
+- [ ] Login works for central admin, BNK_01 user, BNK_02 user
+- [ ] Dashboard shows real history + baseline forecast for the user's bank only
+- [ ] First `metrics.json` (baseline vs LightGBM) exists
+
+## Day 2 — full journey
+**M1 — ML**
+- [ ] ML-4 [P1] H24 + H1 models
+- [ ] ML-5 [P1] Residual-quantile bands + test coverage
+- [ ] ML-6 [P0] `uplift.py` declared-event table
+- [ ] ML-7 [P0] Real `predict()` + `explain()` + scenario + launch dates respected
+- [ ] ML-8 [P1] Per-horizon model selection (`selected` in metrics.json)
+
+**M2 — Backend**
+- [ ] BE-6 [P0] Events CRUD + validation rules + audit service
+- [ ] BE-7 [P0] Approve / reject / pending / history; approve → forecast re-run
+- [ ] BE-8 [P0] Alert engine + `/alerts` + ack + alert rules
+- [ ] BE-9 [P1] Admin users/categories/validation-rules, `/audit`, `/model/metrics`
+- [ ] BE-10 [P1] pytest: isolation, validation, alert wording, audit — green
+- [ ] BE-11 [P1] Real ML plugged in, `scenario=true`, replay `as_of` + `observed`
+
+**M3 — Frontend**
+- [ ] FE-4 [P0] Calendar page (status colors, legend, filters) + event detail with history
+- [ ] FE-5 [P0] Declare-event form (status message after submit)
+- [ ] FE-6 [P0] Validation queue (approve/reject + comment, "if approved" %)
+- [ ] FE-7 [P1] Band + "Effet estimé" explanations + alerts panel on dashboard
+- [ ] FE-8 [P1] Model-quality page
+
+**M4 — Frontend #2 / wording / QA**
+- [ ] DO-4 / DO-5 [P0] Alerts (with ack) + Audit pages on the real API
+- [ ] DO-6 [P0] Security checklist run once + `test_isolation.py` with M2
+- [ ] DO-7 [P2] Admin page (alert rules, validation rules, categories, users)
+- [ ] DO-8 [P0] QA all flows × 3 roles → `docs/bugs.md`
+
+**M1 (also)**
+- [ ] ML-10 [P1] Model card + conditions of use (M4 proofreads)
+
+**🎤 Team demo session 2 (18:45, all)**
+- [ ] TM-2 Pitch slides v1 + one dry run on the real app
+
+**🏁 End of Day 2 check (= P0 minimum demo)**
+- [ ] BNK_01 user declares event → status `en_attente`, global calendar unchanged
+- [ ] BNK_02 user cannot see it (UI **and** API: 404) nor BNK_01 forecasts (403)
+- [ ] Central admin approves → audit shows create + approve
+- [ ] Forecast re-run → BNK_01 forecast rises on those hours, effect explained
+- [ ] Alert "Pic de volume attendu" with priority, horizon, reason, action
+- [ ] LightGBM beats the baseline on the test set (or baseline served + stated)
+
+## Day 3 — polish & ship
+- [ ] Day 2 P0 bugs fixed first
+- [ ] [P2] Scenario curve in validation queue (FE-6 / BE-11)
+- [ ] [P2] Replay: observed vs forecast + unusual-deviation markers
+- [ ] [P2] Admin page finished if not done on Day 2 (DO-7)
+- [ ] [P2] Capacity % on bank total
+- [ ] Go/no-go at 09:00 for P3 → decision: ______
+- [ ] [P3] Gemini assistant (BE-12 / FE-10)
+- [ ] [P3] Wall display page (DO-10)
+- [ ] [P3] Cloud Run deployment / Docker
+- [ ] **12:00 feature freeze**
+- [ ] ML-9 Final retrain on all data, artifacts committed
+- [ ] ML-10 Model card final (M4 proofreads)
+- [ ] DO-9 README final, tested on a fresh clone, with AI disclosure
+- [ ] 🎤 TM-3 (13:00, all) Final slides + screenshots + backup video recorded together
+- [ ] **14:00 code freeze**, tag `rc1`, fresh-clone install on a 2nd laptop (DO-11)
+- [ ] 🎤 TM-4 Rehearsal 1 ⏱ ____ · Rehearsal 2 ⏱ ____ · Rehearsal 3 ⏱ ____
+
+## Submission checklist
+- [ ] Repo public (checked in a private window)
+- [ ] README: team name + members, repo URL, deployed URL (if any), install/run commands, demo accounts, architecture overview, forecasting approach + technologies
+- [ ] README: **AI tools disclosure** (all tools + models used)
+- [ ] Docs: architecture, data, modeling choices, conditions of use, evaluation protocol, known limits
+- [ ] No personal data / PAN / individual transactions in the repo
+- [ ] `docs/demo_script.md` final
+- [ ] Tag **`final`** pushed before the deadline, visible on GitHub
