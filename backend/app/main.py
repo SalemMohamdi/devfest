@@ -1,0 +1,59 @@
+"""FastAPI entry point.  Run from the repo root:  uvicorn backend.app.main:app --reload --port 8000
+Swagger (live API contract): http://localhost:8000/docs
+"""
+from pathlib import Path
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+
+from backend.app.config import ROOT, settings
+from backend.app.db import engine
+from backend.app.timeutil import to_iso
+
+app = FastAPI(
+    title="Transaction Forecast API",
+    description="DevFest Algiers 2026 — SATIM challenge. Synthetic data only. Forecasts are estimates, not certainties.",
+    version="0.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+api = APIRouter(prefix="/api")
+
+
+@api.get("/health", tags=["meta"])
+def health() -> dict:
+    """Is the API up, which demo clock and model it uses, and can it reach the database."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception:  # noqa: BLE001
+        db_ok = False
+    return {
+        "status": "ok",
+        "as_of": to_iso(settings.as_of),
+        "forecast_model": settings.forecast_model,
+        "database": "ok" if db_ok else "unreachable",
+        "demo_mode": settings.demo_mode,
+    }
+
+
+# Routers are added here as they are built (BE-3 auth, BE-4 history, ...):
+# from backend.app.routers import auth, meta, history, forecasts, events, alerts, admin, audit, model
+# api.include_router(auth.router) ...
+
+app.include_router(api)
+
+# Production / Cloud Run: serve the built React app from the same server (after `npm run build`).
+_dist = ROOT / "frontend" / "dist"
+if Path(_dist).is_dir():
+    app.mount("/", StaticFiles(directory=_dist, html=True), name="frontend")

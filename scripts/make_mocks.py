@@ -8,37 +8,19 @@ Run from the repo root:   python scripts/make_mocks.py
 Output:                   frontend/src/api/mock/*.json
 """
 import json
-import re
-import unicodedata
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from backend.app.codes import CHANNELS, code, slug  # noqa: E402  (one shared CSV -> code mapping, also used by seed.py)
+
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "frontend" / "src" / "api" / "mock"
 AS_OF = pd.Timestamp("2026-10-31T23:00:00+01:00")
-CHANNELS = ["TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"]
-
-# ---------- CSV value -> ASCII code (CLAUDE.md §6) ----------
-CODE = {
-    "administrateur_central": "central_admin", "administrateur_banque": "bank_admin", "utilisateur_banque": "bank_user",
-    "confirmé": "confirme", "estimé": "estime", "proposé": "propose",
-    "approuvé": "approuve", "rejeté": "rejete", "en_attente": "en_attente", "créé": "cree",
-    "publié_immédiatement": "publie_immediatement", "soumis_validation": "soumis_validation",
-    "organisation_uniquement": "organisation_uniquement",
-    "faible": "faible", "moyen": "moyen", "élevé": "eleve",
-}
-
-
-def code(v):
-    return CODE.get(v, v) if isinstance(v, str) else v
-
-
-def slug(text):
-    t = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "_", t.lower()).strip("_")
 
 
 def iso(ts):
