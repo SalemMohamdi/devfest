@@ -54,9 +54,14 @@
 ## Day 2 — full journey
 **M1 — ML**
 - [x] ML-4 [P1] H24 + H1 models
-- [ ] ML-5 [P1] Residual-quantile bands + test coverage
-- [ ] ML-6 [P0] `uplift.py` declared-event table
-- [ ] ML-7 [P0] Real `predict()` + `explain()` + scenario + launch dates respected
+- [x] Diagnostic expérimental de capacité à +1 h, +24 h et +168 h. Six variantes entraînées, trois graphiques et métriques produits dans `data/processed/ml4/capacity_backtest/`. La règle prudente retrouve 45/45 franchissements du seuil de 85 % à chaque horizon. Elle ajoute respectivement 1 846, 1 549 et 1 612 alertes sous le seuil. Tests ML/API exécutés avec **150 réussites**. Résultats détaillés dans `docs/model_card.md`.
+- [x] Optimisation, phase 1. Rejeu des modèles sauvegardés sur 69 340 observations par horizon et vérification de 33 575 prévisions archivées. Six graphiques, métriques par segment, liste des pics manqués et comparaison des règles de capacité dans `data/processed/ml4/phase1_diagnostics/`. Tests ML/API exécutés avec **150 réussites**. Phase 2 soumise à validation.
+- [x] Optimisation, phase 2. 24 essais Optuna, dont 16 complets, sur deux fenêtres chronologiques de mai. Trois challengers réentraînés et comparés sur 69 340 observations par horizon. Résultats et graphiques dans `data/processed/ml4/phase2_tuning/`. Tests ML/API exécutés avec **150 réussites**. Phase 3 soumise à validation.
+- [x] Optimisation, phase 3. 14 pertes par horizon évaluées sur deux fenêtres chronologiques. Douze finalistes réentraînés et comparés sur 69 340 observations par horizon. Dérivées asymétriques vérifiées par différences finies et **150 tests réussis**. Métriques, modèles et graphiques dans `data/processed/ml4/phase3_loss/`. Phase 4 soumise à validation.
+- [x] Optimisation accélérée, phases 4 à 8. Pondération et ablation évaluées en mai, seuils et bandes calibrés en juin, comparaison des modèles sur 69 340 observations par horizon. Trois boosters expérimentaux rechargés et **150 tests réussis**. Résultats et configuration dans `data/processed/ml4/final_optimization/`.
+- [x] ML-5 [P1] Quantiles résiduels juin par horizon × canal, bandes branchées dans `ml.predict.forecast()` pour la baseline, quantiles LightGBM exportés séparément. Rejeu juillet–octobre sur 686 095 points par moteur. **151 tests réussis**.
+- [x] ML-6 [P0] `uplift.py` et `uplift.json` générés à partir de 27 événements approuvés. Sept types avec médiane, q25, q75 et repli par impact. Rejeu des heures affectées et **152 tests réussis**.
+- [x] ML-7 [P0] LightGBM et repli saisonnier branchés sur `forecast()`, effet des déclarations isolé par banque et canal, scénario et contrefactuel dans le contrat M1. Bandes recalibrées avec ML‑6. Parité sur 4 200 points, service vérifié sur 840 points, **154 tests réussis** sur une base isolée.
 - [ ] ML-8 [P1] Per-horizon model selection (`selected` in metrics.json)
 
 **M2 — Backend**

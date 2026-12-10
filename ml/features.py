@@ -159,6 +159,25 @@ def relative_target(tx_count: pd.Series, normal: pd.Series) -> pd.Series:
     return (np.log1p(tx_count) - np.log1p(normal)).rename("target_log_ratio")
 
 
+def add_trends(features):
+    """Add the causal trend features used by the optimized boosters."""
+    recent = features["lag_168"] * 0.65 + features["lag_336"] * 0.35
+    recent = recent.fillna(features["lag_168"]).fillna(features["lag_336"])
+    older = features[["lag_504", "lag_672"]].mean(axis=1)
+    return features.assign(
+        recent_same_hour=recent,
+        seasonal_change=np.log1p(recent) - np.log1p(older),
+        weekly_level_change=np.log1p(features.rolling_mean_168) - np.log1p(features.rolling_mean_672),
+    )
+
+
+def to_volume(prediction, normal, *, target="ratio"):
+    prediction = np.asarray(prediction, dtype=float)
+    if target == "ratio":
+        prediction = np.expm1(np.log1p(np.asarray(normal, dtype=float)) + prediction)
+    return np.clip(prediction, 0.0, None)
+
+
 def _bank_table(banks):
     metadata = banks.rename(columns=str.lower).set_index("bank_id")
     if metadata.index.has_duplicates or metadata.index.isna().any():

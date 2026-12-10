@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from ml.config import CHANNELS
-from ml.predict import ForecastHistoryError, explain, forecast
+from ml.predict import ForecastHistoryError, explain, forecast, seasonal_forecast
 
 AS_OF = pd.Timestamp("2026-10-31T23:00:00+01:00")
 BANK = "BNK_01"
@@ -39,10 +39,29 @@ def lag(lead, weeks):
 def run(history, banks=None, as_of=AS_OF, bank_ids=(BANK,)):
     if banks is None:
         banks = pd.DataFrame([bank_row()])
-    return forecast(history, pd.DataFrame(), banks, as_of, list(bank_ids))
+    return seasonal_forecast(history, pd.DataFrame(), banks, as_of, list(bank_ids))
 
 
-def test_terminal_leads_level_bounds_and_peak():
+def test_calibrated_bounds_and_estimated_event(monkeypatch):
+    cells = {"1": {"TPE": {"q10": -0.2, "q90": 0.4}}}
+    monkeypatch.setattr("ml.predict.load_bands", lambda origin: cells)
+    history = history_rows([(lag(1, 1), 100), (AS_OF, 100)])
+    banks = pd.DataFrame([bank_row()])
+    target = AS_OF + pd.Timedelta(hours=1)
+    events = pd.DataFrame([{
+        "event_id": "CAL_TEST", "source": "calendar", "title": "Sport",
+        "category": "sport", "start": target, "end": target, "scope": "national",
+        "channels": "TPE", "status": "estime", "confidence": 0.7,
+        "created_at": AS_OF, "updated_at": AS_OF,
+    }])
+    regular = run(history).iloc[0]
+    wider = seasonal_forecast(history, events, banks, AS_OF, [BANK]).iloc[0]
+    assert wider.yhat == regular.yhat == 100
+    assert 0 <= wider.lo < regular.lo < 100 < regular.hi < wider.hi
+
+
+def test_terminal_leads_level_bounds_and_peak(monkeypatch):
+    monkeypatch.setattr("ml.predict.load_bands", lambda origin: None)
     history = history_rows([
         (lag(1, 1), 800), (lag(1, 2), 200), (lag(1, 3), 200), (lag(1, 4), 200),
         (lag(24, 1), 80), (AS_OF, 700),
@@ -63,7 +82,8 @@ def test_terminal_leads_level_bounds_and_peak():
     assert result.to_dict("records")[0]["scenario_yhat"] is None
 
 
-def test_weekly_fallback_preserves_zero_and_matches_timestamps_across_gaps():
+def test_weekly_fallback_preserves_zero_and_matches_timestamps_across_gaps(monkeypatch):
+    monkeypatch.setattr("ml.predict.load_bands", lambda origin: None)
     history = history_rows([
         (lag(1, 1), 0), (lag(1, 2), 200),
         (lag(2, 1), None), (lag(2, 2), 210), (lag(2, 3), 220),
@@ -89,7 +109,8 @@ def test_sparse_series_uses_adjusted_daily_then_recent_profile():
     assert result.normal.iloc[:2].tolist() == pytest.approx(result.yhat.iloc[:2].tolist())
 
 
-def test_replay_does_not_use_other_banks_future_observations_or_events():
+def test_replay_does_not_use_other_banks_future_observations_or_events(monkeypatch):
+    monkeypatch.setattr("ml.predict._artifacts", lambda origin: (None, {}, False))
     clean = history_rows([(lag(1, 1), 300), (AS_OF, 200)])
     other_bank = history_rows([("foreign timestamp outside the requested scope", -1)], "BNK_02")
     future = history_rows([(AS_OF + pd.Timedelta(hours=1), float("inf")),
@@ -99,9 +120,72 @@ def test_replay_does_not_use_other_banks_future_observations_or_events():
     banks = pd.DataFrame([bank_row("BNK_02"), bank_row()])
     events = pd.DataFrame([{"bank_id": "BNK_02"}, {"bank_id": BANK}])
     result = forecast(history, events, banks, AS_OF, [BANK], events)
-    pd.testing.assert_frame_equal(run(clean), result)
+    reference = forecast(clean, pd.DataFrame(), banks, AS_OF, [BANK])
+    pd.testing.assert_frame_equal(reference, result)
     pd.testing.assert_frame_equal(history, before)
     assert explain(history, events, banks, AS_OF, [BANK], events) == []
+
+
+def test_optimized_forecast_scope_scenario_and_counterfactual(monkeypatch):
+    class TestBooster:
+        def feature_name(self):
+            return ["bank_id", "channel", "normal"]
+
+        def predict(self, features, num_threads):
+            assert features.bank_id.eq(BANK).all() and features.channel.eq("TPE").all()
+            return [0.0] * len(features)
+
+    table = {"trained_through": "2026-04-30T23:00:00+01:00",
+             "by_type": {"billetterie_en_ligne": {"factor": 1.5, "q25": 1.3, "q75": 1.7, "n_events": 4}},
+             "by_impact": {}}
+    monkeypatch.setattr("ml.predict._artifacts", lambda origin: (table, {1: TestBooster()}, True))
+    banks = pd.DataFrame([bank_row(), bank_row("BNK_02")])
+    history = history_rows([(lag(1, 1), 100), (lag(1, 2), 140), (AS_OF, 120)])
+    target = AS_OF + pd.Timedelta(hours=1)
+    approved = {"event_id": "DEC_TICKET", "source": "declared", "bank_id": BANK, "category": "billetterie en ligne",
+                "title": "Billetterie", "channels": "TPE", "impact": "eleve", "status": "approuve",
+                "start": target, "end": target, "created_at": AS_OF, "updated_at": AS_OF, "validated_at": AS_OF}
+    plain = forecast(history, pd.DataFrame(), banks, AS_OF, [BANK])
+    official = forecast(history, pd.DataFrame([approved]), banks, AS_OF, [BANK])
+    pending = {**approved, "status": "en_attente", "validated_at": None}
+    foreign = {**pending, "event_id": "DEC_OTHER_BANK", "bank_id": "BNK_02"}
+    scenario = forecast(history, pd.DataFrame([pending]), banks, AS_OF, [BANK], pd.DataFrame([pending, foreign]))
+    assert official.attrs["optimized_points"] == 1
+    assert plain.iloc[0].baseline == pytest.approx(100)
+    assert plain.iloc[0].yhat == pytest.approx(120)
+    assert official.iloc[0].yhat == pytest.approx(180)
+    assert scenario.iloc[0].yhat == pytest.approx(120)
+    assert scenario.iloc[0].scenario_yhat == pytest.approx(180)
+    assert scenario.iloc[1].scenario_yhat == pytest.approx(scenario.iloc[1].yhat)
+    assert (official.lo.le(official.yhat) & official.hi.ge(official.yhat)).all()
+    result, = explain(history, pd.DataFrame([pending]), banks, AS_OF, [BANK], pd.DataFrame([pending, foreign]))
+    assert result["event_id"] == "DEC_TICKET"
+    assert (result["effect_pct"], result["effect_lo_pct"], result["effect_hi_pct"]) == pytest.approx((50, 30, 70))
+
+
+def test_calendar_scenario_does_not_activate_proposal_in_official_curve(monkeypatch):
+    class CalendarBooster:
+        def feature_name(self):
+            return ["event_sport"]
+
+        def predict(self, features, num_threads):
+            return (features.event_sport * 0.3).to_numpy()
+
+    monkeypatch.setattr("ml.predict._artifacts", lambda origin: (None, {1: CalendarBooster()}, True))
+    history = history_rows([(lag(1, 1), 100), (AS_OF, 100)])
+    banks = pd.DataFrame([bank_row()])
+    target = AS_OF + pd.Timedelta(hours=1)
+    proposed = pd.DataFrame([{"event_id": "CAL_PROPOSED", "source": "calendar", "bank_id": None,
+                             "category": "sport", "title": "Sport", "scope": "national", "channels": "TPE",
+                             "status": "propose", "confidence": 0.8, "start": target, "end": target,
+                             "created_at": AS_OF, "updated_at": AS_OF}])
+    official = forecast(history, proposed, banks, AS_OF, [BANK])
+    scenario = forecast(history, proposed, banks, AS_OF, [BANK], proposed)
+    pd.testing.assert_series_equal(official.yhat, scenario.yhat)
+    assert scenario.iloc[0].scenario_yhat > scenario.iloc[0].yhat
+    assert scenario.iloc[1].scenario_yhat == scenario.iloc[1].yhat
+    result, = explain(history, proposed, banks, AS_OF, [BANK], proposed)
+    assert result["event_id"] == "CAL_PROPOSED" and result["effect_pct"] > 0
 
 
 def test_accepts_sql_strings_raw_launch_columns_and_aware_replay_origin():

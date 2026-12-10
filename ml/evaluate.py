@@ -17,7 +17,7 @@ from ml.config import (
     TEST_START, TRAIN_END, TUNING_END, VALID_END, VALID_START,
 )
 from ml.features import add_context, build_features, feature_manifest
-from ml.predict import forecast
+from ml.predict import seasonal_forecast
 from ml.train import THREADS, peak_flags, read_inputs, score_volumes, snapshot_hashes, to_volume
 
 PREDICTION_COLUMNS = (
@@ -46,7 +46,7 @@ def _baseline_block(tx, banks, origins):
     for origin in origins:
         lookback = origin - pd.Timedelta(hours=BACKTEST_HISTORY_HOURS)
         past = tx.loc[tx.ts.gt(lookback) & tx.ts.le(origin), [*KEY, "tx_count"]]
-        points = forecast(past, events, banks, origin, scope)
+        points = seasonal_forecast(past, events, banks, origin, scope)
         frames.append(points.loc[:, [*KEY, "lead", "baseline", "lo", "hi", "normal"]].assign(as_of=origin))
     result = pd.concat(frames, ignore_index=True)
     if result.duplicated(KEY).any():

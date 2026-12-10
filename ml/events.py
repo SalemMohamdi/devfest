@@ -373,13 +373,12 @@ def build_event_matrix(events_df, banks_df, target_hours, as_of, *, audit=None, 
     return pd.DataFrame({name: columns[name] for name in EVENT_FEATURES}, index=target_hours.index)
 
 
-def declared_event_mask(events_df, target_hours, as_of, *, audit=None, scenario=False):
-    """Separate declaration windows for target filtering and future uplift."""
+def declared_event_matches(events_df, target_hours, as_of, *, audit=None, scenario=False):
+    """Yield each known declaration version and its matching positional rows."""
     target, origins = _target_arrays(target_hours, as_of)
     history = events_df if isinstance(events_df, EventHistory) else EventHistory(events_df, audit)
     channels = target_hours.channel.to_numpy()
     bank_ids = target_hours.bank_id.to_numpy()
-    active = np.zeros(len(target_hours), dtype=bool)
     for version in history.versions:
         event = version.event
         if event["source"] != "declared":
@@ -391,5 +390,13 @@ def declared_event_mask(events_df, target_hours, as_of, *, audit=None, scenario=
         rows = rows[bank_ids[rows] == event["bank_id"]]
         if approved:
             rows = rows[origins[rows] >= event["validated_at"].value]
+        if len(rows):
+            yield event, rows
+
+
+def declared_event_mask(events_df, target_hours, as_of, *, audit=None, scenario=False):
+    """Separate declaration windows for target filtering and future uplift."""
+    active = np.zeros(len(target_hours), dtype=bool)
+    for _, rows in declared_event_matches(events_df, target_hours, as_of, audit=audit, scenario=scenario):
         active[rows] = True
     return pd.Series(active, index=target_hours.index, name="declared_event_active")
