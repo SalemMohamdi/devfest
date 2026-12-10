@@ -7,7 +7,7 @@ pd.set_option("display.width", 250)
 pd.set_option("display.max_columns", 50)
 pd.set_option("display.max_colwidth", 60)
 
-DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "student_pack"
+DATA = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "data" / "raw"
 
 for f in sorted(DATA.glob("*.csv")):
     df = pd.read_csv(f, encoding="utf-8")

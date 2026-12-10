@@ -160,6 +160,7 @@ transaction-forecast/
 │   │   ├── schemas.py        # Pydantic request/response models = API contract (§7)
 │   │   ├── security.py       # hashing, JWT, get_current_user, require_role
 │   │   ├── scope.py          # allowed_bank_ids(user), can_see_event(user, event)  ← ONLY place for isolation rules
+│   │   ├── timeutil.py       # to_iso(), parse_iso(): always +01:00
 │   │   ├── routers/          # auth, meta, history, forecasts, events, alerts, admin, audit, model, assistant
 │   │   └── services/         # validation.py, audit.py, forecasting.py, alerts.py, assistant.py
 │   ├── scripts/seed.py       # CSV → app.db (banks, users + demo passwords, transactions, events, audit log)
@@ -171,6 +172,7 @@ transaction-forecast/
 │       ├── api/mock/         # example responses copied from §7 (lets M3 work before the backend exists)
 │       ├── auth/AuthContext.jsx
 │       ├── i18n/fr.js        # labels: statuses with accents, "Pic de volume attendu", etc.
+│       ├── utils/time.js     # ISO +01:00 formatting/parsing (never browser local time)
 │       ├── components/       # Layout, Filters, ForecastChart, HorizonCards, EventForm, EventBadge, AlertCard, MetricTable
 │       └── pages/            # Login, Dashboard, Calendar, DeclareEvent, Validation, Alerts, ModelQuality, Admin, Audit, Wall, Assistant
 └── docs/

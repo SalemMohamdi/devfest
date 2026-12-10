@@ -1,0 +1,11 @@
+# Same line endings for everyone (Windows + Mac/Linux) -> no fake "whole file changed" diffs
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.pdf binary
+*.png binary
+*.jpg binary
+*.ico binary

@@ -1,6 +1,6 @@
 # DATA_NOTES.md — What is really in the dataset
 
-> All numbers below come from the scripts in [`eda/`](eda/) (run with `py -I eda/0X_*.py data/student_pack`).
+> All numbers below come from the scripts in [`eda/`](eda/) (run with `py -I eda/0X_*.py data/raw`).
 > Nothing here is guessed. Re-run the scripts if the data changes.
 >
 > - `eda/01_profile.py` — shape, types, nulls, duplicates of every CSV
