@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from backend.app.config import ROOT, settings
 from backend.app.db import engine
+from backend.app.routers import auth
 from backend.app.timeutil import to_iso
 
 app = FastAPI(
@@ -47,9 +48,9 @@ def health() -> dict:
     }
 
 
-# Routers are added here as they are built (BE-3 auth, BE-4 history, ...):
-# from backend.app.routers import auth, meta, history, forecasts, events, alerts, admin, audit, model
-# api.include_router(auth.router) ...
+# Routers are added here as they are built (BE-4 history, ...):
+# from backend.app.routers import meta, history, forecasts, events, alerts, admin, audit, model
+api.include_router(auth.router)
 
 app.include_router(api)
 
