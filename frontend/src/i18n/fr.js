@@ -376,6 +376,14 @@ export const fr = {
       mock: "Données de démonstration",
       help: "Modèle utilisé pour cette prévision. Détails dans « Qualité du modèle ».",
     },
+    quality: {
+      title: (h) => `Fiabilité du modèle (${h}, test juil.–oct. 2026) :`,
+      error: "erreur",
+      baseline: "référence",
+      recall: "pics détectés",
+      falseAlarms: "fausses alertes",
+      details: "Détails →",
+    },
     simulated: "Données simulées",
     forecastsPage: {
       subtitle: "Vue détaillée : prévision heure par heure ou jour par jour, fourchette d'incertitude et fiabilité du modèle.",
@@ -398,6 +406,8 @@ export const fr = {
       coverageHelp: "Part des heures où le volume réel est tombé dans la fourchette 80 %. L'objectif est d'environ 80 %.",
       falseAlarms: "Fausses alertes",
       falseAlarmsHelp: "Part des pics annoncés qui ne se sont pas produits.",
+      recall: "Pics détectés",
+      recallHelp: "Part des vrais pics de volume que la prévision avait annoncés à l'avance.",
       baseline: "référence",
       better: (pct) => `${pct} % d'erreur en moins que la référence`,
       details: "Détails et comparaison réel / prévu",

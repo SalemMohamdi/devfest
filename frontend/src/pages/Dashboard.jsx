@@ -3,7 +3,7 @@
 //   KPIs -> forecast chart (history flowing into the forecast) + next peaks -> upcoming events + alerts to handle.
 // Every number comes from the API (history, forecasts, alerts, events). Bank roles only ever get their own
 // bank: the server applies the scope. The central admin can pick a bank or "Tous" (consolidated total).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text, Tooltip,
@@ -25,6 +25,34 @@ import {
 } from "../utils/ops.js";
 
 export const CHANNELS = ["ALL", "TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"];
+
+const pct0 = (v) => (v == null ? fr.common.none : `${Math.round(v * 100)} %`);
+
+/** One line of model quality for the chart's horizon (+24 h or +7 days), measured on the test months. */
+function ModelQualityLine({ metrics, hours }) {
+  const h = metrics?.horizons?.find((x) => x.horizon === (hours === 24 ? "24h" : "168h"));
+  if (!h) return null;
+  const Q = fr.ui.quality;
+  return (
+    <Group gap="md" mt={6} wrap="wrap">
+      <Text size="xs" fw={600}>
+        {Q.title(label("horizons", h.horizon))}
+      </Text>
+      <Text size="xs" className="tf-num">
+        {Q.error} {pct0(h.model?.wape)} <Text span c="dimmed">({Q.baseline} {pct0(h.baseline?.wape)})</Text>
+      </Text>
+      <Text size="xs" className="tf-num">
+        {Q.recall} {pct0(h.peak_recall?.model)}
+      </Text>
+      <Text size="xs" className="tf-num">
+        {Q.falseAlarms} {pct0(h.false_alarm_rate?.model)}
+      </Text>
+      <Text size="xs" component={Link} to="/model" c="satim.7">
+        {Q.details}
+      </Text>
+    </Group>
+  );
+}
 
 /** Green when lower or close, red when clearly higher: used for "vs usual" comparisons. */
 const trendColor = (pct) => (pct == null ? "dimmed" : pct >= 10 ? "satim.7" : pct <= -10 ? "blue.7" : "green.7");
@@ -50,6 +78,8 @@ export default function Dashboard() {
   const [channel, setChannel] = useState("ALL");
   const [hours, setHours] = useState(168);
   const [scenario, setScenario] = useState(false);
+  const [category, setCategory] = useState(null); // event category filter (null = all)
+  const [metrics, setMetrics] = useState(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState(null);
 
@@ -57,6 +87,11 @@ export default function Dashboard() {
     bankId, channel, hours, scenario,
   });
   const asOf = meta?.as_of;
+
+  // Model quality on the held-out test months (GET /model/metrics). Optional: the line is hidden if missing.
+  useEffect(() => {
+    api.getModelMetrics().then(setMetrics).catch(() => setMetrics(null));
+  }, []);
 
   // --- derived figures (all from API data) ---
   const obs = useMemo(() => lastObserved(history), [history]);
@@ -82,8 +117,9 @@ export default function Dashboard() {
         .filter((e) => e.status !== "rejete")
         .filter((e) => e.source === "calendar" || !bankId || bankId === "ALL" || e.bank_id === bankId)
         .filter((e) => channel === "ALL" || !e.channels?.length || e.channels.includes(channel))
+        .filter((e) => !category || e.category === category)
         .sort((a, b) => (a.start < b.start ? -1 : 1)),
-    [events, bankId, channel],
+    [events, bankId, channel, category],
   );
   const eventsById = useMemo(() => Object.fromEntries((events ?? []).map((e) => [e.event_id, e])), [events]);
 
@@ -120,6 +156,11 @@ export default function Dashboard() {
           size="xs" w={170} label={fr.filters.channel} value={channel} allowDeselect={false}
           data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))}
           onChange={setChannel}
+        />
+        <Select
+          size="xs" w={190} label={fr.filters.category} value={category} clearable placeholder={fr.filters.all}
+          data={(meta?.categories ?? []).map((c) => ({ value: c.code, label: c.label_fr }))}
+          onChange={setCategory}
         />
         <Button size="xs" variant="default" onClick={runForecast} loading={running} disabled={!meta}
                 leftSection={<Icon name="activity" size={14} />}>
@@ -247,6 +288,7 @@ export default function Dashboard() {
             <Text size="xs" c="dimmed" mt={4}>
               {fr.forecast.disclaimer}
             </Text>
+            <ModelQualityLine metrics={metrics} hours={hours} />
           </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 4 }}>

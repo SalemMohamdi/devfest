@@ -105,6 +105,11 @@ function Reliability({ metrics, error }) {
             </Tooltip>
           </Table.Th>
           <Table.Th>
+            <Tooltip label={P.recallHelp} withArrow multiline w={240}>
+              <span>{P.recall} ⓘ</span>
+            </Tooltip>
+          </Table.Th>
+          <Table.Th>
             <Tooltip label={P.falseAlarmsHelp} withArrow multiline w={240}>
               <span>{P.falseAlarms} ⓘ</span>
             </Tooltip>
@@ -133,6 +138,12 @@ function Reliability({ metrics, error }) {
                 )}
               </Table.Td>
               <Table.Td className="tf-num">{pct1(h.coverage_80)}</Table.Td>
+              <Table.Td className="tf-num">
+                {pct1(h.peak_recall?.model)}{" "}
+                <Text span size="xs" c="dimmed">
+                  ({P.baseline} {pct1(h.peak_recall?.baseline)})
+                </Text>
+              </Table.Td>
               <Table.Td className="tf-num">
                 {pct1(h.false_alarm_rate?.model)}{" "}
                 <Text span size="xs" c="dimmed">
