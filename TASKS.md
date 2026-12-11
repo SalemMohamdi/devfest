@@ -87,6 +87,7 @@
 
 **M1 (also)**
 - [x] ML-10 [P1] Model card + conditions of use (M4 proofreads) — résumé jury en tête de `docs/model_card.md`, en attente de relecture M4
+- [x] ML-11 [P1] Calibrated peak trigger (June) → `ml/artifacts/peak_thresholds.json`; alerts use it via `peak_margins` (backend `alerts.py` / `forecasting.py`)
 
 **🎤 Team demo session 2 (18:45, all)**
 - [ ] TM-2 Pitch slides v1 + one dry run on the real app

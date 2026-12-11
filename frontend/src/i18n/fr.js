@@ -90,6 +90,25 @@ export const fr = {
     ackTitle: "Prendre en compte l'alerte",
     ackPlaceholder: "Ex. : astreinte e-commerce prévenue, approvisionnement GAB vérifié…",
     count: (n) => `${n} alerte${n > 1 ? "s" : ""}`,
+    // compact card + details drawer
+    vsUsualShort: "vs habituel",
+    capacityShort: (pct) => `${pct} % de la capacité nominale`,
+    estimated: "Estimation",
+    openDetails: (id) => `Ouvrir le détail de l'alerte ${id}`,
+    details: "Détail de l'alerte",
+    scope: "Périmètre",
+    gap: "Écart prévu",
+    linkedNone: "Aucun événement déclaré ou calendaire lié à ce pic.",
+    showInCalendar: "Voir dans le calendrier",
+    showPeriod: "Voir la période dans le calendrier",
+    ackDone: "Alerte prise en compte",
+    ackHint: "Indiquez la vérification effectuée. Ce commentaire est conservé dans le journal d'audit.",
+    // calendar highlight banner
+    highlightEvent: (alertId, eventId) => `Événement ${eventId} mis en évidence depuis l'alerte ${alertId}.`,
+    highlightPeriod: (alertId) => `Période de l'alerte ${alertId} mise en évidence.`,
+    highlightMissing: "Cet événement n'apparaît pas avec les filtres actuels.",
+    clearHighlight: "Effacer la mise en évidence",
+    backToAlerts: "Retour aux alertes",
   },
 
   // Forecast & explainability
@@ -296,7 +315,16 @@ export const fr = {
     },
   },
 
-  filters: { period: "Période", bank: "Banque", channel: "Canal", category: "Catégorie", status: "Statut", priority: "Priorité", all: "Tous", reset: "Réinitialiser" },
+  filters: {
+    period: "Période", bank: "Banque", channel: "Canal", category: "Catégorie", status: "Statut", priority: "Priorité", all: "Tous", reset: "Réinitialiser",
+    title: "Filtres", scope: "Périmètre", source: "Source", activeHint: (n) => `${n} filtre${n > 1 ? "s" : ""} actif${n > 1 ? "s" : ""}`,
+  },
+  calendarCount: (n) => `${n} événement${n > 1 ? "s" : ""} affiché${n > 1 ? "s" : ""}`,
+  pagination: {
+    label: "Pagination",
+    range: (from, to, total) => `${from}–${to} sur ${total}`,
+    controls: { first: "Première page", previous: "Page précédente", next: "Page suivante", last: "Dernière page" },
+  },
 
   nav: {
     dashboard: "Tableau de bord",
@@ -419,7 +447,17 @@ export const fr = {
     },
   },
 
-  auth: { login: "Connexion", user: "Identifiant", password: "Mot de passe", demoAccounts: "Comptes de démonstration", error: "Identifiant ou mot de passe incorrect" },
+  auth: {
+    login: "Connexion", user: "Identifiant", password: "Mot de passe", demoAccounts: "Comptes de démonstration", error: "Identifiant ou mot de passe incorrect",
+    panelTitle: "Anticiper les volumes de paiement, banque par banque",
+    panelText: "Prévisions horaires par banque et par canal, toujours accompagnées de leur fourchette d'incertitude.",
+    panelPoints: [
+      "Horizons +1 h, +24 h et +7 jours",
+      "Événements déclarés et validés par des personnes",
+      "Alertes « Pic de volume attendu », prises en compte par un humain",
+    ],
+    panelArt: "Illustration : historique observé, puis prévision avec sa fourchette et un pic de volume attendu.",
+  },
 
   errors: {
     401: "Session expirée, veuillez vous reconnecter.",
@@ -427,7 +465,14 @@ export const fr = {
     404: "Élément introuvable.",
     422: "Données invalides.",
     network: "Serveur injoignable.",
+    pageErrorTitle: "Cette page n'a pas pu s'afficher",
+    pageErrorText: "Une erreur inattendue est survenue. Vos données ne sont pas modifiées.",
+    pageErrorRetry: "Réessayer",
+    pageErrorHome: "Retour au tableau de bord",
   },
+  // Sidebar groups and controls (Layout.jsx)
+  navGroups: { pilotage: "Pilotage", events: "Événements", supervision: "Supervision", admin: "Administration" },
+  sidebar: { shrink: "Réduire le menu", grow: "Agrandir le menu", menu: "Menu principal" },
 
   common: { yes: "Oui", no: "Non", cancel: "Annuler", close: "Fermer", details: "Détails", history: "Historique", loading: "Chargement…", none: "—" },
 };
@@ -477,7 +522,8 @@ export function num(n) {
 // Badge colors (Mantine color names) for statuses and priorities
 export const colors = {
   eventStatus: { confirme: "green", estime: "yellow", propose: "gray", en_attente: "orange", approuve: "teal", rejete: "red" },
-  priority: { haute: "red", moyenne: "orange", basse: "blue" },
-  alertStatus: { nouvelle: "red", prise_en_compte: "green", remplacee: "gray" },
+  // Alert priorities in the site palette: deep red > brand red > orange (CLAUDE.md §11).
+  priority: { haute: "satimDeep", moyenne: "satim", basse: "orange" },
+  alertStatus: { nouvelle: "satim", prise_en_compte: "green", remplacee: "gray" },
   impact: { faible: "gray", moyen: "yellow", eleve: "red" },
 };

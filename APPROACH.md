@@ -104,7 +104,7 @@ PostgreSQL enforces tenant access through row-level security. The dashboard conn
 
 ## Reproduction
 
-Follow the setup in the README, then run notebook stages **1–7** from the repository root. Stages 1–2 prepare the panel and features, 3–4 train and validate, 5 evaluates alerts, 6 generates November forecasts, and 7 checks the demo workflow and access controls. [Installation and launch](README.md#install-and-launch)
+Follow the setup in the model README, then run notebook stages **1–7** from the repository root. Stages 1–2 prepare the panel and features, 3–4 train and validate, 5 evaluates alerts, 6 generates November forecasts, and 7 checks the demo workflow and access controls. [Installation and launch](README-model.md#install-and-launch)
 
 - Monthly results and detailed model comparisons [Monthly evaluation](reports/monthly/README.md)
 - Sample bank forecasts and feature contributions [Bank test plots](<test plots/README.md>)

@@ -68,19 +68,27 @@ async function http(method, path, { params, body } = {}) {
 }
 
 // ------------------------------------------------------------------ mock mode
-// Loads every ./mock/*.json at build time: { "auth_login": {...}, "events": [...], ... }
-const MOCKS = Object.fromEntries(
-  Object.entries(import.meta.glob("./mock/*.json", { eager: true, import: "default" })).map(([file, json]) => [
-    file.replace("./mock/", "").replace(".json", ""),
-    json,
-  ]),
-);
+// ./mock/*.json are separate chunks, downloaded only the first time mock mode needs them.
+// With VITE_USE_MOCK=false they are never fetched, so the 268 KB of fake data stay out of the real app.
+// After loading: MOCKS = { "auth_login": {...}, "events": [...], ... }
+const MOCK_FILES = import.meta.glob("./mock/*.json", { import: "default" });
+let MOCKS = {};
+let mocksLoading = null;
+
+function loadMocks() {
+  mocksLoading ??= Promise.all(
+    Object.entries(MOCK_FILES).map(async ([file, load]) => [file.replace("./mock/", "").replace(".json", ""), await load()]),
+  ).then((entries) => {
+    MOCKS = Object.fromEntries(entries);
+  });
+  return mocksLoading;
+}
 
 const clone = (x) => (x == null ? x : structuredClone(x));
 const delay = (ms = 150) => new Promise((r) => setTimeout(r, ms));
 
 async function mock(name, transform) {
-  await delay();
+  await Promise.all([delay(), loadMocks()]);
   const data = clone(MOCKS[name]);
   if (data === undefined) throw new ApiError(404, `mock ${name}.json missing`);
   return transform ? transform(data) : data;
