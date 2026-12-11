@@ -21,7 +21,7 @@ All data is synthetic. Details: [UNDERSTANDING.md](UNDERSTANDING.md).
 |---|---|---|
 | Backend (FastAPI) | BE-1 → BE-11: login, isolation, history, events + validation, approve/reject, alerts, admin, audit, real ML plugged in | BE-12 (optional AI assistant) |
 | ML | ML-1 → ML-10: cleaning, features, LightGBM ×3, calibrated bands, declared-event effects, per-horizon selection, final retrain, model card | — |
-| Frontend (React) | FE-1 → FE-6: layout, login, dashboard, calendar, declare form, validation queue · Alerts and Audit pages (M4) | FE-7 explanations on the dashboard, FE-8 model-quality page, Administration page |
+| Frontend (React) | FE-1 → FE-8: layout, login, dashboard (with "Effet estimé" and "si approuvé"), calendar, declare form, validation queue, model quality · Alerts, Audit and Administration pages (M4) | DO-8 QA pass with the 3 roles |
 | Tests | 241 passing (`pytest backend/tests ml/tests`) | manual UI pass of `docs/security_checklist.md` |
 
 How it all works, with diagrams: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).

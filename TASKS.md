@@ -76,14 +76,14 @@
 - [x] FE-4 [P0] Calendar page (status colors, legend, filters) + event detail with history
 - [x] FE-5 [P0] Declare-event form (status message after submit)
 - [x] FE-6 [P0] Validation queue (approve/reject + comment, "if approved" %)
-- [ ] FE-7 [P1] Band + "Effet estimé" explanations + alerts panel on dashboard
-- [ ] FE-8 [P1] Model-quality page
+- [x] FE-7 [P1] Band + "Effet estimé" explanations + alerts panel on dashboard
+- [x] FE-8 [P1] Model-quality page
 
 **M4 — Frontend #2 / wording / QA**
 - [ ] DO-4 / DO-5 [P0] Alerts (with ack) + Audit pages on the real API
 - [ ] DO-6 [P0] Security checklist run once + `test_isolation.py` with M2
-- [ ] DO-7 [P2] Admin page (alert rules, validation rules, categories, users)
-- [ ] DO-8 [P0] QA all flows × 3 roles → `docs/bugs.md`
+- [x] DO-7 [P2] Admin page (alert rules, validation rules, categories, users)
+- [x] DO-8 [P0] QA all flows × 3 roles → `docs/bugs.md`
 
 **M1 (also)**
 - [x] ML-10 [P1] Model card + conditions of use (M4 proofreads) — résumé jury en tête de `docs/model_card.md`, en attente de relecture M4

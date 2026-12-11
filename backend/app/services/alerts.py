@@ -4,7 +4,8 @@ WORDING (CLAUDE.md §7.1): the title is ALWAYS "Pic de volume attendu". We never
 fail. A capacity comparison is only an explicit ratio: "Prévision = 92 % de la capacité nominale".
 The system only SUGGESTS a verification ("Vérifier…"). A human acknowledges the alert.
 
-- one alert per group of CONSECUTIVE peak hours, per bank × channel and per bank total (channel = None)
+- one alert per group of peak hours, per bank × channel and per bank total (channel = None). Hours separated
+  by a short dip (up to MAX_GAP_HOURS below the threshold) stay in the same group: one event = one alert (BUG-02)
 - peak hour: yhat >= N*(1+pct) and yhat >= min_volume, or yhat >= abs_threshold   (rules: alert_rules table)
   + on the bank total only: yhat >= capacity_pct % of capacity_tx_per_hour
 - horizon = lead of the first hour: 1 -> "1h", <= 24 -> "24h", else "168h"
@@ -30,6 +31,7 @@ ACTIONS = {
     None: "Vérifier la supervision des canaux et l'astreinte de la banque",  # bank total
 }
 CAPACITY_ACTION = "Vérifier la marge de capacité avec l'équipe infrastructure"
+MAX_GAP_HOURS = 2  # a dip of 1 or 2 hours inside a peak period does not split the alert
 
 
 # ---------------------------------------------------------------- small helpers
@@ -54,11 +56,13 @@ def _pct(yhat: float, normal: float | None) -> float:
     return round((yhat / normal - 1) * 100, 1) if normal else 0.0
 
 
-def _groups(points: list[dict]) -> list[list[dict]]:
-    """Split the flagged hours of one series into runs of consecutive leads."""
+def _groups(points: list[dict], max_gap: int = MAX_GAP_HOURS) -> list[list[dict]]:
+    """Split the flagged hours of one series into groups. A new group starts only when more than `max_gap`
+    unflagged hours separate two flagged hours. Without this, one 12-hour event whose forecast dips for an hour
+    made 4 alerts on the same channel (BUG-02)."""
     groups, current = [], []
     for p in points:
-        if current and p["lead"] != current[-1]["lead"] + 1:
+        if current and p["lead"] - current[-1]["lead"] > max_gap + 1:
             groups.append(current)
             current = []
         current.append(p)

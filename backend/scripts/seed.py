@@ -113,13 +113,31 @@ def seed_events(db, cal, dec, aud):
     return len(rows)
 
 
+# The CSV's audit comments contain raw visibility codes ("Déclaration initiale (soumis_validation) : ...").
+# The UI must never show a raw code (CLAUDE.md §6), so they are written with their French label, the same
+# wording as frontend/src/i18n/fr.js `visibility` (BUG-03). Only the comment text changes, nothing else.
+VISIBILITY_FR = {
+    "publie_immediatement": "publié immédiatement",
+    "soumis_validation": "soumis à validation",
+    "organisation_uniquement": "ma banque uniquement",
+}
+
+
+def readable_comment(text):
+    if text is None:
+        return None
+    for raw, label in VISIBILITY_FR.items():
+        text = text.replace(f"({raw})", f"({label})")
+    return text
+
+
 def seed_audit(db, aud):
     rows = [{
         "audit_id": r.audit_id, "entity_type": r.entity_type, "entity_id": r.entity_id, "action": r.action,
         "actor_user_id": r.actor_user_id, "action_timestamp": to_iso(r.action_timestamp),
         "field_changed": none_if_nan(r.field_changed),
         "old_value": code(none_if_nan(r.old_value)), "new_value": code(none_if_nan(r.new_value)),
-        "comment": none_if_nan(r.comment),
+        "comment": readable_comment(none_if_nan(r.comment)),
     } for r in aud.itertuples()]
     db.execute(insert(AuditLog), rows)
     return len(rows)

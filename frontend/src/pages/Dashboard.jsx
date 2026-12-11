@@ -1,14 +1,16 @@
-// Dashboard (FE-3): horizon cards, forecast chart with events, filters, latest alerts.
+// Dashboard (FE-3, FE-7): horizon cards, forecast chart with its 80 % band and events, filters,
+// "Effet estimé" of each event (FE-7), optional "si approuvé" scenario curve, latest alerts.
 // Bank users and bank admins only ever get their own bank: the server applies the scope (no bank_id sent).
 // The central admin can pick a bank or "Tous" (consolidated total, bank_id=ALL).
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Alert, Badge, Button, Card, Group, Loader, ScrollArea, SimpleGrid, Stack, Text, Title,
+  Alert, Badge, Button, Card, Group, Loader, ScrollArea, SimpleGrid, Stack, Switch, Text, Title,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import AlertCard from "../components/AlertCard.jsx";
+import EventEffects from "../components/EventEffects.jsx";
 import Filters from "../components/Filters.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
 import HorizonCards from "../components/HorizonCards.jsx";
@@ -70,6 +72,7 @@ export default function Dashboard() {
   const [error, setError] = useState(null);
   const [running, setRunning] = useState(false);
   const [reloadKey, setReloadKey] = useState(0); // +1 = fetch everything again (after a new run)
+  const [scenario, setScenario] = useState(false); // show the "si approuvé" curve + pending events' effects
 
   // Reference data, once
   useEffect(() => {
@@ -93,7 +96,7 @@ export default function Dashboard() {
     setError(null);
     Promise.all([
       api.getHistory({ bank_id, channel: filters.channel, start, end: asOf, freq: "hour" }),
-      api.getForecast({ bank_id, channel: filters.channel, horizon: 168 }),
+      api.getForecast({ bank_id, channel: filters.channel, horizon: 168, scenario }),
       api.getForecastSummary({ bank_id }),
       api.getEvents({ start, end: addDays(asOf, 8) }),
       api.getAlerts({ bank_id, status: "nouvelle" }),
@@ -106,7 +109,7 @@ export default function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [meta, filters, isCentral, reloadKey]);
+  }, [meta, filters, isCentral, reloadKey, scenario]);
 
   // New forecast run for the selected bank (central admin on "Tous": every bank). Audited by the server.
   const runForecast = async () => {
@@ -187,11 +190,19 @@ export default function Dashboard() {
               <Text fw={600}>
                 {fr.forecast.observed} / {fr.forecast.forecast}
               </Text>
-              {data.forecast?.model && (
-                <Badge variant="light" color="gray">
-                  {data.forecast.model}
-                </Badge>
-              )}
+              <Group gap="sm">
+                <Switch
+                  size="xs"
+                  label={fr.forecast.scenario}
+                  checked={scenario}
+                  onChange={(e) => setScenario(e.currentTarget.checked)}
+                />
+                {data.forecast?.model && (
+                  <Badge variant="light" color="gray">
+                    {data.forecast.model}
+                  </Badge>
+                )}
+              </Group>
             </Group>
             {data.forecast ? (
               <ForecastChart history={data.history} forecast={data.forecast} events={shownEvents} />
@@ -219,6 +230,8 @@ export default function Dashboard() {
               </ScrollArea.Autosize>
             )}
       </Card>
+
+      <EventEffects explanations={data.forecast?.explanations ?? []} showBank={isCentral} />
 
       <Card withBorder radius="md" padding="md">
         <Group justify="space-between" mb="sm">

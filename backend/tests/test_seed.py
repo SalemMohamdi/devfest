@@ -61,3 +61,17 @@ def test_demo_password_works(db):
     user = db.get(User, "USR_B01_U01")
     assert verify_password(settings.demo_password, user.password_hash)
     assert not verify_password("wrong", user.password_hash)
+
+
+def test_seeded_audit_comments_have_no_raw_code():
+    """BUG-03: the CSV's audit comments carry raw visibility codes; the seed writes their French label."""
+    import pandas as pd
+
+    from backend.app.config import ROOT
+    from backend.scripts.seed import VISIBILITY_FR, readable_comment
+
+    comments = pd.read_csv(ROOT / "data" / "raw" / "event_audit_log.csv", encoding="utf-8")["comment"].dropna()
+    assert any("(soumis_validation)" in c for c in comments)  # the raw data really has them
+    cleaned = [readable_comment(c) for c in comments]
+    assert not any(code in c for c in cleaned for code in VISIBILITY_FR)
+    assert readable_comment("Déclaration initiale (soumis_validation) : X") == "Déclaration initiale (soumis à validation) : X"

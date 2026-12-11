@@ -72,11 +72,9 @@ flowchart LR
 | Forecast model that is **served** | **Live: LightGBM** at +1 h, +24 h and +168 h (`ml9_per_horizon_selection`), trained up to 2026-10-31 | `ml/predict.py`, `ml/artifacts/model_h*.txt` |
 | Replay before the release date | **Live**: models trained only up to 2026-04-30 (`ml8_replay_to_2026_04_30`) | `ml/artifacts/replay/` |
 | Calibrated 80 % bands | **Live** (`quantiles.json`): real coverage on the test set 82–83 % | `ml/calibrate_bands.py`, `ml/bands.py` |
-| Event effect in the numbers, "si approuvé" curve, "Effet estimé" explanations | **Live in the API** (BE-11). On screen: validation queue yes, dashboard waits on FE-7 | `services/forecasting.py`, `ml/uplift.py` |
+| Event effect in the numbers, "si approuvé" curve, "Effet estimé" explanations | **Live** (BE-11): dashboard panel + scenario switch (FE-7), validation queue (FE-6) | `services/forecasting.py`, `ml/uplift.py`, `EventEffects.jsx` |
 | Forecast runs (168 h), cards, alerts | **Live** | `services/forecasting.py`, `services/alerts.py` |
-| Pages: Login, Dashboard, Calendar, Declare, Validation, Alerts, Audit | **Live** | `frontend/src/pages/` |
-| Pages: Model quality, Administration | Placeholder | FE-8, DO-7 |
-| Explanations panel + band legend on the dashboard | Not yet | FE-7 |
+| Pages: Login, Dashboard, Calendar, Declare, Validation, Alerts, Audit, Model quality, Administration | **Live** | `frontend/src/pages/` |
 
 **Safe fallback.** If the model files are missing or don't match their fingerprints, `ml/predict.py` serves "same hour last week + declared-event effects" and the run is labelled `seasonal_baseline_with_uplift`. If `ml/predict.py` itself fails, the backend uses its own baseline (`baseline_seasonal_naive`). The demo never breaks, and the label always says what really ran.
 
@@ -306,7 +304,7 @@ flowchart TD
     R --> PK{"peak hour?<br/>yhat ≥ normal × (1 + pct)<br/>AND yhat ≥ min_volume<br/>OR yhat ≥ abs_threshold"}
     PK -- "bank total only" --> CAP{"yhat ≥ capacity_pct %<br/>of capacity_tx_per_hour?"}
     CAP -- "yes" --> G
-    PK -- "yes" --> G["group CONSECUTIVE peak hours<br/>→ one alert per group"]
+    PK -- "yes" --> G["group peak hours<br/>(a dip of ≤ 2 h doesn't split a group)<br/>→ one alert per group"]
     G --> H["horizon from the first hour's lead:<br/>1 → 1h · ≤ 24 → 24h · else 168h"]
     H --> PR{"priority"}
     PR -- "≥ +60 %, or capacity ≥ 90 %,<br/>or (lead ≤ 24 and ≥ +40 %)" --> HI["haute"]
@@ -333,7 +331,7 @@ Suggested actions are suggestions only ("Vérifier…"), one per channel:
 
 **Wording rule.** The title is always "Pic de volume attendu". Capacity only ever appears as a ratio, for example "Prévision = 92 % de la capacité nominale". `test_alert_wording.py` fails if a forbidden word such as "surcharge", "saturation", "overload" or "crash" appears in the engine, in the generated alerts or in `fr.js`.
 
-**Alert volume.** With the stub forecast ("same hour last week"), one run for all banks gave **321** alerts, 95 of them at night. The team decided not to tune anything until LightGBM was served. Counted again with LightGBM: **24 alerts** for all 5 banks, 4 at night, and all 24 are linked to an event. No threshold change was needed.
+**Alert volume.** With the stub forecast ("same hour last week"), one run for all banks gave **321** alerts, 95 of them at night. The team decided not to tune anything until LightGBM was served. Counted again with LightGBM: **24 alerts** for all 5 banks, all linked to an event. QA then showed that one 12-hour event could still make several alerts when the forecast dipped for an hour, so peak hours separated by a dip of up to 2 hours now stay in one alert (`MAX_GAP_HOURS` in `services/alerts.py`). Last count: **14 alerts** for all 5 banks, 3 starting at night, all linked to an event. No threshold change was needed.
 
 ---
 
@@ -574,7 +572,8 @@ flowchart TD
     LAY --> VA["/validation Validation"]
     LAY --> AL["/alerts Alerts (M4)"]
     LAY --> AU["/audit Audit (M4)"]
-    LAY --> PH["/model · /admin → Placeholder"]
+    LAY --> MQ["/model ModelQuality<br/>(reads /api/model/metrics)"]
+    LAY --> AD["/admin Admin (central admin only)<br/>alert rules · validation rules ·<br/>categories · accounts"]
 ```
 
 Which roles see which page ([frontend/src/routes.js](../frontend/src/routes.js)):

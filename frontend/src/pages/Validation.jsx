@@ -11,8 +11,14 @@ import { api } from "../api/client.js";
 import EventDetail from "../components/EventDetail.jsx";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
 
-/** % change the event would bring over its own hours, from the scenario curve. null = no estimate yet. */
+/** Estimated effect of the event if approved, in %. null = no estimate yet (outside the 7-day window).
+ *  First choice: the event's own effect computed by the server (explanations of the scenario forecast) -
+ *  the same number the dashboard shows. It is measured on the event's channels only.
+ *  Fallback (older API / mock data without explanations): scenario curve vs forecast over the event's hours.
+ *  That fallback is on the bank total, so it understates a one-channel event (BUG-01). */
 function scenarioPct(forecast, event) {
+  const own = (forecast?.explanations ?? []).find((x) => x.event_id === event.event_id);
+  if (own && own.effect_pct != null) return Math.round(own.effect_pct);
   const pts = (forecast?.points ?? []).filter(
     (p) => p.scenario_yhat != null && p.yhat && p.ts >= event.start && p.ts <= event.end,
   );

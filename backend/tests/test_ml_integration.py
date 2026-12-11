@@ -23,7 +23,27 @@ if not hasattr(mp, "explain"):
 client = TestClient(app)
 _tokens: dict[str, str] = {}
 CENTRAL, B01, B02 = "USR_ADM_00", "USR_B01_U01", "USR_B02_U01"
-START, END = "2026-11-03T10:00:00+01:00", "2026-11-03T22:00:00+01:00"  # inside the 168 h after AS_OF
+def _free_window() -> tuple[str, str]:
+    """A 10:00-22:00 slot inside the 168 h after AS_OF where BNK_01 has no other declared event (pending or
+    approved). The test DB is a copy of app.db, which may hold manual test events; ml.predict keeps the
+    strongest declared factor per hour, so an overlapping event would hide this test's effect."""
+    from sqlalchemy import select
+
+    from backend.app.db import SessionLocal
+    from backend.app.models import Event
+
+    with SessionLocal() as db:
+        taken = db.execute(select(Event.start, Event.end).where(
+            Event.source == "declared", Event.bank_id == "BNK_01",
+            Event.status.in_(["en_attente", "approuve"]))).all()
+    for day in range(2, 8):
+        start, end = f"2026-11-{day:02d}T10:00:00+01:00", f"2026-11-{day:02d}T22:00:00+01:00"
+        if not any(s <= end and e >= start for s, e in taken):
+            return start, end
+    pytest.skip("no free day for BNK_01 in the forecast week: reseed the database")
+
+
+START, END = _free_window()  # inside the 168 h after AS_OF
 
 
 def auth(user_id: str) -> dict:

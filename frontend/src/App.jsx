@@ -11,6 +11,8 @@ import DeclareEvent from "./pages/DeclareEvent.jsx";
 import Login from "./pages/Login.jsx";
 import Placeholder from "./pages/Placeholder.jsx";
 import Validation from "./pages/Validation.jsx";
+import ModelQuality from "./pages/ModelQuality.jsx";
+import Admin from "./pages/Admin.jsx";
 import { MENU } from "./routes.js";
 
 const PAGES = {
@@ -18,6 +20,8 @@ const PAGES = {
   calendar: <CalendarPage />,
   declare: <DeclareEvent />,
   validation: <Validation />,
+  model: <ModelQuality />,
+  admin: <Admin />,
   alerts: <AlertsPage />,
   audit: <AuditPage />,
 };

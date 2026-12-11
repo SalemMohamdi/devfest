@@ -12,6 +12,7 @@ Invoke-WebRequest "http://localhost:8000/api/forecasts?bank_id=BNK_01" -Headers 
 (Or use Swagger at http://localhost:8000/docs → "Authorize".)
 
 Demo data used: **DEC_0004** = BNK_01 `organisation_uniquement` event · **DEC_0026** = BNK_02 `organisation_uniquement` event (Nov 2026) · **DEC_0043** = BNK_04 `en_attente` event.
+The forecast always covers the 168 hours after the demo clock (Oct 31 23:00 → Nov 7 23:00): a check about forecast numbers must use an event inside that week (see check 6).
 
 | # | Check | Logged in as | Steps | Expected | Result / date |
 |---|---|---|---|---|---|
@@ -20,7 +21,7 @@ Demo data used: **DEC_0004** = BNK_01 `organisation_uniquement` event · **DEC_0
 | 3 | **No bank_id = own bank only** | `USR_B02_U01` | API: `GET /api/forecasts` and `GET /api/alerts` with no `bank_id` | Only BNK_02 data in the response. | |
 | 4 | **Org-only events of another bank are invisible** | `USR_B01_U01` | UI: calendar on Nov 15–16 2026. API: `GET /api/events`, `GET /api/events/DEC_0026`, `GET /api/events/DEC_0026/history` | DEC_0026 absent from the list. Detail and history return **404** (not 403: we don't reveal that it exists). | |
 | 5 | **Own org-only events are visible** | `USR_B01_U01` | `GET /api/events/DEC_0004` | 200, shown with the "Ma banque uniquement" badge. | |
-| 6 | **Forecast numbers don't leak** | `USR_ADM_00` | Compare the BNK_01 forecast for Nov 15–16 with the BNK_02 one | DEC_0026's effect appears only in BNK_02's forecast, never in BNK_01's. | |
+| 6 | **Forecast numbers don't leak** | `USR_B02_ADM`, then `USR_ADM_00` and `USR_B01_U01` | The forecast covers only Oct 31 → Nov 7, so this check creates its own event in that week (DEC_0026, Nov 15–16, is outside it). 1) `USR_B02_ADM` declares: category *Billetterie en ligne*, **Nov 4 10:00–22:00**, channel **MOBILE**, impact **Élevé**, diffusion **Ma banque uniquement**, then clicks **Générer la prévision**. 2) `USR_ADM_00`, dashboard, bank BNK_02, channel Mobile: note the effect. Then bank BNK_01, channel Mobile: click **Générer la prévision** and look again. 3) `USR_B01_U01`: API `GET /api/events/<new id>`. | 1) Status **Approuvé** right away (a bank admin's internal event). 2) BNK_02 lists it under "Effet estimé des événements" (about +51 %). BNK_01 never lists it and its Nov 4 numbers don't change. 3) **404**. *(Dry run 2026-12-11: DEC_0056, BNK_02 +51.2 %, BNK_01 MOBILE 18 549 → 18 549 tx on the window, B01 user 404.)* | |
 | 7 | **Declared event doesn't change the calendar without control** | `USR_B01_U01` then `USR_B02_U01` | B01 declares a `eleve` event with "Publié immédiatement" | Rules force it to **En attente**. The B01 forecast is unchanged (only the "si approuvé" scenario moves). B02 doesn't see it. | |
 | 8 | **Only the right person validates** | `USR_B01_U01`, `USR_B02_ADM`, `USR_ADM_00` | `POST /api/events/<new id>/approve` with each | Bank user: **403**. Admin of another bank: **403 or 404**. Central admin: 200, and the BNK_01 forecast is re-run. | |
 | 9 | **Rejection needs a comment; rejected never counts** | `USR_ADM_00` | Reject an event without a comment, then with one | Without: **422**. With: status Rejeté, and the forecast for its hours is unchanged. | |

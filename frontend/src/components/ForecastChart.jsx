@@ -35,6 +35,7 @@ function buildRows(history, forecast) {
     r.hi = p.hi;
     r.normal = p.normal;
     r.peak = p.is_peak;
+    r.scenario = p.scenario_yhat ?? null; // "si approuvé" curve (FE-7): only when the API was asked scenario=true
     if (p.observed != null) r.observed = p.observed; // replay mode
   }
   return [...rows.values()].sort((a, b) => (a.ts < b.ts ? -1 : 1));
@@ -74,6 +75,11 @@ function ChartTooltip({ active, payload }) {
             </Text>
           </>
         )}
+        {r.scenario != null && (
+          <Text size="xs" c="orange.8">
+            {fr.forecast.scenario} : {tx(r.scenario)}
+          </Text>
+        )}
         {r.peak && (
           <Text size="xs" c="red.7" fw={600}>
             {fr.forecast.peak}
@@ -87,6 +93,7 @@ function ChartTooltip({ active, payload }) {
 export default function ForecastChart({ history, forecast, events = [], height = 380 }) {
   const theme = useMantineTheme();
   const rows = useMemo(() => buildRows(history, forecast), [history, forecast]);
+  const hasScenario = rows.some((r) => r.scenario != null);
 
   if (!rows.length) return null;
   const first = rows[0].ts;
@@ -158,6 +165,17 @@ export default function ForecastChart({ history, forecast, events = [], height =
           connectNulls={false}
           isAnimationActive={false}
         />
+        {hasScenario && (
+          <Line
+            dataKey="scenario"
+            name={fr.forecast.scenario}
+            stroke={theme.colors.orange[6]}
+            strokeDasharray="6 3"
+            dot={false}
+            strokeWidth={1.5}
+            isAnimationActive={false}
+          />
+        )}
         <Line
           dataKey="yhat"
           name={fr.forecast.forecast}
