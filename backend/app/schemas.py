@@ -244,3 +244,53 @@ class AlertRuleIO(BaseModel):
 
 
 RunOut.model_rebuild()
+
+
+# ---------- admin (§7.5) ----------
+class AdminUserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: str
+    role: str
+    bank_id: str | None
+    full_name: str
+    email: str
+    active: bool
+
+
+class AdminUserIn(BaseModel):
+    user_id: str = Field(pattern=r"^USR_[A-Z0-9_]{2,16}$", examples=["USR_B01_U03"])
+    role: str  # central_admin | bank_admin | bank_user
+    bank_id: str | None = None  # required for bank roles, empty for central_admin
+    full_name: str = Field(min_length=3, max_length=120)
+    email: str = Field(min_length=3, max_length=120)  # synthetic demo addresses only
+    password: str | None = Field(None, min_length=8, max_length=128)  # default: DEMO_PASSWORD from .env
+
+
+class AdminUserPatch(BaseModel):
+    role: str | None = None
+    bank_id: str | None = None
+    full_name: str | None = Field(None, min_length=3, max_length=120)
+    email: str | None = Field(None, min_length=3, max_length=120)
+    active: bool | None = None  # no delete: deactivate instead
+    password: str | None = Field(None, min_length=8, max_length=128)
+
+
+class CategoryIO(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str | None = Field(None, pattern=r"^[a-z0-9_]{2,60}$")  # default: built from label_fr
+    label_fr: str = Field(min_length=2, max_length=120)
+    effect_group: str
+    source: str  # calendar | declared
+
+
+class ValidationRuleIO(BaseModel):
+    """One row per (role, visibility). Only max_impact_auto and validator_role can be changed."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    role: str
+    visibility: str
+    max_impact_auto: str | None  # faible | moyen | eleve | None (= never automatic)
+    validator_role: str  # central_admin | bank_admin
