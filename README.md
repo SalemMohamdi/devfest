@@ -6,7 +6,25 @@
 **Repository:** https://github.com/SalemMohamdi/devfest · **Deployed app:** _TODO (if any)_
 
 ## Problem
-_TODO (short version of UNDERSTANDING.md §1)_
+SATIM connects Algerian banks for card, ATM, online and mobile payments. The number of payments per hour moves with the hour, the day of the week, pay days, holidays, Ramadan, Eid, matches and campaigns. Today teams react when a rush arrives. This platform helps them **see it coming**:
+
+1. **Forecasts** hourly volumes per bank × channel at **+1 h, +24 h and +7 days**, always with an **80 % range**.
+2. Keeps a shared **event calendar** and lets banks **declare their own events**, under a human validation workflow.
+3. Shows history and forecast on one **dashboard**, and raises **"Pic de volume attendu"** alerts with a suggested check.
+4. **Separates banks** on the server: a bank never sees another bank's private data.
+5. Records every decision in an **append-only audit log**.
+
+All data is synthetic. Details: [UNDERSTANDING.md](UNDERSTANDING.md).
+
+## Current status
+| Area | Done | Left |
+|---|---|---|
+| Backend (FastAPI) | BE-1 → BE-11: login, isolation, history, events + validation, approve/reject, alerts, admin, audit, real ML plugged in | BE-12 (optional AI assistant) |
+| ML | ML-1 → ML-10: cleaning, features, LightGBM ×3, calibrated bands, declared-event effects, per-horizon selection, final retrain, model card | — |
+| Frontend (React) | FE-1 → FE-6: layout, login, dashboard, calendar, declare form, validation queue · Alerts and Audit pages (M4) | FE-7 explanations on the dashboard, FE-8 model-quality page, Administration page |
+| Tests | 241 passing (`pytest backend/tests ml/tests`) | manual UI pass of `docs/security_checklist.md` |
+
+How it all works, with diagrams: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## Setup (every member, once)
 
@@ -51,11 +69,58 @@ cd frontend; npm run dev                                        # UI   -> http:/
 pytest backend/tests
 ```
 
+**Frontend without the backend (mock data):**
+```powershell
+cd frontend; $env:VITE_USE_MOCK="true"; npm run dev
+```
+It reads the JSON files in `frontend/src/api/mock/`. Filters are ignored and nothing is saved: use it to build pages, not to check behaviour.
+
+**Useful `.env` switches**
+
+| Key | Default | Effect |
+|---|---|---|
+| `AS_OF` | `2026-10-31T23:00:00+01:00` | The demo clock ("now"). An earlier `as_of` in the API = replay mode with observed values. |
+| `FORECAST_MODEL` | `lightgbm` | `baseline` forces the built-in "same hour last week" forecast (safe fallback). |
+| `DEMO_MODE` | `true` | Shows the demo-account buttons on the login page (`GET /api/auth/demo-accounts`). |
+| `DEMO_PASSWORD` | — | Password of every demo account. Never written in the code. |
+| `VITE_DEMO_PASSWORD` (in `frontend/.env`) | empty | Makes the demo buttons log in with one click. Leave empty in any shared or deployed build: Vite copies it into the browser bundle. |
+
+**Before a demo:** `python -m backend.scripts.seed` gives a clean database (test events, runs and alerts are removed).
+
 ## Demo accounts
-_TODO table (user_id, role, bank) — password = `DEMO_PASSWORD` from `.env`_
+Password = `DEMO_PASSWORD` from your `.env`. With `DEMO_MODE=true` the login page shows one button per account.
+
+| user_id | Role | Bank | Can do |
+|---|---|---|---|
+| `USR_ADM_00` | Central admin (SATIM) | all | sees all banks and the all-banks total; validates events sent for validation; admin pages, audit |
+| `USR_B01_ADM` … `USR_B05_ADM` | Bank admin | its bank | own bank only; validates its bank's internal events; audit of its bank |
+| `USR_B01_U01` … `USR_B05_U01` | Bank user | its bank | own bank only; declares events, acknowledges alerts |
+
+Demo script accounts: `USR_ADM_00`, `USR_B01_U01` / `USR_B01_ADM`, `USR_B02_U01`.
 
 ## Architecture · Forecasting approach · Results
-See [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_NOTES.md](DATA_NOTES.md), `docs/model_card.md`. _TODO short summary + results table_
+See [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_NOTES.md](DATA_NOTES.md), [docs/model_card.md](docs/model_card.md), [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+
+**Stack.** FastAPI + SQLAlchemy + SQLite · LightGBM + pandas · React 18 + Vite + Mantine + Recharts + FullCalendar. All times are ISO 8601 with a fixed `+01:00` (Algiers).
+
+**Security.** Bank isolation is decided in one file, `backend/app/scope.py`: a bank outside your scope gives **403**, an event you may not see gives **404**. A forecast for bank X only uses the events bank X may see. Tests call every protected route with the wrong user and with no token.
+
+**Forecasting.**
+- **Baseline to beat:** the same hour last week.
+- **Models:** three direct LightGBM models, one per horizon, each using only data known at forecast time (lags ≥ 1 h, ≥ 24 h, ≥ 168 h). They learn the gap from the **usual level** (same hour of the week, average of the last 4 weeks).
+- **Events:** calendar events are model features. Declared events apply as an effect measured on history per category, only on the declaring bank's series. Every effect is shown as "Effet estimé, pas une certitude".
+- **Range:** 80 % bands calibrated on June errors.
+- **Split by time:** train ≤ April 2026, validation May–June, test July–October. Final models retrained up to October 31. November is never used.
+
+**Results on the test set** (164 forecast origins, July–October 2026, same hours for both engines):
+
+| Horizon | WAPE baseline → LightGBM | MAE (tx/h) | False-alarm rate | 80 % range coverage | Served |
+|---|---:|---:|---:|---:|---|
+| +1 h | 27.8 % → **17.6 %** | 262 → **166** | 81 % → **47 %** | 83.0 % | LightGBM |
+| +24 h | 28.6 % → **18.7 %** | 273 → **179** | 83 % → **38 %** | 81.8 % | LightGBM |
+| +168 h | 28.7 % → **19.7 %** | 271 → **186** | 78 % → **35 %** | 81.9 % | LightGBM |
+
+LightGBM is served at a horizon only because it beats the baseline there. Limit to state honestly: most real peaks are still missed by both engines (peak recall 9–19 %).
 
 ## AI tools disclosure
 _TODO: list every AI tool and model used during development (e.g. Claude Code with Claude Opus 5.5 for planning, data analysis and code; Gemini for the in-app assistant if built)._

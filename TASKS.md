@@ -70,7 +70,7 @@
 - [x] BE-8 [P0] Alert engine + `/alerts` + ack + alert rules
 - [x] BE-9 [P1] Admin users/categories/validation-rules, `/audit`, `/model/metrics`
 - [x] BE-10 [P1] pytest: isolation, validation, alert wording, audit — green
-- [ ] BE-11 [P1] Real ML plugged in, `scenario=true`, replay `as_of` + `observed`
+- [x] BE-11 [P1] Real ML plugged in, `scenario=true`, replay `as_of` + `observed`
 
 **M3 — Frontend**
 - [x] FE-4 [P0] Calendar page (status colors, legend, filters) + event detail with history
