@@ -25,7 +25,9 @@ def test_counts(db):
     assert count(db, Bank) == 5
     assert count(db, User) == 16
     assert count(db, TransactionHourly) == 392_352  # 392,548 - 196 duplicates
-    assert count(db, Event) == 156
+    # seeded events only: other tests create CAL_0107+ / DEC_0051+
+    assert count(db, Event, Event.event_id.between("CAL_0001", "CAL_0106")) == 106
+    assert count(db, Event, Event.event_id.between("DEC_0001", "DEC_0050")) == 50
     # seeded rows only: other tests append rows (forecast runs...) after AUD_00249
     assert count(db, AuditLog, AuditLog.audit_id <= "AUD_00249") == 249
     assert db.get(AuditLog, "AUD_00249") is not None

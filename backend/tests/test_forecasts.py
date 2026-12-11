@@ -84,7 +84,7 @@ def test_run_creates_new_run_and_audit_row():
     assert client.get("/api/forecasts", params={"horizon": 1}, headers=h).json()["run_id"] == body["run_id"]
     with SessionLocal() as db:
         row = db.scalar(select(AuditLog).where(AuditLog.entity_id == body["run_id"]))
-    assert row.action == "RUN" and row.actor_user_id == B02
+    assert row.action == "FORECAST_RUN" and row.entity_type == "forecast" and row.actor_user_id == B02
 
 
 def test_replay_fills_observed():

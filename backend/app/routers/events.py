@@ -1,0 +1,219 @@
+"""BE-6 — /api/events: list, detail, create, patch (ARCHITECTURE.md §7.3).
+
+- Visibility: scope.can_see_event only. Invisible event -> 404 (we don't reveal it exists).
+- Status of a declared event: services/validation.py rules only (the client never chooses it).
+- Every create / changed field -> one row through services/audit.py.
+Approve / reject / pending / history come in BE-7.
+"""
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from backend.app.codes import CHANNELS, IMPACT_ORDER
+from backend.app.db import get_db
+from backend.app.models import Event, EventCategory, User
+from backend.app.schemas import EventIn, EventOut, EventPatch
+from backend.app.scope import can_see_event
+from backend.app.security import get_current_user
+from backend.app.services import audit, validation
+from backend.app.timeutil import now, parse_iso, to_iso
+
+router = APIRouter(prefix="/events", tags=["events"])
+
+CALENDAR_STATUSES = ("confirme", "estime", "propose")
+DECLARED_VISIBILITIES = ("publie_immediatement", "soumis_validation", "organisation_uniquement")
+# changed field -> audit action (labels in frontend/src/i18n/fr.js)
+FIELD_ACTION = {"start": "UPDATE_DATES", "end": "UPDATE_DATES", "impact": "UPDATE_IMPACT"}
+
+
+# ---------------------------------------------------------------- helpers
+def event_out(user: User, e: Event, rule_applied: str | None = None) -> EventOut:
+    return EventOut(
+        event_id=e.event_id, source=e.source, bank_id=e.bank_id, title=e.title, category=e.category,
+        start=e.start, end=e.end, scope=e.scope, channels=e.channel_list, impact=e.impact,
+        description=e.description or "", source_comment=e.source_comment or "", status=e.status,
+        visibility=e.visibility, confidence=e.confidence, created_by=e.created_by,
+        responsible_user=e.responsible_user, validated_by=e.validated_by, validated_at=e.validated_at,
+        created_at=e.created_at, updated_at=e.updated_at,
+        can_edit=validation.can_edit(user, e), can_validate=validation.can_validate(user, e),
+        rule_applied=rule_applied,
+    )
+
+
+def get_visible_event(db: Session, user: User, event_id: str) -> Event:
+    """The event, or 404 if it doesn't exist OR the user may not see it (same answer on purpose)."""
+    e = db.get(Event, event_id)
+    if e is None or not can_see_event(user, e):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Event not found")
+    return e
+
+
+def _bad(detail: str) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+def _iso(value: str, name: str) -> str:
+    try:
+        return to_iso(parse_iso(value))
+    except ValueError:
+        raise _bad(f"{name} must be ISO 8601") from None
+
+
+def _channels(values: list[str]) -> str:
+    if any(c not in CHANNELS for c in values):
+        raise _bad(f"channels must be among {CHANNELS}")
+    return ",".join(dict.fromkeys(values))  # keep order, drop duplicates
+
+
+def _check_category(db: Session, code: str, source: str) -> None:
+    cat = db.get(EventCategory, code)
+    if cat is None or cat.source != source:
+        raise _bad(f"unknown category for a {source} event: {code}")
+
+
+def _check_impact(impact: str) -> None:
+    if impact not in IMPACT_ORDER:
+        raise _bad("impact must be faible, moyen or eleve")
+
+
+def _next_id(db: Session, prefix: str) -> str:
+    last = db.scalar(select(func.max(Event.event_id)).where(Event.event_id.like(f"{prefix}_%")))
+    return f"{prefix}_{int(last.split('_')[1]) + 1 if last else 1:04d}"
+
+
+def _entity_type(e: Event) -> str:
+    return "calendar_event" if e.source == "calendar" else "declared_event"
+
+
+# ---------------------------------------------------------------- routes
+@router.get("", response_model=list[EventOut])
+def list_events(
+    start: str | None = Query(None, description="events ending after this time"),
+    end: str | None = Query(None, description="events starting before this time"),
+    source: str | None = Query(None, description="calendar | declared"),
+    category: str | None = None,
+    channel: str | None = None,
+    status_: str | None = Query(None, alias="status"),
+    bank_id: str | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[EventOut]:
+    q = select(Event).order_by(Event.start, Event.event_id)
+    if start:
+        q = q.where(Event.end >= _iso(start, "start"))
+    if end:
+        q = q.where(Event.start <= _iso(end, "end"))
+    if source:
+        q = q.where(Event.source == source)
+    if category:
+        q = q.where(Event.category == category)
+    if status_:
+        q = q.where(Event.status == status_)
+    if bank_id:
+        q = q.where(Event.bank_id == bank_id)
+    events = [e for e in db.scalars(q) if can_see_event(user, e)]  # isolation: scope.py only
+    if channel:
+        events = [e for e in events if channel in e.channel_list]
+    return [event_out(user, e) for e in events]
+
+
+@router.get("/{event_id}", response_model=EventOut)
+def get_event(event_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> EventOut:
+    return event_out(user, get_visible_event(db, user, event_id))
+
+
+@router.post("", response_model=EventOut, status_code=status.HTTP_201_CREATED)
+def create_event(body: EventIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> EventOut:
+    """Central admin -> calendar event (CAL_xxxx) with the status it chooses.
+    Bank roles -> declared event (DEC_xxxx) for THEIR bank; status decided by the validation rules."""
+    start, end = _iso(body.start, "start"), _iso(body.end, "end")
+    if end <= start:
+        raise _bad("end must be after start")
+    channels = _channels(body.channels)
+    _check_impact(body.impact)
+    ts = to_iso(now())
+
+    if user.role == validation.CENTRAL:
+        _check_category(db, body.category, "calendar")
+        cal_status = body.status or "confirme"
+        if cal_status not in CALENDAR_STATUSES:
+            raise _bad("status must be confirme, estime or propose")
+        e = Event(event_id=_next_id(db, "CAL"), source="calendar", bank_id=None, status=cal_status,
+                  visibility="public", confidence=body.confidence if body.confidence is not None else
+                  (1.0 if cal_status == "confirme" else None))
+        rule_applied = None
+    else:
+        if body.status is not None:
+            raise HTTPException(status.HTTP_403_FORBIDDEN,
+                                detail="status is decided by the validation rules, not by the client")
+        if body.visibility not in DECLARED_VISIBILITIES:
+            raise _bad(f"visibility must be among {DECLARED_VISIBILITIES}")
+        _check_category(db, body.category, "declared")
+        d = validation.decide(db, user.role, body.visibility, body.impact)
+        e = Event(event_id=_next_id(db, "DEC"), source="declared", bank_id=user.bank_id, status=d.status,
+                  visibility=d.visibility, confidence=None)
+        if d.status == "approuve":  # auto-approved by the rules
+            e.validated_by, e.validated_at = user.user_id, ts
+        rule_applied = d.rule_applied
+
+    e.title, e.category, e.start, e.end = body.title.strip(), body.category, start, end
+    e.scope, e.channels, e.impact = body.scope or "national", channels, body.impact
+    e.description, e.source_comment = body.description, body.source_comment
+    e.created_by = e.responsible_user = user.user_id
+    e.created_at = e.updated_at = ts
+    db.add(e)
+    db.flush()
+    audit.record(db, entity_type=_entity_type(e), entity_id=e.event_id, action="CREATE", actor_user_id=user.user_id,
+                 field_changed="status", old_value=None, new_value=e.status,
+                 comment=rule_applied or f"Création ({e.visibility}) : {e.title}")
+    db.commit()
+    return event_out(user, e, rule_applied)
+
+
+@router.patch("/{event_id}", response_model=EventOut)
+def patch_event(event_id: str, body: EventPatch, db: Session = Depends(get_db),
+                user: User = Depends(get_current_user)) -> EventOut:
+    """Owner before validation, or central admin. Each changed field -> one audit row."""
+    e = get_visible_event(db, user, event_id)
+    if not validation.can_edit(user, e):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="You can't edit this event (validated, or not yours)")
+
+    changes = body.model_dump(exclude_unset=True)
+    new: dict[str, object] = {}
+    for field, value in changes.items():
+        if value is None and field != "confidence":
+            continue
+        if field in ("start", "end"):
+            value = _iso(value, field)
+        elif field == "channels":
+            value = _channels(value)
+        elif field == "impact":
+            _check_impact(value)
+        elif field == "category":
+            _check_category(db, value, e.source)
+        elif field == "status":
+            if e.source != "calendar":
+                raise _bad("the status of a declared event changes only through approve / reject")
+            if value not in CALENDAR_STATUSES:
+                raise _bad("status must be confirme, estime or propose")
+        elif field == "confidence" and e.source != "calendar":
+            raise _bad("confidence applies to calendar events only")
+        elif isinstance(value, str):
+            value = value.strip()
+        if getattr(e, field) != value:
+            new[field] = value
+
+    if new.get("end", e.end) <= new.get("start", e.start):
+        raise _bad("end must be after start")
+    if not new:
+        return event_out(user, e)
+
+    for field, value in new.items():
+        old = getattr(e, field)
+        setattr(e, field, value)
+        audit.record(db, entity_type=_entity_type(e), entity_id=e.event_id, action=FIELD_ACTION.get(field, "UPDATE"),
+                     actor_user_id=user.user_id, field_changed=field,
+                     old_value=None if old is None else str(old), new_value=None if value is None else str(value))
+    e.updated_at = to_iso(now())
+    db.commit()
+    return event_out(user, e)
