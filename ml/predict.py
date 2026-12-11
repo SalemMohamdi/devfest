@@ -1,13 +1,22 @@
-"""Seasonal naive forecasting stub for the M1 → M2 contract in PLAN.md."""
+"""Point-in-time forecasts and event explanations for the M1 → M2 contract."""
+import json
+from functools import lru_cache
+
 import numpy as np
 import pandas as pd
 
-from ml.config import CHANNELS, HORIZONS, PEAK_MIN_VOLUME, PEAK_PCT, TZ
+from ml.config import CHANNELS, FORECAST_DECIMALS, HORIZONS, KEY, ML4_REPORTS, MODELS, PEAK_MIN_VOLUME, PEAK_PCT, TZ
+from ml.bands import band_metadata, bounds, load_bands
+from ml.clean import sha256
+from ml.events import EVENT_COLUMNS, EventHistory, build_event_matrix
+from ml.features import add_trends, build_inference_features, to_volume
+from ml.uplift import UPLIFT_FILE, declared_factors
 
+MODEL_VERSION = "ml7_lightgbm_with_seasonal_fallback"
+MODEL_DIRECTORY = ML4_REPORTS / "final_optimization"
 HOURS_PER_WEEK = 168
 NORMAL_WEEKS = (1, 2, 3, 4)
 PROFILE_DAYS = 28
-STUB_BAND = 0.15
 POINT_TYPES = {
     "bank_id": "string",
     "channel": "string",
@@ -102,7 +111,7 @@ def _levels(observed, targets, as_of):
     return baseline, normal
 
 
-def forecast(
+def seasonal_forecast(
     history: pd.DataFrame,
     events: pd.DataFrame,
     banks: pd.DataFrame,
@@ -114,7 +123,7 @@ def forecast(
 
     History is limited to the same bank/channel between launch and as_of inclusive.
     SQL launch fields are lower-case; the student CSV names are also accepted.
-    Both event arguments are reserved for later stages. The ±15% band is provisional.
+    Estimated calendar events can widen the calibrated baseline band.
     """
     origin = _hour(as_of, "as_of")
     scope = set(bank_ids)
@@ -137,8 +146,7 @@ def forecast(
                 continue
             volume = _series_observations(known, bank_id, channel, launch)
             baseline, normal = _levels(volume, targets, origin)
-            high = baseline * (1 + STUB_BAND)
-            if not (np.isfinite(high).all() and np.isfinite(normal).all()):
+            if not (np.isfinite(baseline).all() and np.isfinite(normal).all()):
                 raise ValueError(f"Non-finite forecast for {bank_id}/{channel}")
             parts.append(pd.DataFrame({
                 "bank_id": bank_id,
@@ -146,8 +154,8 @@ def forecast(
                 "ts": targets,
                 "lead": leads,
                 "yhat": baseline,
-                "lo": (baseline * (1 - STUB_BAND)).clip(lower=0),
-                "hi": high,
+                "lo": baseline,
+                "hi": baseline,
                 "baseline": baseline,
                 "normal": normal,
                 "is_peak": normal.gt(0) & baseline.ge(normal * (1 + PEAK_PCT)) & baseline.ge(PEAK_MIN_VOLUME),
@@ -155,7 +163,132 @@ def forecast(
             }, index=targets))
     if not parts:
         return pd.DataFrame({name: pd.Series(dtype=dtype) for name, dtype in POINT_TYPES.items()})
-    return pd.concat(parts, ignore_index=True).astype(POINT_TYPES)
+    points = pd.concat(parts, ignore_index=True)
+    bands = load_bands(origin)
+    uncertainty = 0
+    if bands is not None and {"status", "source", "event_id"} <= set(events):
+        estimated = events.loc[events.source.eq("calendar") & events.status.eq("estime")]
+        if not estimated.empty:
+            uncertainty = build_event_matrix(estimated, requested.reset_index(), points, origin).event_uncertainty
+    points["lo"], points["hi"] = bounds(points.yhat, points.lead, points.channel, bands, uncertainty)
+    return points.astype(POINT_TYPES)
+
+
+@lru_cache(maxsize=4)
+def _read_uplift(path, signature):
+    return json.loads(path.read_text(encoding="utf-8")), sha256(path)
+
+
+@lru_cache(maxsize=12)
+def _load_booster(path, signature, expected_hash):
+    try:
+        import lightgbm as lgb
+    except ImportError:
+        return None
+
+    if sha256(path) != expected_hash:
+        return None
+    return lgb.Booster(model_file=str(path))
+
+
+def _artifacts(origin):
+    try:
+        table, uplift_hash = _read_uplift(UPLIFT_FILE, UPLIFT_FILE.stat().st_mtime_ns)
+    except FileNotFoundError:
+        return None, {}, False
+    current = band_metadata()
+    compatible = (current.get("uplift_sha256") == uplift_hash
+                  and origin >= pd.Timestamp(current["calibrated_through"]))
+    models = {}
+    if compatible:
+        for horizon in HORIZONS:
+            path = MODEL_DIRECTORY / f"model_h{horizon}.txt"
+            expected = current.get("optimized_model_sha256", {}).get(str(horizon))
+            if expected and path.is_file():
+                model = _load_booster(path, path.stat().st_mtime_ns, expected)
+                if model is not None:
+                    models[horizon] = model
+    return table, models, compatible
+
+
+def _scoped_events(events, origin, scope):
+    if isinstance(events, EventHistory):
+        snapshot = events.snapshot(origin)
+    elif events is None or events.empty or not {"source", "event_id", "bank_id"} <= set(events):
+        return pd.DataFrame(columns=EVENT_COLUMNS)
+    else:
+        allowed = events.source.eq("calendar") | events.bank_id.isin(scope)
+        snapshot = EventHistory(events.loc[allowed]).snapshot(origin)
+    return snapshot.loc[snapshot.source.eq("calendar") | snapshot.bank_id.isin(scope)]
+
+
+def _predict_points(points, history, events, banks, origin, models, table, *, scenario=False):
+    predicted = points.baseline.to_numpy(copy=True)
+    optimized = np.zeros(len(points), dtype=bool)
+    for first, last, horizon in MODELS.values():
+        model = models.get(horizon)
+        if model is None:
+            continue
+        selected = points.lead.between(first, last)
+        hours = pd.DatetimeIndex(points.loc[selected, "ts"].unique()).sort_values()
+        features = add_trends(build_inference_features(history, events, banks, origin, hours, horizon, scenario=scenario))
+        aligned = features.set_index(KEY, drop=False).reindex(pd.MultiIndex.from_frame(points.loc[selected, KEY]))
+        valid = aligned.normal.notna().to_numpy()
+        if valid.any():
+            raw = model.predict(aligned.loc[valid, model.feature_name()], num_threads=2)
+            volumes = to_volume(raw, aligned.normal.loc[valid])
+            indices = np.flatnonzero(selected)[valid]
+            finite = np.isfinite(volumes)
+            predicted[indices[finite]] = volumes[finite]
+            optimized[indices[finite]] = True
+    effects = declared_factors(points, events, origin, table, scenario=scenario)
+    return predicted * effects.factor.to_numpy(), optimized, effects
+
+
+def _prediction_context(history, events, banks, as_of, bank_ids, scenario_events):
+    origin = _hour(as_of, "as_of")
+    points = seasonal_forecast(history, pd.DataFrame(), banks, origin, bank_ids)
+    banks = banks.loc[banks.bank_id.isin(bank_ids)]
+    events = _scoped_events(events, origin, bank_ids)
+    official = events.loc[events.status.isin(("confirme", "estime", "approuve"))]
+    proposals = _scoped_events(scenario_events, origin, bank_ids)
+    proposals = proposals.loc[proposals.status.isin(("propose", "en_attente"))
+                              & ~proposals.event_id.isin(official.event_id)]
+    return origin, points, banks, official, proposals
+
+
+def forecast(history, events, banks, as_of, bank_ids, scenario_events=None):
+    """Serve the official 168-hour prediction and an optional isolated scenario."""
+    origin, points, banks, official, proposals = _prediction_context(
+        history, events, banks, as_of, bank_ids, scenario_events
+    )
+    if points.empty:
+        return points
+    table, models, calibrated = _artifacts(origin)
+    yhat, optimized, _ = _predict_points(points, history, official, banks, origin, models, table)
+    yhat = np.round(yhat, FORECAST_DECIMALS)
+    points["yhat"] = yhat
+    estimated = official.loc[official.status.eq("estime") & official.source.eq("calendar")]
+    uncertainty = (build_event_matrix(estimated, banks, points, origin).event_uncertainty.to_numpy()
+                   if not estimated.empty else np.zeros(len(points)))
+    offline_baseline = load_bands(origin, "seasonal_with_uplift") if calibrated else (
+        load_bands(origin) if table is None or not official.source.eq("declared").any() else None
+    )
+    lo, hi = bounds(yhat, points.lead, points.channel, offline_baseline, uncertainty)
+    if optimized.any():
+        lo[optimized], hi[optimized] = bounds(
+            yhat[optimized], points.lead[optimized], points.channel[optimized],
+            load_bands(origin, "optimized_lightgbm"), uncertainty[optimized]
+        )
+    points["lo"], points["hi"] = np.round(lo, FORECAST_DECIMALS), np.round(hi, FORECAST_DECIMALS)
+    points["is_peak"] = points.normal.gt(0) & points.yhat.ge(points.normal * (1 + PEAK_PCT)) & points.yhat.ge(PEAK_MIN_VOLUME)
+    if not proposals.empty:
+        scenario = pd.concat([official, proposals], ignore_index=True)
+        alternative, _, _ = _predict_points(points, history, scenario, banks, origin, models, table, scenario=True)
+        points["scenario_yhat"] = np.round(alternative, FORECAST_DECIMALS)
+    points = points.astype(POINT_TYPES)
+    points.attrs["optimized_points"] = int(optimized.sum())
+    return points
 
 
 def explain(
@@ -166,5 +299,45 @@ def explain(
     bank_ids: list[str],
     scenario_events: pd.DataFrame | None = None,
 ) -> list[dict]:
-    """Return no event effects while the baseline is the only forecast engine."""
-    return []
+    """Compare forecasts with and without each visible event touching the horizon."""
+    origin, points, banks, official, proposals = _prediction_context(
+        history, events, banks, as_of, bank_ids, scenario_events
+    )
+    if points.empty:
+        return []
+    table, models, _ = _artifacts(origin)
+    active = pd.concat([official, proposals], ignore_index=True)
+    active = active.loc[active.start.notna() & active.end.notna()]
+    overlapping = active.loc[(active.start <= points.ts.max()) & (active.end >= points.ts.min())]
+    if overlapping.empty:
+        return []
+    scenario = not proposals.empty
+    with_event, _, effects = _predict_points(points, history, active, banks, origin, models, table, scenario=scenario)
+    explanations = []
+    for row in overlapping.itertuples(index=False):
+        without_event, _, alternatives = _predict_points(
+            points, history, active.loc[active.event_id.ne(row.event_id)], banks, origin, models, table, scenario=scenario
+        )
+        changed = ~np.isclose(with_event, without_event)
+        denominator = without_event[changed].sum()
+        if not changed.any() or denominator <= 0:
+            continue
+        effect = 100 * (with_event[changed].sum() / denominator - 1)
+        low = high = None
+        if row.source == "declared":
+            winner = effects.event_id.eq(row.event_id).to_numpy() & changed
+            if winner.any():
+                uncapped = with_event[winner] / effects.factor.to_numpy()[winner]
+                other = alternatives.factor.to_numpy()[winner]
+                rest = with_event[changed & ~winner].sum()
+                endpoints = [effect]
+                for quantile in ("q25", "q75"):
+                    values = effects[quantile].to_numpy()[winner]
+                    factors = np.where(np.abs(np.log(values)) > np.abs(np.log(other)), values, other)
+                    endpoints.append(100 * ((np.sum(uncapped * factors) + rest) / denominator - 1))
+                low, high = min(endpoints), max(endpoints)
+        explanations.append({"event_id": row.event_id, "title": row.title, "status": row.status,
+                             "effect_pct": effect, "effect_lo_pct": low, "effect_hi_pct": high,
+                             "start": row.start.isoformat(), "end": row.end.isoformat(),
+                             "note": "Effet estimé, pas une certitude"})
+    return explanations

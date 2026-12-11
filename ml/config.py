@@ -73,6 +73,7 @@ IMPACT_ORDER = {"faible": 1, "moyen": 2, "eleve": 3}
 PEAK_PCT = 0.30
 PEAK_MIN_VOLUME = 100
 BAND_QUANTILES = (0.10, 0.90)  # 80 % band from validation residuals
+FORECAST_DECIMALS = 1  # precision used by the API for forecast volumes
 SEED = 42
 
 # peak_labels_train.csv label_type -> ASCII code (CLAUDE.md §6). Unknown types raise an error in clean.py.

@@ -183,3 +183,130 @@ Les boosters provisoires et leur manifeste se trouvent dans `ml/artifacts/tmp/ml
 .venv/Scripts/python.exe -m ml.evaluate
 .venv/Scripts/python.exe -m pytest ml/tests backend/tests -q
 ```
+## Expérience de prévision et d’alerte de capacité
+
+`python -m pip install matplotlib==3.11.2` installe la dépendance des graphiques. Après la production de `tx_clean.parquet` et des boosters ML-4, `python -m ml.capacity_backtest` entraîne les variantes de prévision et produit les trois graphiques PNG, les prévisions horaires CSV, les facteurs événementiels et `metrics.json` sous `data/processed/ml4/capacity_backtest/`.
+
+Les variantes conservent la cible relative à la normale et ajoutent un niveau pondéré sur les deux semaines les plus récentes à heure équivalente, son écart au niveau des deux semaines précédentes, et un écart de niveau entre les fenêtres glissantes d’une et quatre semaines. Deux configurations LightGBM confrontent la régularisation existante à des arbres comportant moins de feuilles, davantage d’observations par feuille et une pénalité L2 supérieure. L’arrêt anticipé et le choix des configurations reposent sur la moyenne des WAPE des deux moitiés de mai. Les historiques d’apprentissage s’arrêtent en avril.
+
+L’effet d’un événement déclaré repose sur le ratio historique entre volume observé et volume habituel, par type et canal. Chaque événement contribue une fois par canal. Les estimations peu étayées sont ramenées vers un facteur neutre de 1. À chaque origine, seules les versions approuvées et déjà visibles peuvent modifier la prévision. Lorsque des effets se recouvrent, le plus éloigné de 1 est retenu.
+
+Les alertes sont calculées sur la somme des cinq canaux. Une observation partielle ne compte pas dans l’évaluation du total. Le seuil de 85 % de la capacité nominale est comparé à la prévision augmentée d’une marge calibrée en juin. La marge ciblée couvre les franchissements de juin et le 95e centile des sous-prévisions. La marge prudente des graphiques couvre en plus la plus forte sous-prévision de juin, rapportée à la capacité nominale. Les deux marges sont calculées par horizon. La prévision de volume reste celle du modèle retenu.
+
+Le rejeu utilise les mêmes heures cibles à +1 h, +24 h et +168 h et écarte les origines antérieures à la clôture de la période précédente. Le test est historique. La comparaison à la capacité nominale constitue un indicateur de volume et la source ne fournit pas de vérité terrain sur les incidents d’infrastructure.
+
+56### Résultats sur le rejeu horaire du 7 juillet à 23 h au 31 octobre 2026 à 23 h
+
+| Horizon | WAPE ancienne → nouvelle | MAE ancienne → nouvelle (tx/h) | Rappel des pics de canal ancien → nouveau | Franchissements à 85 % manqués, ancien → prudent | Avertissements sous 85 %, règle prudente |
+|---|---:|---:|---:|---:|---:|
+| +1 h | 18,13 % → 17,88 % | 171,42 → 169,04 | 14,15 % → 16,32 % | 45 → 0 | 1 846 |
+| +24 h | 19,22 % → 19,20 % | 181,74 → 181,54 | 6,08 % → 7,49 % | 45 → 0 | 1 549 |
+| +168 h | 19,68 % → 19,49 % | 186,10 → 184,35 | 2,96 % → 5,58 % | 45 → 0 | 1 612 |
+
+Chaque horizon comprend 13 868 heures-banque observées et 45 franchissements de 85 %. Les marges prudentes valent respectivement 33,92, 33,75 et 34,28 points de capacité, ce qui correspond à des seuils effectifs sur la prévision de 51,08 %, 51,25 % et 50,72 %. Entre 97,18 % et 97,62 % des avertissements prudents correspondent à une observation sous 85 %. La marge ciblée donne respectivement 198, 373 et 237 alertes sous le seuil, avec 1, 1 et 5 franchissements manqués. Le maximum observé sur tout l’historique est de 93,69 % de la capacité nominale et aucun total horaire n’atteint 100 %. Le taux de détection à 100 % ne peut donc pas être estimé.
+
+Ce diagnostic compare les échéances terminales. La variante pour les heures intermédiaires et le raccordement de la règle prudente à l’API restent hors de cette expérience. La vérification a exécuté `python -m pytest ml/tests backend/tests -q`, avec 150 tests réussis.
+
+## Optimisation, phase 1 · Diagnostic des modèles sauvegardés
+
+`python -m eda.05_model_diagnostics` reproduit les résultats des modèles original et amélioré sur 69 340 observations communes par horizon. La baseline et le LightGBM original concordent sur les 33 575 prévisions terminales communes avec l’archive ML-4. Le diagnostic rejoue la période du 7 juillet à 23 h au 31 octobre à 23 h, déjà consultée dans les expériences précédentes.
+
+| Horizon | WAPE baseline / original / actuel | RMSE actuel (tx/h) | Biais actuel (tx/h) | Précision actuelle | Rappel actuel | F2 actuel | Pics manqués actuels |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| +1 h | 28,44 % / 18,13 % / 17,88 % | 332,83 | −34,14 | 65,79 % | 16,32 % | 0,192 | 7 298 |
+| +24 h | 28,44 % / 19,22 % / 19,20 % | 365,17 | −52,33 | 62,13 % | 7,49 % | 0,091 | 8 068 |
+| +168 h | 28,44 % / 19,68 % / 19,49 % | 369,12 | −61,66 | 63,99 % | 5,58 % | 0,068 | 8 234 |
+
+Les 8 721 pics opérationnels représentent 12,6 % des observations et environ 30 à 33 % de l’erreur absolue du modèle actuel. À +168 h, sur les pics manqués, le volume observé médian dépasse le niveau habituel de 45,5 % alors que la prévision médiane le dépasse de 3,0 %. Le biais moyen atteint −376 tx/h dans les heures de fort volume et −381 tx/h pendant les événements déclarés connus à +168 h. Le fort volume est défini par le 90e centile des volumes observés en train pour chaque banque et canal. Les segments événementiels peuvent se recouvrir. Ramadan et campagnes commerciales n’ont aucune observation active applicable dans ce rejeu. Les fêtes religieuses ont 360 points à +1 h, 45 à +24 h et aucun à +168 h, selon les versions disponibles aux origines.
+
+La bande provisoire de ±15 % de la baseline couvre 42,17 % des observations. Les modèles LightGBM sauvegardés n’ont pas de bande calibrée. La couverture LightGBM reste donc indéterminée.
+
+Sur les totaux bancaires, la baseline comparée à 85 % de la capacité retrouve 7 franchissements sur 45, avec 33 alertes sous le seuil. La formule du prompt mesure l’écart relatif au niveau habituel. Avec les seuils existants (+30 %, minimum 100 tx/h et niveau habituel positif), elle retrouve 0 franchissement avec la baseline et en signale 509 sous le seuil. L’union des deux règles retrouve toujours 7 franchissements, avec 541 alertes sous le seuil. Avec le modèle actuel, la formule relative retrouve 2 franchissements à +1 h et aucun aux deux autres horizons. Cette mesure d’écart sert à définir un pic de volume et la comparaison à la capacité utilise un seuil nominal.
+
+Les fichiers `metrics_by_segment.csv`, `capacity_rules.csv`, `missed_peaks.csv` et les six graphiques sont produits dans `data/processed/ml4/phase1_diagnostics/`. Les commandes d’audit et de test ont terminé avec succès. La phase 1 n’a entraîné aucun modèle et n’a modifié aucun artefact existant de production.
+
+## Optimisation, phase 2 · Hyperparamètres LightGBM
+
+`python -m pip install optuna==5.1.0 matplotlib==3.11.2` installe les dépendances de l’expérience dans l’environnement du projet. Après l’expérience de capacité, `python -m ml.tune` lance les recherches et génère les graphiques et tableaux dans `data/processed/ml4/phase2_tuning/`. Les calculs peuvent aussi être lancés par horizon avec `--horizon 1`, `--horizon 24` et `--horizon 168`, puis regroupés avec `--report`.
+
+Le réglage conserve les features, l’objectif de régression, les poids et les facteurs événementiels du modèle actuel. Le budget est de 24 essais Optuna, soit huit par horizon. Deux fenêtres successives de mai servent à la validation. L’apprentissage de la première s’arrête au 30 avril et celui de la seconde au 15 mai. Pour chaque fenêtre, les origines de prévision commencent après les dernières données d’apprentissage, avec un décalage de la première cible selon l’horizon. Le réglage minimise la moyenne des deux WAPE sur les volumes reconstruits. Les essais peuvent être arrêtés après la première fenêtre et l’entraînement utilise un arrêt anticipé à chaque fenêtre.
+
+Le meilleur essai par horizon est réentraîné jusqu’au 30 avril, avec le nombre médian d’itérations retenues pendant la validation, pour comparer des modèles ayant le même cutoff d’apprentissage. Le rejeu de juillet à octobre est réalisé après le choix et porte sur les mêmes 69 340 observations par horizon que la phase 1. Il reste un test historique déjà consulté.
+
+| Horizon | WAPE mai actuelle → challenger | WAPE rejeu actuelle → challenger | MAE rejeu actuelle → challenger (tx/h) | F2 rejeu actuel → challenger | Pics manqués actuels → challenger | Fausses alertes actuelles → challenger |
+|---|---:|---:|---:|---:|---:|---:|
+| +1 h | 18,79 % → 18,74 % | 17,88 % → 17,90 % | 169,04 → 169,28 | 0,192 → 0,177 | 7 298 → 7 417 | 740 → 623 |
+| +24 h | 22,65 % → 22,49 % | 19,20 % → 19,18 % | 181,54 → 181,41 | 0,091 → 0,094 | 8 068 → 8 041 | 398 → 443 |
+| +168 h | 28,81 % → 28,41 % | 19,49 % → 19,27 % | 184,35 → 182,23 | 0,068 → 0,070 | 8 234 → 8 222 | 274 → 284 |
+
+La baseline hebdomadaire obtient 28,44 % de WAPE et une MAE de 268,90 tx/h sur ces heures. Les challengers à +24 h et +168 h améliorent la WAPE dans chacune des deux fenêtres de mai. À +24 h, l’écart sur le rejeu est faible. Le challenger à +168 h offre le gain le plus régulier. À +1 h, le modèle actuel reste préférable pour le volume et la détection des pics. Les 24 essais comprennent 16 essais complets et 8 arrêtés après la première fenêtre. Les exécutions par horizon, comparaisons et réentraînements inclus, durent respectivement 328, 694 et 528 secondes. Les paramètres complets, FPR et taux de fausses alertes sont dans `report.json` et `comparison.csv`. Les trois challengers sont sauvegardés dans le dossier de l’expérience.
+
+Un rééchantillonnage exploratoire des 17 blocs de sept jours sur ce même rejeu donne les intervalles empiriques à 95 % de l’écart de WAPE challenger moins actuel. Les intervalles sont [−0,027, +0,086] à +1 h, [−0,139, +0,136] à +24 h et [−0,467, −0,022] à +168 h, en points de WAPE. Le chargement des trois boosters sauvegardés reproduit les scores WAPE et MAE.
+
+## Optimisation, phase 3 · Fonctions de perte
+
+`python -m ml.loss_backtest` compare les pertes sur les deux fenêtres chronologiques de mai. Pour lancer les horizons séparément, utiliser `--horizon 1`, `--horizon 24` et `--horizon 168`, puis `--report` pour agréger les sorties dans `data/processed/ml4/phase3_loss/`. Les références sont les modèles actuels à +1 h et +24 h et le challenger retenu en phase 2 à +168 h. Les mêmes features et corrections d’événements s’appliquent aux candidats.
+
+Les 14 candidats par horizon comprennent L2, L1, Huber, Poisson, Tweedie, cinq niveaux de pénalité asymétrique, une L2 avec un poids doublé sur les pics opérationnels en apprentissage, et trois quantiles supérieurs. Les tests par différences finies vérifient les gradients et hessiennes asymétriques. Poisson et Tweedie apprennent sur les volumes bruts positifs ou nuls pour respecter le domaine de leurs objectifs. Les pertes compatibles avec la cible relative produisent les prévisions centrales candidates. Les quantiles constituent des signaux de risque, avec arrêt anticipé sur leur perte quantile dans l’unité d’origine. Les pertes centrales utilisent la WAPE reconstruite pendant l’arrêt anticipé.
+
+Le premier passage est limité à 160 itérations par fenêtre. Les candidats les mieux classés pour la WAPE et le F2 parmi les pertes centrales, le meilleur quantile selon le F2 et le meilleur objectif de comptage selon la WAPE passent à une confirmation à 420 itérations par fenêtre. Les finalistes sont réentraînés jusqu’au 30 avril avec le nombre médian d’itérations des deux fenêtres. Le rejeu juillet–octobre intervient après la sélection et utilise les seuils d’alerte existants. Les sommes de quantiles par canal constituent un indicateur de risque exploratoire à l’échelle bancaire.
+
+| Horizon | Choix central en validation | WAPE mai référence → choix | WAPE rejeu référence → choix | Rappel des pics référence → choix | F2 référence → choix | Pics manqués référence → choix | Fausses alertes référence → choix |
+|---|---|---:|---:|---:|---:|---:|---:|
+| +1 h | Asymétrie ×1,25 | 18,79 % → 18,68 % | 17,88 % → 17,89 % | 16,32 % → 19,50 % | 0,192 → 0,226 | 7 298 → 7 020 | 740 → 986 |
+| +24 h | Asymétrie ×1,5 | 22,65 % → 22,22 % | 19,20 % → 18,90 % | 7,49 % → 12,45 % | 0,091 → 0,148 | 8 068 → 7 635 | 398 → 767 |
+| +168 h | Challenger de phase 2 | 28,41 % | 19,27 % | 5,72 % | 0,070 | 8 222 | 284 |
+
+Tweedie avec variance 1,5 obtient à +24 h une WAPE de 18,85 %, un rappel de 14,55 % et 1 014 fausses alertes. C’est un comparateur sur volume brut. L’asymétrie ×3 donne de meilleurs F2 que les choix centraux au prix de WAPE, de biais et de nombres de fausses alertes plus élevés. Le quantile 80 gagne le tri sur F2 des quantiles aux trois horizons. Ses rappels de pics par canal sont 61,44 %, 55,84 % et 47,30 % sur le rejeu, pour une WAPE proche de 24,4 %.
+
+Pour le seuil de 85 % de capacité bancaire, la baseline détecte 7 franchissements sur 45 à chaque horizon, avec 33 fausses alertes. Le quantile 80 en détecte 34, 36 et 22, avec respectivement 109, 100 et 56 fausses alertes. En appliquant la formule relative (+30 % et 100 tx/h minimum) aux mêmes sommes, le quantile 80 détecte 13, 15 et 9 franchissements de 85 %, avec respectivement 3 183, 3 015 et 2 727 fausses alertes. Ces comparaisons portent sur la proximité de la capacité nominale.
+
+Les 12 finalistes sauvegardés ont été rechargés pour vérifier la WAPE, la MAE et le F2. La suite ML/API a exécuté 150 tests avec succès.
+
+## Optimisation rapide · Phases 4 à 8
+
+`python -m ml.final_backtest` produit les résultats dans `data/processed/ml4/final_optimization/`. La version courte compare un contrôle, deux multiplicateurs de poids (×2 et ×4) et une ablation des variables du calendrier. Les poids utilisent les pics observés ou annotés dans les lignes d’apprentissage. La durée de chaque épisode réduit le bonus horaire. L’ablation conserve la correction externe des événements déclarés.
+
+La moyenne de WAPE des deux fenêtres de mai détermine la prévision centrale. Le front de Pareto tient compte de la WAPE, du F2, du taux de faux positifs et du biais absolu. Juin sert à choisir le seuil relatif et à estimer les quantiles résiduels 10 % et 90 %. Le seuil par défaut de l’expérience privilégie le rappel avec une précision minimale de 30 % et un taux de faux positifs maximal de 10 %. Si aucun seuil ne respecte ces contraintes, la recherche retient le meilleur F2. Le rapport inclut aussi des budgets de 5 % et 15 %. La comparaison de capacité applique séparément le seuil nominal de 85 % et la formule relative aux totaux bancaires.
+
+Le rejeu de juillet à octobre, déjà examiné, sert au rapport final. Les sorties expérimentales comprennent trois boosters, leurs seuils et bandes dans `selection.json`, le tableau consolidé `comparison.csv` et les métriques détaillées dans `metrics.json`. Les données de novembre restent réservées au jury.
+
+| Horizon | Sélection centrale en mai | WAPE historique | Seuil calibré | Rappel historique au seuil calibré | Fausses alertes au seuil calibré | Couverture de la bande à 80 % |
+|---|---|---:|---:|---:|---:|---:|
+| +1 h | Asymétrie ×1,25 | 17,89 % | +25 % | 27,08 % | 1 793 | 79,33 % |
+| +24 h | Asymétrie ×1,5 | 18,90 % | +20 % | 27,96 % | 2 843 | 79,55 % |
+| +168 h | Challenger de phase 2 | 19,27 % | +20 % | 14,84 % | 1 273 | 79,81 % |
+
+La baseline hebdomadaire obtient 28,44 % de WAPE et 10,38 % de rappel des pics avec sa règle de référence. Les poids de pics testés améliorent le F2 en mai par rapport au contrôle, avec une WAPE supérieure. L’ablation du calendrier dégrade la WAPE du contrôle aux trois horizons. La cible expérimentale de 90 % de rappel reste hors d’atteinte avec les contraintes retenues.
+
+Au seuil indépendant de 85 % de capacité nominale, la baseline détecte 7 des 45 franchissements à chaque horizon. Le signal quantile 80 en détecte 34, 36 et 22. Les trois boosters expérimentaux ont été rechargés, et `python -m pytest ml/tests backend/tests -q` a produit 150 réussites.
+
+## ML‑5 · Bandes de prévision par horizon et canal
+
+`python -m ml.calibrate_bands` produit `ml/artifacts/quantiles.json`. Les quantiles 10 % et 90 % sont estimés en juin séparément pour chaque moteur, tranche d’horizon et canal. Le résidu est `log1p(observé) − log1p(prévu)`. L’application de la transformation inverse fournit des bornes utilisables lorsque les volumes sont nuls. Les bornes contiennent la prévision centrale et l’incertitude des événements estimés augmente leur largeur. Les origines du rejeu sont espacées de 17 h pour couvrir différents moments de la journée.
+
+| Tranche de prévision | Points observés par moteur | Couverture baseline | Couverture LightGBM optimisé |
+|---|---:|---:|---:|
+| +1 h | 4 090 | 87,78 % | 83,30 % |
+| +2 h à +24 h | 93 940 | 86,73 % | 81,69 % |
+| +25 h à +168 h | 588 065 | 83,97 % | 82,21 % |
+
+Les chiffres portent sur toutes les échéances de chaque tranche, avec des bandes par canal, et complètent le diagnostic expérimental antérieur sur les seules échéances terminales. `ml.predict.forecast()` applique les bandes du moteur saisonnier à partir de la clôture de juin. Un rejeu antérieur à cette clôture utilise les bandes provisoires de ±15 %. Les quantiles du LightGBM optimisé sont associés aux empreintes des trois boosters pour le raccordement au jalon ML‑7. La suite ML/API a exécuté **151 tests avec succès**.
+
+## ML‑6 · Effet des événements déclarés
+
+`python -m ml.uplift` produit `ml/artifacts/uplift.json` à partir de **27 déclarations** approuvées avant leur début et terminées au 30 avril 2026. Pour chaque événement, le facteur est le rapport des volumes observés à la normale saisonnière des heures admissibles. Les heures couvertes par plusieurs déclarations approuvées sont exclues de l’estimation. La médiane et les quartiles 25 % et 75 % donnent le facteur et sa fourchette historique, plafonnés à l’intervalle [0,2, 2,5]. Les sept types ont de trois à cinq événements, avec une médiane de repli par niveau d’impact.
+
+La billetterie en ligne a un facteur médian de 1,51 (fourchette 1,43–1,76, quatre événements), les tranches AADL de 1,52 (1,48–1,56, trois événements) et la maintenance de 0,31 (0,27–0,35, quatre événements). Ces valeurs décrivent des associations sur un petit historique.
+
+Le facteur s’applique uniquement à la banque et aux canaux visés, avec le statut connu à l’origine. Les déclarations en attente sont réservées au scénario. En cas de chevauchement, l’effet le plus éloigné de 1 en échelle logarithmique est retenu. Le rejeu terminal ML‑4 donne, sur les seules heures affectées, une WAPE de 25,22 % → 23,02 % à +1 h (232 points), de 27,84 % → 20,04 % à +24 h (239 points) et de 31,46 % → 21,51 % à +168 h (218 points). Le raccordement du facteur à `forecast()` et `explain()` est prévu au jalon ML‑7. La suite ML/API a exécuté **152 tests avec succès**.
+
+## ML‑7 · Prévisions et scénarios du moteur servi
+
+`forecast()` utilise les boosters sélectionnés à +1 h, +24 h et +168 h. Leur chargement vérifie les empreintes des modèles et de la table ML‑6 liées aux quantiles. Une prévision revient au niveau saisonnier lorsque le modèle correspondant ou son niveau habituel manque. Les effets ML‑6 s’appliquent une fois sur le résultat central. Les valeurs de volume sont arrondies au dixième avant agrégation par l’API.
+
+`scenario_events` permet de calculer une courbe indépendante pour les déclarations en attente et les calendriers proposés visibles dans le périmètre reçu. `explain()` compare les prévisions avec et sans chaque événement actif. Pour une déclaration, la fourchette provient des quartiles historiques de ML‑6. Pour le calendrier, l’écart du contrefactuel est disponible.
+
+Les bandes ont été recalibrées en juin avec la correction ML‑6 active. Sur juillet–octobre, LightGBM atteint **83,01 %, 82,18 % et 82,59 %** de couverture globale. Pour les seuls points corrigés par ML‑6, la couverture est **64,44 %, 72,28 % et 73,88 %**, avec 90, 1 937 et 11 936 points. Sur les heures terminales du même rejeu, sa WAPE est 17,60 %, 18,68 % et 19,75 %, contre 27,81 %, 28,59 % et 28,66 % pour le saisonnier corrigé.
+
+Le rejeu d’une origine avec l’audit reproduit les 4 200 prévisions du moteur de bout en bout. Le service backend a servi 840 points pour BNK_01. Un événement de billetterie de test augmente de 51,18 % trois heures ECOMMERCE, avec une fourchette de 43,40 % à 75,75 %. En attente, il agit seulement sur le scénario. La suite ML/API a exécuté **154 tests** sur une base SQLite isolée. Les fonctions M1 sont disponibles pour BE‑11, qui expose le scénario et les explications sur la route HTTP.

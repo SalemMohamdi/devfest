@@ -16,8 +16,8 @@ from ml.config import (
     RAW, SEED, TRAIN_END, TUNING_END, TX_CLEAN, VALID_START, validate_config,
 )
 from ml.events import EVENT_FEATURES, EventHistory, declared_event_mask, normalize_events
-from ml.features import TIME_COLUMNS, add_context, build_features, feature_columns, feature_manifest, relative_target
-from ml.predict import forecast
+from ml.features import TIME_COLUMNS, add_context, build_features, feature_columns, feature_manifest, relative_target, to_volume
+from ml.predict import seasonal_forecast
 
 THREADS = min(4, os.cpu_count() or 1)
 BOOST_ROUNDS = 320
@@ -100,13 +100,6 @@ def score_volumes(actual, predicted, normal):
     }
 
 
-def to_volume(prediction, normal, *, target="ratio"):
-    prediction = np.asarray(prediction, dtype=float)
-    if target == "ratio":
-        prediction = np.expm1(np.log1p(np.asarray(normal, dtype=float)) + prediction)
-    return np.clip(prediction, 0.0, None)
-
-
 def _columns(horizon, family):
     full = feature_columns(horizon)
     if family == "full":
@@ -144,7 +137,7 @@ def _baseline_on_tune(tune, tx, banks, horizon):
     for target, rows in missing.groupby("ts"):
         origin = target - pd.Timedelta(hours=horizon)
         past = tx.loc[tx.ts.gt(origin - pd.Timedelta(hours=BACKTEST_HISTORY_HOURS)) & tx.ts.le(origin)]
-        points = forecast(past, pd.DataFrame(), banks, origin, rows.bank_id.unique().tolist())
+        points = seasonal_forecast(past, pd.DataFrame(), banks, origin, rows.bank_id.unique().tolist())
         terminal = points.loc[points.lead.eq(horizon)].set_index(KEY)
         baseline.loc[rows.index] = terminal.reindex(pd.MultiIndex.from_frame(rows[KEY])).yhat.to_numpy()
     return baseline
