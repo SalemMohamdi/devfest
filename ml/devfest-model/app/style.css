@@ -1,0 +1,19 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700&display=swap');
+
+[data-testid="stAppViewContainer"] { background: #eef3fb; color: #17263e; }
+[data-testid="stHeader"] { background: rgba(238,243,251,.92); }
+[data-testid="stMainBlockContainer"] { max-width: 1480px; padding-top: 4rem; padding-bottom: 3rem; }
+[data-testid="stSidebar"] { background: #14243e; }
+[data-testid="stSidebar"] :is(p,h1,h2,h3,legend) { color: #eff5ff; }
+[data-testid="stSidebar"] [data-baseweb="select"] p { color: #17263e; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { color: #aec1e1; }
+[data-testid="stMetric"] { background: #fff; border: 1px solid #d9e4f3; border-radius: 14px; padding: .9rem 1.1rem; }
+[data-testid="stMetricValue"] { font-size: clamp(1.2rem, 2.3vw, 2rem); font-weight: 700; color: #16305a; }
+[data-testid="stPlotlyChart"] { background: white; border: 1px solid #d9e4f3; border-radius: 14px; overflow: hidden; }
+[data-testid="stDataFrame"] { border-radius: 10px; overflow: hidden; }
+.tf-masthead { padding: 1.3rem 1.6rem; border-radius: 18px; background: linear-gradient(107deg,#172944 15%,#233d6a 66%,#176175 100%); margin-bottom: 1rem; }
+.tf-masthead h1 { color: #fff; font: 700 clamp(1.9rem,4vw,3.2rem) Inter,sans-serif; letter-spacing: -.055em; margin: 0; padding: .2rem 0; }
+.tf-masthead p { color: #d5e7ff; font: 400 .92rem Inter,sans-serif; margin: .4rem 0 0; }
+.tf-kicker { color: #9de3e0; font: 500 .72rem 'IBM Plex Mono',monospace; letter-spacing: .09em; }
+.tf-brand { color: #9de3e0; font: 500 .8rem 'IBM Plex Mono',monospace; letter-spacing: .06em; padding: .6rem 0 1rem; }
+@media (max-width: 640px) { .tf-masthead { padding: 1rem; } }

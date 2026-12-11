@@ -1,0 +1,36 @@
+{
+  "development_folds": [
+    "F1 Mar",
+    "F2 Jun",
+    "F3 Sep"
+  ],
+  "holdout_fold": "F4 Oct",
+  "development_far_target": 0.05,
+  "threshold_candidates": 240,
+  "contextual_candidates": 5000,
+  "capacity_context_candidates": 11520,
+  "threshold_only": {
+    "p50_excess_pct": 0.0,
+    "min_z": 1.25,
+    "combinator": "and"
+  },
+  "prior_policy": {
+    "recent_quantile": 75,
+    "recent_volume_multiplier": 1.2,
+    "forecast_excess_pct": 0.0,
+    "same_hour_multiplier": 1.05,
+    "recent_volume_override": null,
+    "bank_utilization_threshold_pct": 0.0,
+    "bank_utilization_weight": 0.0
+  },
+  "published_policy": {
+    "recent_quantile": 75,
+    "recent_volume_multiplier": 1.225,
+    "forecast_excess_pct": -5.0,
+    "same_hour_multiplier": 1.1,
+    "recent_volume_override": 1.3,
+    "bank_utilization_threshold_pct": 55.0,
+    "bank_utilization_weight": 1.0
+  },
+  "replay_run_id": "92154002-be8d-5028-9c81-13369da51524"
+}

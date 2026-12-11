@@ -1,0 +1,161 @@
+{
+  "development_folds": [
+    "F1 Mar",
+    "F2 Jun",
+    "F3 Sep"
+  ],
+  "holdout": "F4 Oct",
+  "max_validation_far": 0.05,
+  "forecast_objective": "mean uncalibrated WQL on development folds",
+  "trials": 321,
+  "forecasts": {
+    "1": {
+      "cat_rounds_fraction": 1.0,
+      "lgb_rounds_fraction": 0.85,
+      "cat_weight": 0.05
+    },
+    "24": {
+      "cat_rounds_fraction": 1.0,
+      "lgb_rounds_fraction": 1.0,
+      "cat_weight": 0.05
+    },
+    "168": {
+      "cat_rounds_fraction": 1.0,
+      "lgb_rounds_fraction": 1.0,
+      "cat_weight": 0.35
+    }
+  },
+  "peak_detectors": {
+    "1": {
+      "kind": "mixed",
+      "cutoff": 1.0809149614413878,
+      "features": [
+        "bank_id",
+        "channel",
+        "local_hour",
+        "weekday",
+        "recent_to_p95",
+        "workday_to_p95",
+        "recent_relative_volume",
+        "event_weight",
+        "estimated_event",
+        "cal_0",
+        "cal_1",
+        "cal_2",
+        "cal_3",
+        "cal_4",
+        "cal_5",
+        "cal_6",
+        "cal_7",
+        "cal_8",
+        "decl_0",
+        "decl_1",
+        "decl_2",
+        "decl_3",
+        "decl_4",
+        "decl_5",
+        "decl_6",
+        "p10_to_p95",
+        "p10_to_recent",
+        "p50_to_p95",
+        "p50_to_recent",
+        "p90_to_p95",
+        "p90_to_recent",
+        "p99_to_p95",
+        "p99_to_recent"
+      ]
+    },
+    "24": {
+      "kind": "p50_p95",
+      "cutoff": 0.9540413828668282,
+      "features": [
+        "bank_id",
+        "channel",
+        "local_hour",
+        "weekday",
+        "recent_to_p95",
+        "workday_to_p95",
+        "recent_relative_volume",
+        "event_weight",
+        "estimated_event",
+        "cal_0",
+        "cal_1",
+        "cal_2",
+        "cal_3",
+        "cal_4",
+        "cal_5",
+        "cal_6",
+        "cal_7",
+        "cal_8",
+        "decl_0",
+        "decl_1",
+        "decl_2",
+        "decl_3",
+        "decl_4",
+        "decl_5",
+        "decl_6",
+        "p10_to_p95",
+        "p10_to_recent",
+        "p50_to_p95",
+        "p50_to_recent",
+        "p90_to_p95",
+        "p90_to_recent",
+        "p99_to_p95",
+        "p99_to_recent"
+      ]
+    },
+    "168": {
+      "kind": "p50_p95",
+      "cutoff": 0.9672866563466165,
+      "features": [
+        "bank_id",
+        "channel",
+        "local_hour",
+        "weekday",
+        "recent_to_p95",
+        "workday_to_p95",
+        "recent_relative_volume",
+        "event_weight",
+        "estimated_event",
+        "cal_0",
+        "cal_1",
+        "cal_2",
+        "cal_3",
+        "cal_4",
+        "cal_5",
+        "cal_6",
+        "cal_7",
+        "cal_8",
+        "decl_0",
+        "decl_1",
+        "decl_2",
+        "decl_3",
+        "decl_4",
+        "decl_5",
+        "decl_6",
+        "p10_to_p95",
+        "p10_to_recent",
+        "p50_to_p95",
+        "p50_to_recent",
+        "p90_to_p95",
+        "p90_to_recent",
+        "p99_to_p95",
+        "p99_to_recent"
+      ]
+    }
+  },
+  "capacity_cutoffs": {
+    "1": {
+      "kind": "p50_capacity",
+      "cutoff": 0.6262671762278531
+    },
+    "24": {
+      "kind": "p50_capacity",
+      "cutoff": 0.633625081081822
+    },
+    "168": {
+      "kind": "p50_capacity",
+      "cutoff": 0.6422644392483056
+    }
+  }
+}

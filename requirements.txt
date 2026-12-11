@@ -18,6 +18,7 @@ pyarrow==26.0.1
 lightgbm==4.7.0
 scikit-learn==1.9.1
 joblib==1.6.0
+-r ml/requirements-stage6.txt
 
 # --- Tests ---
 pytest==9.2.0

@@ -1,0 +1,252 @@
+{
+  "trial_counts": {
+    "forecast": 720,
+    "volume_peak": 144,
+    "capacity": 45
+  },
+  "selections": [
+    {
+      "fold": "F1 Mar",
+      "horizon": 1,
+      "calibration_fold": "February seed",
+      "selection_periods": [
+        "February seed"
+      ],
+      "last_observed_hour_used": "2026-02-21T23:00:00+01:00",
+      "first_forecast_origin": "2026-02-28T23:00:00+01:00",
+      "forecast": {
+        "cat_rounds_fraction": 1.0,
+        "lgb_rounds_fraction": 1.0,
+        "cat_weight": 0.05
+      },
+      "selection_wql": 0.10159822950644536,
+      "volume_detector": {
+        "kind": "mixed",
+        "cutoff": 0.9661382348393873
+      },
+      "capacity_detector": {
+        "kind": "weighted_capacity",
+        "cutoff": 0.6386379053671365
+      }
+    },
+    {
+      "fold": "F2 Jun",
+      "horizon": 1,
+      "calibration_fold": "F1 Mar",
+      "selection_periods": [
+        "February seed",
+        "F1 Mar"
+      ],
+      "last_observed_hour_used": "2026-03-30T23:00:00+01:00",
+      "first_forecast_origin": "2026-05-31T23:00:00+01:00",
+      "forecast": {
+        "cat_rounds_fraction": 1.0,
+        "lgb_rounds_fraction": 0.85,
+        "cat_weight": 0.05
+      },
+      "selection_wql": 0.10487970226034268,
+      "volume_detector": {
+        "kind": "lightgbm",
+        "leaves": 7,
+        "min_child": 45,
+        "rounds": 40,
+        "cutoff": 0.36069155787142737
+      },
+      "capacity_detector": {
+        "kind": "p90_capacity",
+        "cutoff": 0.8866829393197178
+      }
+    },
+    {
+      "fold": "F3 Sep",
+      "horizon": 1,
+      "calibration_fold": "F2 Jun",
+      "selection_periods": [
+        "February seed",
+        "F1 Mar",
+        "F2 Jun"
+      ],
+      "last_observed_hour_used": "2026-06-30T23:00:00+01:00",
+      "first_forecast_origin": "2026-08-31T23:00:00+01:00",
+      "forecast": {
+        "cat_rounds_fraction": 1.0,
+        "lgb_rounds_fraction": 0.85,
+        "cat_weight": 0.05
+      },
+      "selection_wql": 0.09997831890272184,
+      "volume_detector": {
+        "kind": "lightgbm",
+        "leaves": 7,
+        "min_child": 45,
+        "rounds": 80,
+        "cutoff": 0.3892070494374657
+      },
+      "capacity_detector": {
+        "kind": "p50_capacity",
+        "cutoff": 0.6262671762278531
+      }
+    },
+    {
+      "fold": "F1 Mar",
+      "horizon": 24,
+      "calibration_fold": "February seed",
+      "selection_periods": [
+        "February seed"
+      ],
+      "last_observed_hour_used": "2026-02-21T23:00:00+01:00",
+      "first_forecast_origin": "2026-02-28T00:00:00+01:00",
+      "forecast": {
+        "cat_rounds_fraction": 0.85,
+        "lgb_rounds_fraction": 1.0,
+        "cat_weight": 0.05
+      },
+      "selection_wql": 0.11101241936220821,
+      "volume_detector": {
+        "kind": "mixed",
+        "cutoff": 0.9687435987250065
+      },
+      "capacity_detector": {
+        "kind": "p50_capacity",
+        "cutoff": 0.47764429780566636
+      }
+    },
+    {
+      "fold": "F2 Jun",
+      "horizon": 24,
+      "calibration_fold": "F1 Mar",
+      "selection_periods": [
+        "February seed",
+        "F1 Mar"
+      ],
+      "last_observed_hour_used": "2026-03-30T23:00:00+01:00",
+      "first_forecast_origin": "2026-05-31T00:00:00+01:00",
+      "forecast": {
+        "cat_rounds_fraction": 1.0,
+        "lgb_rounds_fraction": 1.0,
+        "cat_weight": 0.05
+      },
+      "selection_wql": 0.11947469185141563,
+      "volume_detector": {
+        "kind": "lightgbm",
+        "leaves": 15,
+        "min_child": 45,
+        "rounds": 128,
+        "cutoff": 0.5149058758943637
+      },
+      "capacity_detector": {
+        "kind": "p50_capacity",
+        "cutoff": 0.633625081081822
+      }
+    },
+    {
+      "fold": "F3 Sep",
+      "horizon": 24,
+      "calibration_fold": "F2 Jun",
+      "selection_periods": [
+        "February seed",
+        "F1 Mar",
+        "F2 Jun"
+      ],
+      "last_observed_hour_used": "2026-06-30T23:00:00+01:00",
+      "first_forecast_origin": "2026-08-31T00:00:00+01:00",
+      "forecast": {
+        "cat_rounds_fraction": 1.0,
+        "lgb_rounds_fraction": 1.0,
+        "cat_weight": 0.05
+      },
+      "selection_wql": 0.1126147324735322,
+      "volume_detector": {
+        "kind": "lightgbm",
+        "leaves": 31,
+        "min_child": 45,
+        "rounds": 40,
+        "cutoff": 0.40640590255634174
+      },
+      "capacity_detector": {
+        "kind": "p50_capacity",
+        "cutoff": 0.633625081081822
+      }
+    },
+    {
+      "fold": "F1 Mar",
+      "horizon": 168,
+      "calibration_fold": "February seed",
+      "selection_periods": [
+        "February seed"
+      ],
+      "last_observed_hour_used": "2026-02-21T23:00:00+01:00",
+      "first_forecast_origin": "2026-02-22T00:00:00+01:00",
+      "forecast": {
+        "cat_rounds_fraction": 0.55,
+        "lgb_rounds_fraction": 1.0,
+        "cat_weight": 0.1
+      },
+      "selection_wql": 0.11382506888645572,
+      "volume_detector": {
+        "kind": "mixed",
+        "cutoff": 0.965381193137408
+      },
+      "capacity_detector": {
+        "kind": "p90_capacity",
+        "cutoff": 0.6359578916973505
+      }
+    },
+    {
+      "fold": "F2 Jun",
+      "horizon": 168,
+      "calibration_fold": "F1 Mar",
+      "selection_periods": [
+        "February seed",
+        "F1 Mar"
+      ],
+      "last_observed_hour_used": "2026-03-30T23:00:00+01:00",
+      "first_forecast_origin": "2026-05-25T00:00:00+01:00",
+      "forecast": {
+        "cat_rounds_fraction": 1.0,
+        "lgb_rounds_fraction": 1.0,
+        "cat_weight": 0.35
+      },
+      "selection_wql": 0.14168220753840893,
+      "volume_detector": {
+        "kind": "lightgbm",
+        "leaves": 7,
+        "min_child": 125,
+        "rounds": 40,
+        "cutoff": 0.3847213027027444
+      },
+      "capacity_detector": {
+        "kind": "p50_capacity",
+        "cutoff": 0.6422644392483056
+      }
+    },
+    {
+      "fold": "F3 Sep",
+      "horizon": 168,
+      "calibration_fold": "F2 Jun",
+      "selection_periods": [
+        "February seed",
+        "F1 Mar",
+        "F2 Jun"
+      ],
+      "last_observed_hour_used": "2026-06-30T23:00:00+01:00",
+      "first_forecast_origin": "2026-08-25T00:00:00+01:00",
+      "forecast": {
+        "cat_rounds_fraction": 1.0,
+        "lgb_rounds_fraction": 1.0,
+        "cat_weight": 0.5
+      },
+      "selection_wql": 0.12922688728655443,
+      "volume_detector": {
+        "kind": "lightgbm",
+        "leaves": 31,
+        "min_child": 125,
+        "rounds": 80,
+        "cutoff": 0.40670790183911626
+      },
+      "capacity_detector": {
+        "kind": "p50_capacity",
+        "cutoff": 0.6374528505251811
+      }
+    }
+  ]
+}

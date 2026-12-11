@@ -1,0 +1,146 @@
+{
+  "horizon": 24,
+  "categorical_levels": {
+    "bank_id": [
+      "BNK_01",
+      "BNK_02",
+      "BNK_03",
+      "BNK_04",
+      "BNK_05",
+      "none"
+    ],
+    "channel": [
+      "ECOMMERCE",
+      "GAB",
+      "GUICHET",
+      "MOBILE",
+      "TPE",
+      "none"
+    ],
+    "bank_type": [
+      "none",
+      "postale",
+      "priv\u00e9e",
+      "publique",
+      "publique grande"
+    ],
+    "primary_regions": [
+      "Centre,Est,Ouest",
+      "Centre,Est,Ouest,Sud",
+      "Centre,Ouest",
+      "Est,Centre,Ouest",
+      "none"
+    ],
+    "hour_cat": [
+      "0",
+      "1",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "2",
+      "20",
+      "21",
+      "22",
+      "23",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "none"
+    ],
+    "weekday_cat": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "none"
+    ],
+    "dominant_cal_category": [
+      "Ramadan",
+      "activit\u00e9 touristique",
+      "f\u00eate religieuse",
+      "jour f\u00e9ri\u00e9 national",
+      "none",
+      "rentr\u00e9e scolaire",
+      "salaires/pensions/prestations",
+      "soldes et campagnes commerciales",
+      "sport",
+      "\u00e9ch\u00e9ance administrative ou financi\u00e8re"
+    ],
+    "dominant_dec_type": [
+      "billetterie en ligne",
+      "campagne de factures",
+      "campagne de souscription",
+      "maintenance ou incident planifi\u00e9",
+      "mise en service d'un service num\u00e9rique",
+      "none",
+      "promotion commer\u00e7ant",
+      "tranche AADL"
+    ]
+  },
+  "catboost_weight": 0.1,
+  "input_signature": "3be4f4fbbccb8aa69dc3dbb77aed402436a15fcf04bffbaed68940f3d78ddf06",
+  "cat_iterations": 104,
+  "lgb_iterations": {
+    "10": 50,
+    "50": 200,
+    "90": 118,
+    "99": 92
+  },
+  "seed": 2026,
+  "versions": {
+    "catboost": "1.2.8",
+    "lightgbm": "4.6.0",
+    "pandas": "2.3.3",
+    "numpy": "2.2.6",
+    "scikit-learn": "1.7.2"
+  },
+  "cat_params": {
+    "iterations": 105,
+    "depth": 5,
+    "learning_rate": 0.14,
+    "l2_leaf_reg": 5,
+    "border_count": 36,
+    "random_seed": 2026,
+    "allow_writing_files": false,
+    "boosting_type": "Ordered",
+    "grow_policy": "SymmetricTree",
+    "one_hot_max_size": 32,
+    "has_time": true,
+    "fold_len_multiplier": 5,
+    "rsm": 0.66,
+    "bootstrap_type": "Bernoulli",
+    "subsample": 0.72,
+    "sampling_frequency": "PerTree",
+    "thread_count": 4,
+    "verbose": false,
+    "loss_function": "MultiQuantile:alpha=0.1,0.5,0.9,0.99"
+  },
+  "lgb_params": {
+    "n_estimators": 200,
+    "num_leaves": 47,
+    "learning_rate": 0.075,
+    "max_bin": 63,
+    "min_child_samples": 90,
+    "colsample_bytree": 0.85,
+    "reg_lambda": 2,
+    "random_state": 2026,
+    "deterministic": true,
+    "n_jobs": 4,
+    "force_col_wise": true,
+    "verbosity": -1
+  }
+}

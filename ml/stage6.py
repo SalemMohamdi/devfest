@@ -1,8 +1,7 @@
 """Serve the released Stage 6 models through the backend's hourly forecast contract.
 
-Set FORECAST_MODEL=stage6 and STAGE6_PROJECT_DIR to the devfest-model checkout.
-Use the Stage 6 artifacts under models/final and install catboost and
-psycopg[binary,pool] in the backend environment.
+The backend uses the bundled release in ml/devfest-model by default.
+STAGE6_PROJECT_DIR can select a different Stage 6 project directory.
 """
 
 import sys
@@ -20,6 +19,7 @@ from ml.config import CHANNELS, HISTORY_END, MODELS
 
 RELEASE_ORIGIN = HISTORY_END.to_pydatetime()
 MODEL_VERSION = "stage6_catboost_lightgbm_cqr"
+BUNDLED_PROJECT_DIR = Path(__file__).resolve().parent / "devfest-model"
 QUANTILES = ["p10", "p50", "p90", "p99"]
 
 
@@ -30,7 +30,7 @@ class Stage6Unavailable(RuntimeError):
 def _import_source_app(root: Path) -> None:
     entry = root / "app" / "__init__.py"
     if not entry.is_file():
-        raise Stage6Unavailable("STAGE6_PROJECT_DIR must contain the devfest-model app package.")
+        raise Stage6Unavailable("The Stage 6 project directory must contain the devfest-model app package.")
     loaded = sys.modules.get("app")
     if loaded is not None:
         location = getattr(loaded, "__file__", None)
@@ -48,10 +48,8 @@ def _import_source_app(root: Path) -> None:
 
 
 @lru_cache(maxsize=1)
-def load_runtime(project_dir: str):
-    if not project_dir.strip():
-        raise Stage6Unavailable("Set STAGE6_PROJECT_DIR to the devfest-model checkout.")
-    root = Path(project_dir).expanduser().resolve()
+def load_runtime(project_dir: str = ""):
+    root = Path(project_dir).expanduser().resolve() if project_dir.strip() else BUNDLED_PROJECT_DIR
     try:
         _import_source_app(root)
         return Stage6Runtime(root)

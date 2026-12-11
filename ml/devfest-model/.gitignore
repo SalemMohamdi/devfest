@@ -1,0 +1,10 @@
+.env
+.venv/
+.local/
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+data/*.parquet
+data/*.tmp
+models/cv/*.parquet
+.streamlit/secrets.toml
