@@ -5,11 +5,19 @@ import RequireAuth from "./auth/RequireAuth.jsx";
 import Layout from "./components/Layout.jsx";
 import AlertsPage from "./pages/Alerts.jsx";
 import AuditPage from "./pages/Audit.jsx";
+import CalendarPage from "./pages/Calendar.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
+import DeclareEvent from "./pages/DeclareEvent.jsx";
 import Login from "./pages/Login.jsx";
 import Placeholder from "./pages/Placeholder.jsx";
+import Validation from "./pages/Validation.jsx";
 import { MENU } from "./routes.js";
 
 const PAGES = {
+  dashboard: <Dashboard />,
+  calendar: <CalendarPage />,
+  declare: <DeclareEvent />,
+  validation: <Validation />,
   alerts: <AlertsPage />,
   audit: <AuditPage />,
 };

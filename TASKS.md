@@ -32,8 +32,8 @@
 
 **M3 — Frontend**
 - [x] FE-1 [P0] Vite + Mantine + router + Layout + `api/client.js` (mock switch)
-- [ ] FE-2 [P0] Login page with demo-account buttons + AuthContext
-- [ ] FE-3 [P0] Dashboard: chart (history + forecast), +1h/+24h/+7j cards, filters
+- [x] FE-2 [P0] Login page with demo-account buttons + AuthContext
+- [x] FE-3 [P0] Dashboard: chart (history + forecast), +1h/+24h/+7j cards, filters
 
 **M4 — Frontend #2 / wording / QA**
 - [x] DO-1 [P0] Mock JSON files — **by 13:00**
@@ -68,9 +68,9 @@
 - [ ] BE-11 [P1] Real ML plugged in, `scenario=true`, replay `as_of` + `observed`
 
 **M3 — Frontend**
-- [ ] FE-4 [P0] Calendar page (status colors, legend, filters) + event detail with history
-- [ ] FE-5 [P0] Declare-event form (status message after submit)
-- [ ] FE-6 [P0] Validation queue (approve/reject + comment, "if approved" %)
+- [x] FE-4 [P0] Calendar page (status colors, legend, filters) + event detail with history
+- [x] FE-5 [P0] Declare-event form (status message after submit)
+- [x] FE-6 [P0] Validation queue (approve/reject + comment, "if approved" %)
 - [ ] FE-7 [P1] Band + "Effet estimé" explanations + alerts panel on dashboard
 - [ ] FE-8 [P1] Model-quality page
 
