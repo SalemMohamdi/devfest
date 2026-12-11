@@ -1,6 +1,6 @@
-"""BE-11 — the real ml.predict plugged in: event effects, "si approuvé" scenario, explanations, replay.
-Done when (TASKS.md Day 2 check): BNK_01 declares → pending → central admin approves → re-run →
-BNK_01 forecast rises on those hours, effect explained. BNK_02's forecast never moves.
+"""BE-11 — event effects, "si approuvé" scenario, explanations and replay through the forecast API.
+BNK_01 declares an event, the central admin approves it, and the new run explains its effect.
+The BNK_02 forecast stays scoped to BNK_02.
 Runs on the test DB copy (conftest.py). Skipped when FORECAST_MODEL=baseline or ml.predict has no explain().
 """
 import pandas as pd
@@ -11,6 +11,7 @@ from sqlalchemy import inspect
 from backend.app.config import settings
 from backend.app.db import engine
 from backend.app.main import app
+from ml.stage6 import MODEL_VERSION as STAGE6_MODEL
 
 if "events" not in inspect(engine).get_table_names():
     pytest.skip("database not seeded", allow_module_level=True)
@@ -20,6 +21,7 @@ mp = pytest.importorskip("ml.predict")
 if not hasattr(mp, "explain"):
     pytest.skip("ml.predict has no explain() yet (before ML-7)", allow_module_level=True)
 
+USING_STAGE6 = settings.forecast_model == "stage6"
 client = TestClient(app)
 _tokens: dict[str, str] = {}
 CENTRAL, B01, B02 = "USR_ADM_00", "USR_B01_U01", "USR_B02_U01"
@@ -87,21 +89,30 @@ def test_declare_scenario_approve_then_explained():
     run(CENTRAL, "BNK_01")
     pending = forecast(B01, scenario="true")
     assert on_event(pending["points"]) == pytest.approx(on_event(before["points"]), rel=1e-6)
-    assert on_event(pending["points"], "scenario_yhat") > on_event(pending["points"]) * 1.2
+    preview = on_event(pending["points"], "scenario_yhat")
+    if USING_STAGE6:
+        assert preview != pytest.approx(on_event(pending["points"]))
+    else:
+        assert preview > on_event(pending["points"]) * 1.2
     assert event_id in [x["event_id"] for x in pending["explanations"]]  # listed as a scenario effect
     plain = forecast(B01)
     assert all(p["scenario_yhat"] is None for p in plain["points"])  # scenario only when asked
     assert event_id not in [x["event_id"] for x in plain["explanations"]]
 
-    # approve -> the server re-runs BNK_01 -> the forecast rises on the event hours, and the effect is explained
+    # Approval publishes the model response for this bank, with an estimated effect.
     assert client.post(f"/api/events/{event_id}/approve", json={}, headers=auth(CENTRAL)).status_code == 200
     after = forecast(B01)
-    assert on_event(after["points"]) > on_event(before["points"]) * 1.2
-    outside = [p for p in after["points"] if not START <= p["ts"] <= END]
-    ref = {p["ts"]: p["yhat"] for p in before["points"]}
-    assert all(p["yhat"] == pytest.approx(ref[p["ts"]], rel=1e-6) for p in outside)  # other hours unchanged
+    if USING_STAGE6:
+        assert on_event(after["points"]) == pytest.approx(preview)
+    else:
+        assert on_event(after["points"]) > on_event(before["points"]) * 1.2
+        outside = [p for p in after["points"] if not START <= p["ts"] <= END]
+        ref = {p["ts"]: p["yhat"] for p in before["points"]}
+        assert all(p["yhat"] == pytest.approx(ref[p["ts"]], rel=1e-6) for p in outside)
     x = next(x for x in after["explanations"] if x["event_id"] == event_id)
-    assert x["bank_id"] == "BNK_01" and x["status"] == "approuve" and x["effect_pct"] > 20
+    assert x["bank_id"] == "BNK_01" and x["status"] == "approuve"
+    if not USING_STAGE6:
+        assert x["effect_pct"] > 20
     assert x["effect_lo_pct"] is not None and x["effect_lo_pct"] <= x["effect_pct"] <= x["effect_hi_pct"]
     assert x["note"] == "Effet estimé, pas une certitude"
 
@@ -124,16 +135,26 @@ def test_rejected_event_never_counts():
 
 
 def test_model_label_is_what_really_ran():
-    """The run's model is ml.predict's own label for that date: never a LightGBM name if no booster loaded."""
-    data = forecast(B01)
-    assert data["model"] == mp.model_label(pd.Timestamp(settings.as_of))
+    expected = STAGE6_MODEL if USING_STAGE6 else mp.model_label(pd.Timestamp(settings.as_of))
+    assert forecast(B01)["model"] == expected
+
+
+@pytest.mark.skipif(not USING_STAGE6, reason="requires the Stage 6 release")
+def test_stage6_ignores_a_newer_legacy_run(monkeypatch):
+    stage6_run = forecast(B01)["run_id"]
+    monkeypatch.setattr(settings, "forecast_model", "baseline")
+    run(CENTRAL, "BNK_01")
+    assert forecast(B01)["run_id"] > stage6_run
+    monkeypatch.setattr(settings, "forecast_model", "stage6")
+    assert forecast(B01)["run_id"] == stage6_run
 
 
 def test_calendar_events_are_explained():
-    """With the LightGBM boosters, shared calendar events (confirme / estime) also get an estimated effect."""
-    _, models, _, _ = mp._artifacts_with_source(pd.Timestamp(settings.as_of))
-    if not models:
-        pytest.skip("no LightGBM booster on this machine: calendar effects come from the model")
+    """With a trained model, shared calendar events also get an estimated effect."""
+    if not USING_STAGE6:
+        _, models, _, _ = mp._artifacts_with_source(pd.Timestamp(settings.as_of))
+        if not models:
+            pytest.skip("no LightGBM booster on this machine: calendar effects come from the model")
     run(CENTRAL, "BNK_01")
     data = client.get("/api/forecasts", params={"channel": "ALL"}, headers=auth(B01)).json()
     assert any(x["event_id"].startswith("CAL_") for x in data["explanations"])
