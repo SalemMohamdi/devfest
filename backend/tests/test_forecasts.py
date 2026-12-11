@@ -108,6 +108,63 @@ def test_as_of_after_data_end_400():
     assert r.status_code == 400
 
 
+def test_start_date_and_hour_produce_full_window_across_month_end():
+    h = auth(B01)
+    start = {"start_date": "2026-11-29", "start_hour": 11}
+    response = client.get("/api/forecasts", params=start, headers=h)
+    assert response.status_code == 200, response.text
+    week = response.json()
+    assert week["history_cutoff"] == "2026-10-31T23:00:00+01:00"
+    assert len(week["points"]) == 168
+    assert week["points"][0]["ts"] == "2026-11-29T11:00:00+01:00"
+    assert week["points"][-1]["ts"] == "2026-12-06T10:00:00+01:00"
+    assert all(p["observed"] is None for p in week["points"])
+    response = client.get("/api/forecasts", params={**start, "horizon": 24}, headers=h)
+    assert response.status_code == 200, response.text
+    assert response.json()["points"] == week["points"][:24]
+
+
+def test_creating_an_event_refreshes_the_dated_forecast():
+    h = auth(B01)
+    start = {"start_date": "2026-12-28", "start_hour": 10}
+    params = {**start, "channel": "GUICHET"}
+    before = client.get("/api/forecasts", params=params, headers=h)
+    assert before.status_code == 200, before.text
+    event = client.post("/api/events", headers=auth(CENTRAL), json={
+        "title": "Fermeture test du 28 décembre",
+        "category": "jour_ferie_national",
+        "start": "2026-12-28T10:00:00+01:00",
+        "end": "2026-12-28T16:00:00+01:00",
+        "channels": ["GUICHET"],
+        "impact": "eleve",
+        "status": "confirme",
+    })
+    assert event.status_code == 201, event.text
+    after = client.get("/api/forecasts", params=params, headers=h)
+    assert after.status_code == 200, after.text
+    before, after = before.json(), after.json()
+    assert after["run_id"] != before["run_id"]
+    assert len(after["points"]) == 168
+    assert any(p["yhat"] > 0 for p in before["points"][:7])
+    assert all(p["yhat"] == 0 for p in after["points"][:7])
+    assert event.json()["event_id"] in [x["event_id"] for x in after["explanations"]]
+
+    run = client.post("/api/forecasts/run", json=start, headers=h)
+    assert run.status_code == 200, run.text
+    assert run.json()["as_of"] == "2026-12-28T09:00:00+01:00"
+    assert run.json()["alerts_created"] == 0
+
+
+@pytest.mark.parametrize("params", [
+    {"start_hour": 11},
+    {"start_date": "2026-12-28", "start_hour": 24},
+    {"start_date": "2026-12-28", "as_of": "2026-10-31T23:00:00+01:00"},
+])
+def test_forecast_rejects_invalid_start_parameters(params):
+    response = client.get("/api/forecasts", params=params, headers=auth(B01))
+    assert response.status_code == 422
+
+
 def test_parallel_first_requests_create_one_run():
     """The dashboard calls /forecasts and /forecasts/summary at the same time; with no run yet, both must
     succeed and share one new run (used to fail with UNIQUE constraint failed: forecast_runs.run_id)."""

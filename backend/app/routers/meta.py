@@ -1,4 +1,6 @@
 """BE-4 — /api/meta and /api/banks (ARCHITECTURE.md §7.1)."""
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,6 +13,7 @@ from backend.app.schemas import BankOut, CategoryOut, MetaOut
 from backend.app.scope import allowed_bank_ids
 from backend.app.security import get_current_user
 from backend.app.timeutil import to_iso
+from ml.stage6 import FIRST_REPLAY_ORIGIN
 
 router = APIRouter(tags=["meta"])
 
@@ -28,6 +31,7 @@ def meta(db: Session = Depends(get_db), _user: User = Depends(get_current_user))
     categories = db.scalars(select(EventCategory).order_by(EventCategory.source, EventCategory.code))
     return MetaOut(
         as_of=to_iso(settings.as_of),
+        first_forecast_date=(FIRST_REPLAY_ORIGIN + timedelta(hours=1)).date(),
         channels=CHANNELS,
         categories=[CategoryOut.model_validate(c) for c in categories],
         statuses=STATUSES,

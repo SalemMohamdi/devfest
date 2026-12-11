@@ -73,10 +73,10 @@ def forecast(db: Session, bank: Bank, as_of: datetime):
         })
 
     history = None
-    if as_of < stage6.RELEASE_ORIGIN:
+    if not stage6.uses_saved_features(as_of):
         tx = TransactionHourly
         query = select(tx.bank_id, tx.channel, tx.ts.label("timestamp_hour"), tx.tx_count, tx.declined_count).where(
-            tx.bank_id == bank.bank_id, tx.ts <= to_iso(as_of),
+            tx.bank_id == bank.bank_id, tx.ts <= to_iso(min(as_of, stage6.RELEASE_ORIGIN)),
         )
         history = pd.read_sql(query, db.connection())
     points, effects = stage6.forecast(

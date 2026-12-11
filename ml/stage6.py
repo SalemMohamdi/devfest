@@ -10,7 +10,7 @@ import pandas as pd
 from catboost import CatBoostError, CatBoostRegressor
 
 from app.events import EventTimeline, local_times
-from app.features import attach_events, static_features
+from app.features import HORIZONS, NOVEMBER, attach_events, static_features
 from app.model_runtime import KEY, model_inputs, postprocess, scale
 from ml.config import CHANNELS, HISTORY_END, HISTORY_START, MODELS, ROOT
 
@@ -26,6 +26,9 @@ FIRST_REPLAY_ORIGIN = REPLAY_FOLDS[0][0].to_pydatetime()
 FINAL_MODELS = ROOT / "models" / "final"
 CV_MODELS = ROOT / "models" / "cv"
 QUANTILES = ["p10", "p50", "p90", "p99"]
+FORECAST_HOURS = max(HORIZONS)
+# Leave room for both the forecast window and the event proximity lookahead.
+LATEST_FORECAST_ORIGIN = (pd.Timestamp.max - pd.Timedelta(hours=2 * FORECAST_HOURS)).tz_localize("UTC")
 
 
 class Stage6Unavailable(RuntimeError):
@@ -33,14 +36,19 @@ class Stage6Unavailable(RuntimeError):
 
 
 def _model_folder(origin: pd.Timestamp) -> Path:
-    if origin == HISTORY_END:
+    if origin > LATEST_FORECAST_ORIGIN:
+        raise ValueError("The requested origin is outside the supported timestamp range.")
+    if origin >= HISTORY_END:
         return FINAL_MODELS
-    if origin > HISTORY_END:
-        raise ValueError("The requested origin is after the saved CatBoost release.")
     for cutoff, fold in reversed(REPLAY_FOLDS):
         if origin >= cutoff:
             return CV_MODELS / fold
     raise ValueError("Replay predates the first saved CatBoost checkpoint.")
+
+
+def uses_saved_features(as_of) -> bool:
+    origin = pd.Timestamp(as_of)
+    return HISTORY_END <= origin and origin + pd.Timedelta(hours=FORECAST_HOURS) <= NOVEMBER[-1]
 
 
 @cache
@@ -74,11 +82,13 @@ def _seed_audit_ids() -> frozenset[str]:
 def _buckets(origin, bank, history):
     folder = _model_folder(origin)
     bank_id = bank.bank_id.item()
-    if origin != HISTORY_END:
+    saved = uses_saved_features(origin)
+    cutoff = min(origin, HISTORY_END)
+    if not saved:
         if history is None or history.empty:
             raise Stage6Unavailable(f"Historical telemetry for {bank_id} is unavailable.")
         # The feature code expects a continuous series. Keep absent telemetry as nulls.
-        start, end = local_times([HISTORY_START, origin])
+        start, end = local_times([HISTORY_START, cutoff])
         hours = pd.date_range(start, end, freq="h").as_unit("ns")
         keys = pd.MultiIndex.from_product([[bank_id], CHANNELS, hours], names=KEY)
         history = history.assign(timestamp_hour=local_times(history.timestamp_hour))
@@ -86,12 +96,12 @@ def _buckets(origin, bank, history):
     buckets = []
     for first, last, horizon in MODELS.values():
         low, high = origin + pd.to_timedelta([first, last], unit="h")
-        if origin == HISTORY_END:
+        if saved:
             static = _saved_features(horizon)
             rows = static.loc[static.bank_id.eq(bank_id) & static.timestamp_hour.between(low, high)]
         else:
             targets = pd.date_range(low, high, freq="h")
-            rows = static_features(history, targets, bank, horizon, observed_until=origin)
+            rows = static_features(history, targets, bank, horizon, observed_until=cutoff)
         if len(rows) != len(CHANNELS) * (last - first + 1) or rows.duplicated(KEY).any():
             raise Stage6Unavailable(f"Incomplete Stage 6 features for {bank_id} at +{horizon}h.")
         buckets.append((horizon, rows, load_catboost(folder, horizon)))
@@ -148,7 +158,7 @@ def forecast(*, as_of, bank, calendar, declarations, audit, history=None):
     buckets = _buckets(origin, bank, history)
     timeline = EventTimeline(calendar, declarations, audit, bank)
     overrides = set()
-    if origin == HISTORY_END:
+    if origin >= HISTORY_END:
         # Live API events use wall-clock dates. Seeded events keep their recorded availability.
         seeded = _seed_audit_ids()
         overrides = {eid for eid, actions in timeline.actions.items()
@@ -163,7 +173,7 @@ def forecast(*, as_of, bank, calendar, declarations, audit, history=None):
     proposals = {eid for eid, event in known.items() if event.status == "proposé"}
     scenario = timeline
     if proposals:
-        confidence = calendar.set_index("event_id").confidence_level if origin == HISTORY_END else {}
+        confidence = calendar.set_index("event_id").confidence_level if origin >= HISTORY_END else {}
         scenario = copy(timeline)
         scenario.versions = {
             eid: tuple(replace(version, status="estimé", confidence=float(confidence.get(eid, version.confidence)))

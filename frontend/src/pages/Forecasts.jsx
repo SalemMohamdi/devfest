@@ -9,6 +9,7 @@ import {
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
+import ForecastStartFields from "../components/ForecastStartFields.jsx";
 import FilterBar, { FilterSelect } from "../components/FilterBar.jsx";
 import Icon from "../components/Icon.jsx";
 import PageHeader from "../components/PageHeader.jsx";
@@ -155,11 +156,12 @@ export default function Forecasts() {
   const [bankId, setBankId] = useState(isCentral ? "ALL" : undefined);
   const [channel, setChannel] = useState("ALL");
   const [hours, setHours] = useState(168);
+  const [startAt, setStartAt] = useState("");
   const [daily, setDaily] = useState(false);
   const [metrics, setMetrics] = useState(null);
   const [metricsError, setMetricsError] = useState(null);
 
-  const { banks, history, forecast, events, loading, error } = useOperationalData({ bankId, channel, hours });
+  const { meta, banks, history, forecast, events, loading, error } = useOperationalData({ bankId, channel, hours, startAt });
 
   useEffect(() => {
     api.getModelMetrics().then(setMetrics).catch((err) => setMetricsError(err.message));
@@ -181,14 +183,15 @@ export default function Forecasts() {
     <Stack gap="md">
       <PageHeader title={fr.nav.forecasts} subtitle={P.subtitle} />
 
-      <FilterBar title={fr.filters.scope} active={(isCentral && bankId !== "ALL" ? 1 : 0) + (channel !== "ALL" ? 1 : 0)}
-                 onReset={() => { if (isCentral) setBankId("ALL"); setChannel("ALL"); }}>
+      <FilterBar title={fr.filters.scope} active={Number(isCentral && bankId !== "ALL") + Number(channel !== "ALL") + Number(Boolean(startAt))}
+                 onReset={() => { if (isCentral) setBankId("ALL"); setChannel("ALL"); setStartAt(""); }}>
         {isCentral && (
           <FilterSelect label={fr.filters.bank} value={bankId} clearable={false} allowDeselect={false} onChange={setBankId}
                         data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]} />
         )}
         <FilterSelect label={fr.filters.channel} value={channel} clearable={false} allowDeselect={false} onChange={setChannel}
                       data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))} />
+        <ForecastStartFields startAt={startAt} meta={meta} onChange={setStartAt} />
       </FilterBar>
 
       {error && <Alert color="red">{error}</Alert>}
@@ -207,9 +210,11 @@ export default function Forecasts() {
             {loading && <Loader size="xs" />}
           </Group>
           <Group gap="sm" wrap="wrap">
-            <SegmentedControl size="xs" value={daily ? "day" : "hour"} onChange={(v) => setDaily(v === "day")}
+            <SegmentedControl size="xs" value={daily ? "day" : "hour"}
+                              onChange={(v) => { setDaily(v === "day"); if (v === "day") setHours(168); }}
                               data={[{ value: "hour", label: P.hour }, { value: "day", label: P.day }]} />
-            <SegmentedControl size="xs" value={String(hours)} onChange={(v) => setHours(Number(v))}
+            <SegmentedControl size="xs" value={String(hours)}
+                              onChange={(v) => { setHours(Number(v)); if (v === "24") setDaily(false); }}
                               data={[{ value: "24", label: fr.ui.range["24"] }, { value: "168", label: fr.ui.range["168"] }]} />
             {forecast?.model && (
               <Badge variant="light" color="gray">
@@ -220,14 +225,17 @@ export default function Forecasts() {
         </Group>
         {forecast ? (
           <ForecastChart history={history} forecast={forecast} events={shownEvents} hours={hours} daily={daily} height={380} />
-        ) : (
+        ) : loading ? (
           <Group justify="center" h={380}>
             <Loader />
           </Group>
-        )}
+        ) : <Text size="sm" c="dimmed" ta="center" py="xl">{fr.ui.chart.noData}</Text>}
         <Text size="xs" c="dimmed" mt={4}>
           {daily ? P.dayNote : fr.forecast.disclaimer}
         </Text>
+        {forecast?.history_cutoff < forecast?.as_of && (
+          <Text size="xs" c="dimmed">{fr.ui.observedThrough(fmtDateTime(forecast.history_cutoff))}</Text>
+        )}
       </Card>
 
       <Grid gutter="md">

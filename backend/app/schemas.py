@@ -1,4 +1,6 @@
 """Pydantic request/response shapes (ARCHITECTURE.md §7). JSON keys are snake_case."""
+from datetime import date
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -33,6 +35,7 @@ class CategoryOut(BaseModel):
 
 
 class MetaOut(BaseModel):
+    first_forecast_date: date
     as_of: str
     channels: list[str]
     categories: list[CategoryOut]
@@ -78,6 +81,7 @@ class ForecastPointOut(BaseModel):
 class ForecastOut(BaseModel):
     run_id: str | None
     as_of: str
+    history_cutoff: str
     model: str
     bank_id: str
     channel: str
@@ -110,6 +114,8 @@ class SummaryOut(BaseModel):
 class RunIn(BaseModel):
     bank_id: str | None = None  # default: own bank (bank roles) / all banks (central admin)
     as_of: str | None = None  # default: AS_OF demo clock. Earlier = replay
+    start_date: date | None = None
+    start_hour: int | None = Field(None, ge=0, le=23)
 
 
 class RunOut(BaseModel):

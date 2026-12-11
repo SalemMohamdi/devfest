@@ -1,6 +1,7 @@
 """BE-5 — /api/forecasts, /api/forecasts/summary, POST /api/forecasts/run (ARCHITECTURE.md §7.2).
 Isolation goes through scope.resolve_bank_ids (403 outside scope). Every run is audited.
 """
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -15,7 +16,7 @@ from backend.app.scope import resolve_bank_ids
 from backend.app.security import get_current_user
 from backend.app.services import forecasting as fc
 from backend.app.timeutil import to_iso
-from ml.stage6 import MODEL_VERSION
+from ml.stage6 import MODEL_VERSION, RELEASE_ORIGIN
 
 router = APIRouter(prefix="/forecasts", tags=["forecasts"])
 
@@ -23,11 +24,11 @@ Channel = Literal["ALL", "TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"]
 CARD_LEADS = {"1h": 1, "24h": 24, "168h": 168}
 
 
-def _as_of(value: str | None):
+def _as_of(value: str | None, start_date: date | None = None, start_hour: int | None = None):
     try:
-        return fc.check_as_of(value)
-    except ValueError:
-        raise HTTPException(422, detail="as_of must be ISO 8601") from None
+        return fc.check_as_of(value, start_date=start_date, start_hour=start_hour)
+    except (ValueError, OverflowError):
+        raise HTTPException(422, detail="Choose a valid forecast date and hour.") from None
 
 
 @router.post("/run", response_model=RunOut)
@@ -35,7 +36,7 @@ def run(body: RunIn, db: Session = Depends(get_db), user: User = Depends(get_cur
     """New forecast run for the user's scope (central admin without bank_id = all 5 banks).
     Generates the "Pic de volume attendu" alerts and supersedes the previous open ones."""
     _, bank_ids = resolve_bank_ids(user, body.bank_id)
-    r = fc.create_run(db, user, bank_ids, _as_of(body.as_of))
+    r = fc.create_run(db, user, bank_ids, _as_of(body.as_of, body.start_date, body.start_hour))
     new_alerts = [alert_out(a) for a in r.alerts_created]
     return RunOut(run_id=r.run_id, as_of=r.as_of, created_at=r.created_at,
                   alerts_created=len(new_alerts), alerts=new_alerts)
@@ -47,18 +48,21 @@ def get_forecast(
     channel: Channel = "ALL",
     horizon: int = Query(168, ge=1, le=168, description="hours ahead"),
     as_of: str | None = Query(None, description="Default: AS_OF demo clock. Earlier = replay (observed filled)"),
+    start_date: date | None = Query(None, description="First forecast day in Africa/Algiers"),
+    start_hour: int | None = Query(None, ge=0, le=23, description="First forecast hour on start_date (default 0)"),
     scenario: bool = Query(False, description="Add the 'if approved' curve (scenario_yhat): own pending events + proposed calendar events"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ForecastOut:
     label, bank_ids = resolve_bank_ids(user, bank_id)
-    origin = _as_of(as_of)
+    origin = _as_of(as_of, start_date, start_hour)
     runs = fc.ensure_runs(db, user, bank_ids, origin)
     newest = db.get(ForecastRun, max(runs.values())) if runs else None
     capacity = db.scalar(select(func.sum(Bank.capacity_tx_per_hour)).where(Bank.bank_id.in_(bank_ids)))
     return ForecastOut(
         run_id=newest.run_id if newest else None,
         as_of=to_iso(origin),
+        history_cutoff=to_iso(min(origin, RELEASE_ORIGIN)),
         model=newest.model_version if newest else MODEL_VERSION,
         bank_id=label,
         channel=channel,

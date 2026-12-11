@@ -346,6 +346,9 @@ export const fr = {
   ui: {
     range: { "24": "24 heures", "168": "7 jours" },
     rangeLabel: "Période",
+    forecastStartDate: "Date de début de prévision",
+    forecastStartHour: "Heure de début (Alger)",
+    observedThrough: (date) => `Historique utilisé jusqu’au ${date}`,
     history: "Historique",
     forecastZone: "Prévision",
     now: "Maintenant",
@@ -411,7 +414,7 @@ export const fr = {
       granularity: "Granularité",
       hour: "Heure",
       day: "Jour",
-      dayNote: "Vue par jour : volumes additionnés sur 24 h. La fourchette d'incertitude n'est pas additionnable, elle n'est affichée qu'à l'heure.",
+      dayNote: "Totaux par jour civil. Les journées partielles indiquent le nombre d’heures couvertes. Les fourchettes sont affichées à l’heure.",
       shortTerm: "Prévisions à court terme",
       table: "Prévision jour par jour",
       date: "Jour",

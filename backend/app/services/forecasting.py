@@ -7,7 +7,7 @@ are sums computed when reading.
 """
 import logging
 import threading
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, func, insert, or_, select
@@ -15,15 +15,16 @@ from sqlalchemy.orm import Session
 
 from backend.app.codes import CHANNELS
 from backend.app.config import settings
-from backend.app.models import (AlertRule, Bank, Event, ForecastExplanation, ForecastPoint, ForecastRun,
+from backend.app.models import (AlertRule, AuditLog, Bank, Event, ForecastExplanation, ForecastPoint, ForecastRun,
                                 TransactionHourly as Tx, User)
 from backend.app.services import audit, stage6
-from backend.app.timeutil import now, parse_iso, to_iso
-from ml.stage6 import FIRST_REPLAY_ORIGIN, MODEL_VERSION, RELEASE_ORIGIN, Stage6Unavailable
+from backend.app.timeutil import ALGIERS, now, parse_iso, to_iso
+from ml.stage6 import (FIRST_REPLAY_ORIGIN, FORECAST_HOURS, LATEST_FORECAST_ORIGIN, MODEL_VERSION,
+                       RELEASE_ORIGIN, Stage6Unavailable)
 
 log = logging.getLogger(__name__)
 
-HORIZON = 168  # hours forecast per run
+HORIZON = FORECAST_HOURS
 
 
 # ---------------------------------------------------------------- helpers
@@ -31,15 +32,24 @@ def _h(dt: datetime, hours: int) -> str:
     return to_iso(dt + timedelta(hours=hours))
 
 
-def check_as_of(value: str | None) -> datetime:
-    """Select the live release or a replay origin supported by a saved CatBoost checkpoint."""
-    dt = parse_iso(value) if value else parse_iso(settings.as_of)
-    dt = dt.replace(minute=0, second=0, microsecond=0)
-    if dt > min(parse_iso(settings.as_of), RELEASE_ORIGIN):
+def check_as_of(value: str | None, *, start_date: date | None = None, start_hour: int | None = None) -> datetime:
+    """Resolve the hour before the requested window in Africa/Algiers."""
+    if start_date is None and start_hour is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="start_hour requires start_date.")
+    if start_date is not None and value is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Use either as_of or start_date.")
+    if start_date is None:
+        dt = parse_iso(value or settings.as_of).replace(minute=0, second=0, microsecond=0)
+    else:
+        dt = datetime.combine(start_date, time(start_hour or 0), tzinfo=ALGIERS) - timedelta(hours=1)
+    cutoff = min(parse_iso(settings.as_of), RELEASE_ORIGIN)
+    if dt > cutoff and (start_date is None or cutoff < RELEASE_ORIGIN):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="as_of is after the end of the data (AS_OF)")
     if dt < FIRST_REPLAY_ORIGIN:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
                             detail=f"CatBoost replay is available from {to_iso(FIRST_REPLAY_ORIGIN)}.")
+    if dt > LATEST_FORECAST_ORIGIN:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The forecast start is out of range.")
     return dt
 
 
@@ -112,6 +122,17 @@ def _next_run_id(db: Session) -> str:
     return f"RUN_{n:04d}"
 
 
+def _event_revisions(db: Session, bank_ids: list[str]) -> dict[str, str]:
+    """Latest shared calendar or own-bank event audit entry for each bank."""
+    calendar = db.scalar(select(func.max(AuditLog.audit_id)).where(AuditLog.entity_type == "calendar_event")) or ""
+    declarations = dict(db.execute(
+        select(Event.bank_id, func.max(AuditLog.audit_id)).join(AuditLog, AuditLog.entity_id == Event.event_id)
+        .where(AuditLog.entity_type == "declared_event", Event.bank_id.in_(bank_ids))
+        .group_by(Event.bank_id)
+    ).all())
+    return {bank: max(calendar, declarations.get(bank, "")) for bank in bank_ids}
+
+
 # One run is created at a time. Without this, two requests arriving together (the dashboard asks for
 # /forecasts and /forecasts/summary at once) both pick the same next RUN_xxxx id and the 2nd one fails.
 # The API runs as one process on SQLite, so a lock inside the process is enough. RLock: ensure_runs
@@ -121,10 +142,14 @@ _RUN_LOCK = threading.RLock()
 
 def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> ForecastRun:
     with _RUN_LOCK:
-        return _create_run(db, user, bank_ids, as_of)
+        for _ in range(2):
+            run = _create_run(db, user, bank_ids, as_of)
+            if run is not None:
+                return run
+    raise HTTPException(status.HTTP_409_CONFLICT, detail="Events changed during forecasting. Retry the request.")
 
 
-def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> ForecastRun:
+def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> ForecastRun | None:
     """Compute + store a run for these banks, generate its alerts, audit it, commit. Returns the run.
     Alerts only for runs at the demo clock (AS_OF): a replay run looks at the past and must not
     replace today's alerts. The new alerts are in `run.alerts_created` (list of Alert)."""
@@ -133,12 +158,17 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
     banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
     rules = list(db.scalars(select(AlertRule)))
 
+    revisions = _event_revisions(db, bank_ids) if as_of >= RELEASE_ORIGIN else None
     points, explanations = _catboost_forecast(db, banks, as_of, rules)
 
     run = ForecastRun(run_id=_next_run_id(db), as_of=to_iso(as_of), created_at=to_iso(now()),
                       created_by=user.user_id, bank_ids=",".join(bank_ids), model_version=MODEL_VERSION, scenario=False)
     db.add(run)
     db.flush()
+    # Once SQLite grants the write lock, catch event edits committed while inference was running.
+    if revisions is not None and revisions != _event_revisions(db, bank_ids):
+        db.rollback()
+        return None
     if points:
         db.execute(insert(ForecastPoint), [{**p, "run_id": run.run_id} for p in points])
     if explanations:
@@ -162,7 +192,17 @@ def latest_runs(db: Session, bank_ids: list[str], as_of: datetime) -> dict[str, 
                ForecastRun.model_version == MODEL_VERSION, ForecastPoint.bank_id.in_(bank_ids))
         .group_by(ForecastPoint.bank_id)
     )
-    return dict(rows.all())
+    runs = dict(rows.all())
+    if not runs or as_of < RELEASE_ORIGIN:
+        return runs
+    revisions = _event_revisions(db, bank_ids)
+    run_audit = dict(db.execute(
+        select(AuditLog.entity_id, func.max(AuditLog.audit_id))
+        .where(AuditLog.entity_type == "forecast", AuditLog.action == "FORECAST_RUN",
+               AuditLog.entity_id.in_(set(runs.values())))
+        .group_by(AuditLog.entity_id)
+    ).all())
+    return {bank: run for bank, run in runs.items() if run_audit.get(run, "") > revisions[bank]}
 
 
 def ensure_runs(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> dict[str, str]:
@@ -177,6 +217,8 @@ def ensure_runs(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
         if missing:
             create_run(db, user, missing, as_of)
             runs = latest_runs(db, bank_ids, as_of)
+            if any(b not in runs for b in bank_ids):
+                raise HTTPException(status.HTTP_409_CONFLICT, detail="Events changed during forecasting. Retry the request.")
     return runs
 
 

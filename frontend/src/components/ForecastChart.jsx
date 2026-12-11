@@ -48,22 +48,25 @@ function dailyRows(history, points) {
   const days = new Map();
   const day = (ts) => {
     const k = `${ts.slice(0, 10)}T00:00:00+01:00`;
-    if (!days.has(k)) days.set(k, { ts: k, obsSum: 0, obsHours: 0, gap: false, yhat: null, normal: null, peakHours: 0 });
+    if (!days.has(k)) days.set(k, { ts: k, obsSum: 0, obsHours: 0, gap: false, yhat: null, normal: null, peakHours: 0, forecastHours: 0 });
     return days.get(k);
   };
-  for (const p of history?.points ?? []) {
-    const d = day(p.ts);
-    if (p.value == null) d.gap = true;
-    else {
-      d.obsSum += p.value;
-      d.obsHours += 1;
-    }
-  }
+  const observations = new Map((history?.points ?? []).map((p) => [p.ts, p.value]));
   for (const p of points) {
     const d = day(p.ts);
     d.yhat = (d.yhat ?? 0) + (p.yhat ?? 0);
     d.normal = (d.normal ?? 0) + (p.normal ?? 0);
     d.peakHours += p.is_peak ? 1 : 0;
+    d.forecastHours += 1;
+    if (p.observed != null) observations.set(p.ts, p.observed);
+  }
+  for (const [ts, value] of observations) {
+    const d = day(ts);
+    if (value == null) d.gap = true;
+    else {
+      d.obsSum += value;
+      d.obsHours += 1;
+    }
   }
   return [...days.values()]
     .sort((a, b) => (a.ts < b.ts ? -1 : 1))
@@ -80,6 +83,7 @@ function ChartTooltip({ active, payload, events, daily }) {
       <Stack gap={2}>
         <Text size="xs" fw={600}>
           {daily ? fmtDateTime(r.ts).slice(0, 10) : fmtDateTime(r.ts)}
+          {daily && r.forecastHours > 0 && r.forecastHours < 24 ? ` (${r.forecastHours} h)` : ""}
         </Text>
         {r.peak && (
           <Text size="xs" fw={700} c="satim.7">

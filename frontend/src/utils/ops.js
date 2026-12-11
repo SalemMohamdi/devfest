@@ -47,7 +47,7 @@ export function upcomingPeaks(alerts, { channel, asOf, hours }) {
   return (alerts ?? [])
     .filter((a) => a.status !== "remplacee")
     .filter((a) => channel === "ALL" || a.channel === channel)
-    .filter((a) => !until || a.start <= until)
+    .filter((a) => !until || (a.end > asOf && a.start <= until))
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]));
 }
 

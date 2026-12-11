@@ -170,6 +170,8 @@ Calendar and bank declarations enter the model through point-in-time event featu
 
 To verify a live run, inspect the `model` field in the authenticated `GET /api/forecasts` response. CatBoost reports `stage6_catboost`.
 
+Choose a start date and hour on the Dashboard or Forecasts page. The API accepts `start_date` and `start_hour` (0–23 in Algiers time) and returns the requested number of consecutive hourly points. For selected dates after October 31, the saved CatBoost models use telemetry through October 31 and the calendar and declarations available for the selected window.
+
 **October holdout benchmark** (October 1–30, 2026) [Saved scores](models/tuning/best/forecast_metrics.csv)
 
 | Horizon | WAPE baseline → CatBoost | MAE (tx/h) baseline → CatBoost | P10–P90 coverage |

@@ -48,6 +48,10 @@ export function timeOnly(iso) {
   return iso ? iso.slice(11, 16) : "";
 }
 
+export function forecastStartParams(startAt) {
+  return startAt ? { start_date: dateOnly(startAt), start_hour: Number(startAt.slice(11, 13)) } : {};
+}
+
 /** Day of week in Algiers time, 0 = Sunday … 5 = Friday (the weekly low), 6 = Saturday. */
 export function dayOfWeek(iso) {
   return new Date(parseIso(iso) + OFFSET_MS).getUTCDay();

@@ -14,6 +14,7 @@ import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import AlertItem from "../components/AlertItem.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
+import ForecastStartFields from "../components/ForecastStartFields.jsx";
 import Icon from "../components/Icon.jsx";
 import KpiCard from "../components/KpiCard.jsx";
 import PageHeader from "../components/PageHeader.jsx";
@@ -25,6 +26,7 @@ import {
   PRIORITY_ORDER, forecastWindow, lastObserved, linkedIds, modelName, pctChange, peakVolume, signedPct, sumOf, tx,
   upcomingPeaks,
 } from "../utils/ops.js";
+import { forecastStartParams } from "../utils/time.js";
 
 export const CHANNELS = ["ALL", "TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"];
 
@@ -51,14 +53,15 @@ export default function Dashboard() {
   const [bankId, setBankId] = useState(isCentral ? "ALL" : undefined);
   const [channel, setChannel] = useState("ALL");
   const [hours, setHours] = useState(168);
+  const [startAt, setStartAt] = useState("");
   const [scenario, setScenario] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState(null);
 
   const { meta, banks, history, forecast, alerts, events, loading, error, reload } = useOperationalData({
-    bankId, channel, hours, scenario,
+    bankId, channel, hours, scenario, startAt,
   });
-  const asOf = meta?.as_of;
+  const asOf = forecast?.as_of ?? meta?.as_of;
 
   // --- derived figures (all from API data) ---
   const obs = useMemo(() => lastObserved(history), [history]);
@@ -93,7 +96,7 @@ export default function Dashboard() {
     setRunning(true);
     setRunError(null);
     try {
-      await api.runForecast(isCentral && bankId !== "ALL" ? { bank_id: bankId } : {});
+      await api.runForecast({ bank_id: isCentral ? bankId : undefined, ...forecastStartParams(startAt) });
       reload();
     } catch (err) {
       setRunError(err.message);
@@ -117,14 +120,15 @@ export default function Dashboard() {
         </Button>
       </PageHeader>
 
-      <FilterBar title={fr.filters.scope} active={(isCentral && bankId !== "ALL" ? 1 : 0) + (channel !== "ALL" ? 1 : 0)}
-                 onReset={() => { if (isCentral) setBankId("ALL"); setChannel("ALL"); }}>
+      <FilterBar title={fr.filters.scope} active={Number(isCentral && bankId !== "ALL") + Number(channel !== "ALL") + Number(Boolean(startAt))}
+                 onReset={() => { if (isCentral) setBankId("ALL"); setChannel("ALL"); setStartAt(""); }}>
         {isCentral && (
           <FilterSelect label={fr.filters.bank} value={bankId} clearable={false} allowDeselect={false} onChange={setBankId}
                         data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]} />
         )}
         <FilterSelect label={fr.filters.channel} value={channel} clearable={false} allowDeselect={false} onChange={setChannel}
                       data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))} />
+        <ForecastStartFields startAt={startAt} meta={meta} onChange={setStartAt} />
       </FilterBar>
 
       {(error || runError) && <Alert color="red">{error || runError}</Alert>}
@@ -239,14 +243,17 @@ export default function Dashboard() {
             </Group>
             {forecast ? (
               <ForecastChart history={history} forecast={forecast} events={shownEvents} hours={hours} height={340} />
-            ) : (
+            ) : loading ? (
               <Group justify="center" h={340}>
                 <Loader />
               </Group>
-            )}
+            ) : <Text size="sm" c="dimmed" ta="center" py="xl">{fr.ui.chart.noData}</Text>}
             <Text size="xs" c="dimmed" mt={4}>
               {fr.forecast.disclaimer}
             </Text>
+            {forecast?.history_cutoff < forecast?.as_of && (
+              <Text size="xs" c="dimmed">{fr.ui.observedThrough(fmtDateTime(forecast.history_cutoff))}</Text>
+            )}
           </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 4 }}>
