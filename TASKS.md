@@ -18,7 +18,7 @@
 - [x] BE-2 [P0] DB models + `seed.py` (5 banks, 16 users, 392,352 tx, 156 events, 249 audit rows)
 - [x] BE-3 [P0] Login / me / demo-accounts
 - [x] BE-4 [P0] `scope.py` + `/banks`, `/meta`, `/history` (403 on other bank)
-- [ ] BE-5 [P0] `/forecasts`, `/forecasts/summary`, `POST /forecasts/run` with the ML stub
+- [x] BE-5 [P0] `/forecasts`, `/forecasts/summary`, `POST /forecasts/run` with the ML stub
 
 **M3 — Frontend**
 - [ ] FE-1 [P0] Vite + Mantine + router + Layout + `api/client.js` (mock switch)

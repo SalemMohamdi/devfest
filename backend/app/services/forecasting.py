@@ -1,0 +1,243 @@
+"""Forecast runs: compute, store, read back (BE-5). ARCHITECTURE.md §3, §7.2.
+
+Model choice:
+- FORECAST_MODEL=lightgbm and `ml.predict.forecast` importable -> the ML model (M1 contract, PLAN.md §2).
+- otherwise (or if the ML call fails) -> the built-in seasonal-naive baseline below. This is the
+  required safe fallback (CLAUDE.md §12), so the demo always has a forecast.
+
+Storage: one ForecastRun row + one ForecastPoint per (bank, channel, lead). Totals (channel=ALL, bank=ALL)
+are sums computed when reading.
+"""
+import logging
+from datetime import datetime, timedelta
+
+from fastapi import HTTPException, status
+from sqlalchemy import and_, func, insert, or_, select
+from sqlalchemy.orm import Session
+
+from backend.app.codes import CHANNELS
+from backend.app.config import settings
+from backend.app.models import AlertRule, Bank, Event, ForecastPoint, ForecastRun, TransactionHourly as Tx, User
+from backend.app.services import audit
+from backend.app.timeutil import now, parse_iso, to_iso
+
+log = logging.getLogger(__name__)
+
+HORIZON = 168  # hours forecast per run
+WEEK = 168
+BAND_PCT = 0.15  # baseline band = ±15 % (ML-2 stub rule) until the residual-quantile bands arrive (ML-5)
+BASELINE_MODEL = "baseline_seasonal_naive"
+
+
+# ---------------------------------------------------------------- helpers
+def _h(dt: datetime, hours: int) -> str:
+    return to_iso(dt + timedelta(hours=hours))
+
+
+def check_as_of(value: str | None) -> datetime:
+    """Demo clock by default. Earlier = replay mode. Rounded down to the hour. 400 if no usable history."""
+    dt = parse_iso(value) if value else parse_iso(settings.as_of)
+    dt = dt.replace(minute=0, second=0, microsecond=0)
+    if dt > parse_iso(settings.as_of):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="as_of is after the end of the data (AS_OF)")
+    return dt
+
+
+def peak_rule(rules: list[AlertRule], bank_id: str | None, channel: str | None) -> AlertRule:
+    """Most specific rule wins: (bank, channel) > (bank, any) > (any, channel) > default."""
+    for b, c in ((bank_id, channel), (bank_id, None), (None, channel), (None, None)):
+        for r in rules:
+            if r.bank_id == b and r.channel == c:
+                return r
+    return AlertRule(pct_increase=30.0, min_volume=100.0, abs_threshold=None, capacity_pct=85.0)
+
+
+def is_peak(yhat: float | None, normal: float | None, rule: AlertRule) -> bool:
+    """ARCHITECTURE.md §3.8: yhat >= N*(1+pct) and yhat >= min_volume, or yhat >= abs_threshold."""
+    if yhat is None:
+        return False
+    if rule.abs_threshold is not None and yhat >= rule.abs_threshold:
+        return True
+    return normal is not None and yhat >= normal * (1 + rule.pct_increase / 100) and yhat >= rule.min_volume
+
+
+# ---------------------------------------------------------------- baseline model
+def _load_history(db: Session, bank_ids: list[str], as_of: datetime) -> dict[tuple[str, str, str], float | None]:
+    """{(bank, channel, ts): tx_count} for the 4 weeks before as_of (all the lags the baseline needs)."""
+    rows = db.execute(
+        select(Tx.bank_id, Tx.channel, Tx.ts, Tx.tx_count).where(
+            Tx.bank_id.in_(bank_ids), Tx.ts > _h(as_of, -4 * WEEK), Tx.ts <= to_iso(as_of)
+        )
+    )
+    return {(r.bank_id, r.channel, r.ts): r.tx_count for r in rows}
+
+
+def baseline_forecast(db: Session, banks: list[Bank], as_of: datetime, rules: list[AlertRule]) -> list[dict]:
+    """Seasonal naive: yhat = y(t-168h), fallback y(t-336h), then N.  N = mean of y(t-168k), k=1..4.
+    Only data <= as_of is used (t-168 <= as_of for every lead <= 168). No forecast before a channel's launch."""
+    hist = _load_history(db, [b.bank_id for b in banks], as_of)
+    points = []
+    for bank in banks:
+        for ch in CHANNELS:
+            launch = parse_iso(bank.launch(ch))
+            for lead in range(1, HORIZON + 1):
+                t = as_of + timedelta(hours=lead)
+                if t < launch:
+                    continue
+                lags = [hist.get((bank.bank_id, ch, _h(t, -WEEK * k))) for k in (1, 2, 3, 4)]
+                known = [v for v in lags if v is not None]
+                normal = sum(known) / len(known) if known else None
+                baseline = lags[0] if lags[0] is not None else lags[1]
+                yhat = baseline if baseline is not None else normal
+                if yhat is None:  # no history at all yet (channel just launched)
+                    continue
+                points.append({
+                    "bank_id": bank.bank_id, "channel": ch, "ts": to_iso(t), "lead": lead,
+                    "yhat": yhat, "lo": yhat * (1 - BAND_PCT), "hi": yhat * (1 + BAND_PCT),
+                    "baseline": baseline, "normal": normal,
+                    "is_peak": is_peak(yhat, normal, peak_rule(rules, bank.bank_id, ch)),
+                    "scenario_yhat": None,
+                })
+    return points
+
+
+# ---------------------------------------------------------------- ML model (M1 contract)
+def _counting_events(db: Session, bank_id: str) -> list[Event]:
+    """Events that count in bank X's main forecast (CLAUDE.md §7.8): calendar confirme/estime,
+    declared approuve OF THAT BANK only. Never rejete, never another bank's declared event."""
+    return list(db.scalars(select(Event).where(or_(
+        and_(Event.source == "calendar", Event.status.in_(["confirme", "estime"])),
+        and_(Event.source == "declared", Event.status == "approuve", Event.bank_id == bank_id),
+    ))))
+
+
+def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> list[dict] | None:
+    """Call ml.predict.forecast once per bank (so each bank only gets the events it may use).
+    Returns None when the ML is not available, so the caller falls back to the baseline."""
+    if settings.forecast_model == "baseline":
+        return None
+    try:
+        import pandas as pd
+        from ml.predict import forecast
+    except ImportError:
+        log.info("ml.predict not available yet -> baseline")
+        return None
+    try:
+        start = _h(as_of, -6 * WEEK)
+        banks_df = pd.DataFrame([{c.name: getattr(b, c.name) for c in Bank.__table__.columns} for b in banks])
+        points = []
+        for bank in banks:
+            hist = pd.read_sql(select(Tx.ts, Tx.bank_id, Tx.channel, Tx.tx_count).where(
+                Tx.bank_id == bank.bank_id, Tx.ts > start, Tx.ts <= to_iso(as_of)), db.connection())
+            events = pd.DataFrame([{c.name: getattr(e, c.name) for c in Event.__table__.columns}
+                                   for e in _counting_events(db, bank.bank_id)])
+            out = forecast(history=hist, events=events, banks=banks_df, as_of=pd.Timestamp(as_of),
+                           bank_ids=[bank.bank_id], scenario_events=None)
+            for r in out.to_dict("records"):
+                points.append({
+                    "bank_id": r["bank_id"], "channel": r["channel"], "ts": to_iso(pd.Timestamp(r["ts"]).to_pydatetime()),
+                    "lead": int(r["lead"]), "yhat": float(r["yhat"]), "lo": float(r["lo"]), "hi": float(r["hi"]),
+                    "baseline": None if pd.isna(r.get("baseline")) else float(r["baseline"]),
+                    "normal": None if pd.isna(r.get("normal")) else float(r["normal"]),
+                    "is_peak": bool(r.get("is_peak", False)),
+                    "scenario_yhat": None if pd.isna(r.get("scenario_yhat")) else float(r["scenario_yhat"]),
+                })
+        return points
+    except Exception:  # noqa: BLE001 — the demo must never break because of the model
+        log.exception("ml.predict.forecast failed -> baseline")
+        return None
+
+
+# ---------------------------------------------------------------- runs
+def _next_run_id(db: Session) -> str:
+    last = db.scalar(select(func.max(ForecastRun.run_id)))
+    n = int(last.split("_")[1]) + 1 if last else 1
+    return f"RUN_{n:04d}"
+
+
+def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> ForecastRun:
+    """Compute + store a run for these banks, audit it, commit. Returns the run."""
+    banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
+    rules = list(db.scalars(select(AlertRule)))
+
+    points = ml_forecast(db, banks, as_of)
+    model = "lightgbm"
+    if points is None:
+        points, model = baseline_forecast(db, banks, as_of, rules), BASELINE_MODEL
+
+    run = ForecastRun(run_id=_next_run_id(db), as_of=to_iso(as_of), created_at=to_iso(now()),
+                      created_by=user.user_id, bank_ids=",".join(bank_ids), model_version=model, scenario=False)
+    db.add(run)
+    db.flush()
+    if points:
+        db.execute(insert(ForecastPoint), [{**p, "run_id": run.run_id} for p in points])
+    audit.record(db, entity_type="forecast_run", entity_id=run.run_id, action="RUN", actor_user_id=user.user_id,
+                 comment=f"as_of={run.as_of} banks={run.bank_ids} model={model} points={len(points)}")
+    db.commit()
+    return run
+
+
+def latest_runs(db: Session, bank_ids: list[str], as_of: datetime) -> dict[str, str]:
+    """{bank_id: run_id} = newest stored run for each bank at this as_of."""
+    rows = db.execute(
+        select(ForecastPoint.bank_id, func.max(ForecastPoint.run_id))
+        .join(ForecastRun, ForecastRun.run_id == ForecastPoint.run_id)
+        .where(ForecastRun.as_of == to_iso(as_of), ForecastRun.scenario.is_(False), ForecastPoint.bank_id.in_(bank_ids))
+        .group_by(ForecastPoint.bank_id)
+    )
+    return dict(rows.all())
+
+
+def ensure_runs(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> dict[str, str]:
+    """Latest run per bank; banks with no run yet at this as_of get one now (so the dashboard never starts empty)."""
+    runs = latest_runs(db, bank_ids, as_of)
+    missing = [b for b in bank_ids if b not in runs]
+    if missing:
+        create_run(db, user, missing, as_of)
+        runs = latest_runs(db, bank_ids, as_of)
+    return runs
+
+
+def observed(db: Session, bank_ids: list[str], channel: str, start: str, end: str) -> dict[str, float | None]:
+    """{ts: observed total} for replay mode. null when the hour has a feed gap."""
+    value = func.iif(func.count(Tx.tx_count) < func.count(), None, func.sum(Tx.tx_count))
+    q = select(Tx.ts, value).where(Tx.bank_id.in_(bank_ids), Tx.ts >= start, Tx.ts <= end).group_by(Tx.ts)
+    if channel != "ALL":
+        q = q.where(Tx.channel == channel)
+    return dict(db.execute(q).all())
+
+
+def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, bank_label: str,
+                as_of: datetime) -> list[dict]:
+    """Sum the stored points over the selected banks/channels, per hour, up to `horizon` hours ahead."""
+    if not runs:
+        return []
+    q = (
+        select(ForecastPoint.ts, ForecastPoint.lead,
+               func.sum(ForecastPoint.yhat), func.sum(ForecastPoint.lo), func.sum(ForecastPoint.hi),
+               func.sum(ForecastPoint.baseline), func.sum(ForecastPoint.normal), func.sum(ForecastPoint.scenario_yhat))
+        .where(or_(*[and_(ForecastPoint.bank_id == b, ForecastPoint.run_id == r) for b, r in runs.items()]),
+               ForecastPoint.lead <= horizon)
+        .group_by(ForecastPoint.ts, ForecastPoint.lead)
+        .order_by(ForecastPoint.lead)
+    )
+    if channel != "ALL":
+        q = q.where(ForecastPoint.channel == channel)
+
+    rules = list(db.scalars(select(AlertRule)))
+    rule = peak_rule(rules, None if bank_label == "ALL" else bank_label, None if channel == "ALL" else channel)
+
+    replay = as_of < parse_iso(settings.as_of)
+    obs = observed(db, list(runs), channel, _h(as_of, 1), _h(as_of, horizon)) if replay else {}
+
+    out = []
+    for ts, lead, yhat, lo, hi, baseline, normal, scen in db.execute(q):
+        out.append({
+            "ts": ts, "lead": lead, "yhat": round(yhat, 1), "lo": round(lo, 1), "hi": round(hi, 1),
+            "baseline": None if baseline is None else round(baseline, 1),
+            "normal": None if normal is None else round(normal, 1),
+            "observed": obs.get(ts),
+            "is_peak": is_peak(yhat, normal, rule),
+            "scenario_yhat": None if scen is None else round(scen, 1),
+        })
+    return out

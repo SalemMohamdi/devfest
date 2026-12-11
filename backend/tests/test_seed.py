@@ -26,7 +26,9 @@ def test_counts(db):
     assert count(db, User) == 16
     assert count(db, TransactionHourly) == 392_352  # 392,548 - 196 duplicates
     assert count(db, Event) == 156
-    assert count(db, AuditLog) == 249
+    # seeded rows only: other tests append rows (forecast runs...) after AUD_00249
+    assert count(db, AuditLog, AuditLog.audit_id <= "AUD_00249") == 249
+    assert db.get(AuditLog, "AUD_00249") is not None
 
 
 def test_feed_gaps_are_null_not_zero(db):
