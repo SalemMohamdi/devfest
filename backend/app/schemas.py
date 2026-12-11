@@ -117,7 +117,7 @@ class RunOut(BaseModel):
     as_of: str
     created_at: str
     alerts_created: int
-    alerts: list[dict]  # filled by the alert engine (BE-8)
+    alerts: list["AlertOut"]  # new "Pic de volume attendu" alerts of this run
 
 
 # ---------- events (§7.3) ----------
@@ -178,3 +178,69 @@ class EventOut(BaseModel):
     can_edit: bool
     can_validate: bool
     rule_applied: str | None = None  # only in the POST response
+
+
+class ApproveIn(BaseModel):
+    comment: str | None = Field(None, max_length=1000)
+
+
+class RejectIn(BaseModel):
+    comment: str = Field(min_length=1, max_length=1000)  # a rejection always needs a reason (CLAUDE.md §7.6)
+
+
+# ---------- audit (§7.5) ----------
+class AuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    audit_id: str
+    entity_type: str
+    entity_id: str
+    action: str
+    actor_user_id: str
+    action_timestamp: str
+    field_changed: str | None
+    old_value: str | None
+    new_value: str | None
+    comment: str | None
+
+
+# ---------- alerts (§7.4) ----------
+class AlertOut(BaseModel):
+    alert_id: str
+    run_id: str
+    bank_id: str
+    channel: str | None  # None = bank total
+    start: str
+    end: str
+    horizon: str  # 1h | 24h | 168h
+    priority: str  # haute | moyenne | basse
+    title: str  # always "Pic de volume attendu"
+    reason: str
+    suggested_action: str
+    pct_vs_normal: float
+    capacity_pct: float | None  # only when compared with capacity_tx_per_hour
+    linked_event_ids: list[str]
+    status: str  # nouvelle | prise_en_compte | remplacee
+    ack_by: str | None
+    ack_at: str | None
+    ack_comment: str | None
+
+
+class AckIn(BaseModel):
+    comment: str = Field(min_length=1, max_length=1000)
+
+
+class AlertRuleIO(BaseModel):
+    """One threshold rule. bank_id/channel None = applies to all. The most specific rule wins."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | None = None  # None = new rule (PUT)
+    bank_id: str | None = None
+    channel: str | None = None
+    pct_increase: float = Field(30.0, gt=0, le=1000)
+    min_volume: float = Field(100.0, ge=0)
+    abs_threshold: float | None = Field(None, gt=0)
+    capacity_pct: float = Field(85.0, gt=0, le=200)
+
+
+RunOut.model_rebuild()

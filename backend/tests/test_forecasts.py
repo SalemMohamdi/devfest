@@ -79,7 +79,7 @@ def test_run_creates_new_run_and_audit_row():
     r = client.post("/api/forecasts/run", json={}, headers=h)
     assert r.status_code == 200
     body = r.json()
-    assert body["run_id"] > before and body["alerts_created"] == 0
+    assert body["run_id"] > before and body["alerts_created"] == len(body["alerts"])
     assert body["created_at"].endswith("+01:00")
     assert client.get("/api/forecasts", params={"horizon": 1}, headers=h).json()["run_id"] == body["run_id"]
     with SessionLocal() as db:

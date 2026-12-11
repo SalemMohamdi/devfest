@@ -1,29 +1,34 @@
-"""BE-6 — /api/events: list, detail, create, patch (ARCHITECTURE.md §7.3).
+"""BE-6/BE-7 — /api/events: list, detail, create, patch, pending, approve, reject, history (ARCHITECTURE.md §7.3).
 
 - Visibility: scope.can_see_event only. Invisible event -> 404 (we don't reveal it exists).
 - Status of a declared event: services/validation.py rules only (the client never chooses it).
-- Every create / changed field -> one row through services/audit.py.
-Approve / reject / pending / history come in BE-7.
+- Every create / changed field / approve / reject -> one row through services/audit.py.
+- Who may validate: services/validation.can_validate. Approving re-runs the forecast of the event's bank.
 """
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.app.codes import CHANNELS, IMPACT_ORDER
 from backend.app.db import get_db
-from backend.app.models import Event, EventCategory, User
-from backend.app.schemas import EventIn, EventOut, EventPatch
+from backend.app.models import AuditLog, Event, EventCategory, User
+from backend.app.schemas import ApproveIn, AuditOut, EventIn, EventOut, EventPatch, RejectIn
 from backend.app.scope import can_see_event
 from backend.app.security import get_current_user
-from backend.app.services import audit, validation
+from backend.app.services import audit, forecasting, validation
 from backend.app.timeutil import now, parse_iso, to_iso
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/events", tags=["events"])
 
 CALENDAR_STATUSES = ("confirme", "estime", "propose")
 DECLARED_VISIBILITIES = ("publie_immediatement", "soumis_validation", "organisation_uniquement")
 # changed field -> audit action (labels in frontend/src/i18n/fr.js)
 FIELD_ACTION = {"start": "UPDATE_DATES", "end": "UPDATE_DATES", "impact": "UPDATE_IMPACT"}
+# DB column -> name used in audit_log (same names as the 249 seeded rows from event_audit_log.csv)
+AUDIT_FIELD = {"status": "validation_status"}
 
 
 # ---------------------------------------------------------------- helpers
@@ -117,6 +122,18 @@ def list_events(
     return [event_out(user, e) for e in events]
 
 
+# Declared BEFORE "/{event_id}", otherwise "pending" would be read as an event id.
+@router.get("/pending", response_model=list[EventOut])
+def pending_events(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> list[EventOut]:
+    """Validation queue: pending events THIS user may approve/reject (central admin: all; bank admin:
+    own bank's organisation_uniquement events). Bank users are not validators -> 403."""
+    if user.role == validation.BANK_USER:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Only validators have a validation queue")
+    q = select(Event).where(Event.status == "en_attente").order_by(Event.start, Event.event_id)
+    return [event_out(user, e) for e in db.scalars(q)
+            if can_see_event(user, e) and validation.can_validate(user, e)]
+
+
 @router.get("/{event_id}", response_model=EventOut)
 def get_event(event_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> EventOut:
     return event_out(user, get_visible_event(db, user, event_id))
@@ -164,7 +181,7 @@ def create_event(body: EventIn, db: Session = Depends(get_db), user: User = Depe
     db.add(e)
     db.flush()
     audit.record(db, entity_type=_entity_type(e), entity_id=e.event_id, action="CREATE", actor_user_id=user.user_id,
-                 field_changed="status", old_value=None, new_value=e.status,
+                 field_changed=AUDIT_FIELD["status"], old_value=None, new_value=e.status,
                  comment=rule_applied or f"Création ({e.visibility}) : {e.title}")
     db.commit()
     return event_out(user, e, rule_applied)
@@ -212,8 +229,64 @@ def patch_event(event_id: str, body: EventPatch, db: Session = Depends(get_db),
         old = getattr(e, field)
         setattr(e, field, value)
         audit.record(db, entity_type=_entity_type(e), entity_id=e.event_id, action=FIELD_ACTION.get(field, "UPDATE"),
-                     actor_user_id=user.user_id, field_changed=field,
+                     actor_user_id=user.user_id, field_changed=AUDIT_FIELD.get(field, field),
                      old_value=None if old is None else str(old), new_value=None if value is None else str(value))
     e.updated_at = to_iso(now())
     db.commit()
+    return event_out(user, e)
+
+
+@router.get("/{event_id}/history", response_model=list[AuditOut])
+def event_history(event_id: str, db: Session = Depends(get_db),
+                  user: User = Depends(get_current_user)) -> list[AuditLog]:
+    """Audit trail of one event, oldest first. Anyone who can see the event (404 otherwise)."""
+    get_visible_event(db, user, event_id)
+    q = select(AuditLog).where(AuditLog.entity_id == event_id).order_by(AuditLog.action_timestamp, AuditLog.audit_id)
+    return list(db.scalars(q))
+
+
+def _validate(db: Session, user: User, event_id: str) -> Event:
+    """404 if invisible, 409 if not pending any more, 403 if the user is not its validator."""
+    e = get_visible_event(db, user, event_id)
+    if e.source != "declared" or e.status != "en_attente":
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Only pending declared events can be approved or rejected")
+    if not validation.can_validate(user, e):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="You are not a validator for this event")
+    return e
+
+
+def _decide(db: Session, user: User, e: Event, new_status: str, action: str, comment: str | None) -> None:
+    ts = to_iso(now())
+    old = e.status
+    e.status, e.validated_by, e.validated_at, e.updated_at = new_status, user.user_id, ts, ts
+    audit.record(db, entity_type=_entity_type(e), entity_id=e.event_id, action=action, actor_user_id=user.user_id,
+                 field_changed=AUDIT_FIELD["status"], old_value=old, new_value=new_status, comment=comment)
+    db.commit()
+
+
+@router.post("/{event_id}/approve", response_model=EventOut)
+def approve_event(event_id: str, body: ApproveIn | None = None, db: Session = Depends(get_db),
+                  user: User = Depends(get_current_user)) -> EventOut:
+    """A human approves (never automatic). Then the forecast of the event's bank is re-run,
+    so the approved event is taken into account (its effect shows once the real ML is plugged in)."""
+    e = _validate(db, user, event_id)
+    comment = (body.comment.strip() if body and body.comment else None) or None
+    _decide(db, user, e, "approuve", "APPROVE", comment)
+    try:
+        forecasting.create_run(db, user, [e.bank_id], forecasting.check_as_of(None))
+    except Exception:  # noqa: BLE001 — the approval is saved even if the re-run fails
+        db.rollback()
+        log.exception("forecast re-run after approving %s failed", e.event_id)
+    return event_out(user, e)
+
+
+@router.post("/{event_id}/reject", response_model=EventOut)
+def reject_event(event_id: str, body: RejectIn, db: Session = Depends(get_db),
+                 user: User = Depends(get_current_user)) -> EventOut:
+    """A rejection requires a comment. A rejected event NEVER counts in any forecast."""
+    comment = body.comment.strip()
+    if not comment:
+        raise _bad("a rejection requires a comment")
+    e = _validate(db, user, event_id)
+    _decide(db, user, e, "rejete", "REJECT", comment)
     return event_out(user, e)

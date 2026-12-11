@@ -169,7 +169,11 @@ def _next_run_id(db: Session) -> str:
 
 
 def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> ForecastRun:
-    """Compute + store a run for these banks, audit it, commit. Returns the run."""
+    """Compute + store a run for these banks, generate its alerts, audit it, commit. Returns the run.
+    Alerts only for runs at the demo clock (AS_OF): a replay run looks at the past and must not
+    replace today's alerts. The new alerts are in `run.alerts_created` (list of Alert)."""
+    from backend.app.services import alerts  # here, not at the top: alerts.py imports this module
+
     banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
     rules = list(db.scalars(select(AlertRule)))
 
@@ -184,8 +188,11 @@ def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) ->
     db.flush()
     if points:
         db.execute(insert(ForecastPoint), [{**p, "run_id": run.run_id} for p in points])
+    is_now = as_of == parse_iso(settings.as_of)
+    run.alerts_created = alerts.generate_for_run(db, run) if is_now else []
     audit.record(db, entity_type="forecast", entity_id=run.run_id, action="FORECAST_RUN", actor_user_id=user.user_id,
-                 comment=f"as_of={run.as_of} banks={run.bank_ids} model={model} points={len(points)}")
+                 comment=f"as_of={run.as_of} banks={run.bank_ids} model={model} points={len(points)} "
+                         f"alerts={len(run.alerts_created)}")
     db.commit()
     return run
 
