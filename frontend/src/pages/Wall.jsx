@@ -32,12 +32,12 @@ export default function Wall() {
   const byId = Object.fromEntries((events ?? []).map((e) => [e.event_id, e]));
 
   return (
-    <Box p="lg" className="tf-main">
+    <Box p="lg" className="tf-wall">
       <Group justify="space-between" mb="md" wrap="nowrap">
         <Group gap="sm" wrap="nowrap">
           <BrandMark size={44} />
           <div>
-            <Text fw={800} fz={26} c="satim.7" lh={1.1}>
+            <Text fw={800} fz={26} c="satim.4" lh={1.1}>
               {fr.app.name}
             </Text>
             <Text c="dimmed">
@@ -58,7 +58,7 @@ export default function Wall() {
         </Group>
       </Group>
 
-      <Card mb="md" bg={open.length ? "satim.0" : "green.0"} style={{ borderColor: open.length ? "var(--mantine-color-satim-3)" : "var(--mantine-color-green-3)" }}>
+      <Card mb="md" className="tf-wall-status" data-tone={open.length ? "watch" : "ok"}>
         <Group gap="sm">
           <Box w={16} h={16} bg={open.length ? "satim.6" : "green.6"} style={{ borderRadius: 16 }} />
           <Text fz={24} fw={700}>
@@ -95,7 +95,7 @@ export default function Wall() {
                   <Text fz={30} fw={800} className="tf-num" lh={1.15}>
                     {fmtDateTime(next.start)}
                   </Text>
-                  <Text fz={28} fw={800} c="satim.7">
+                  <Text fz={28} fw={800} c="satim.4">
                     {signedPct(next.pct_vs_normal)}
                   </Text>
                   <Text c="dimmed">

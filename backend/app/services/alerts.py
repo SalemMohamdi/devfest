@@ -6,7 +6,11 @@ The system only SUGGESTS a verification ("Vérifier…"). A human acknowledges t
 
 - one alert per group of peak hours, per bank × channel and per bank total (channel = None). Hours separated
   by a short dip (up to MAX_GAP_HOURS below the threshold) stay in the same group: one event = one alert (BUG-02)
-- peak hour: yhat >= N*(1+pct) and yhat >= min_volume, or yhat >= abs_threshold   (rules: alert_rules table)
+- peak hour: yhat >= N*(1+pct)*margin and yhat >= min_volume, or yhat >= abs_threshold   (rules: alert_rules)
+  margin = 1 for the baseline; on hours forecast by LightGBM it comes from the June calibration (ML-11,
+  ml/artifacts/peak_thresholds.json): with the default +30 % rule the alert starts at +10 % / +15 % / +10 %
+  (+1h / +24h / +168h), because the model stays below the truth on real peaks. Such an alert shows the top of
+  the uncertainty range and says "pic possible"; its priority is "basse" while the forecast is under +30 %.
   + on the bank total only: yhat >= capacity_pct % of capacity_tx_per_hour
 - horizon = lead of the first hour: 1 -> "1h", <= 24 -> "24h", else "168h"
 - priority: haute if >= +60 %, or capacity >= 90 %, or (lead <= 24 and >= +40 %); moyenne if >= +30 %; else basse
@@ -18,7 +22,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from backend.app.models import Alert, AlertRule, Bank, Event, ForecastPoint, ForecastRun
-from backend.app.services.forecasting import _counting_events, is_peak, peak_rule
+from backend.app.services.forecasting import _counting_events, is_peak, peak_margins, peak_rule
 
 TITLE = "Pic de volume attendu"
 STATUS_FR = {"confirme": "confirmé", "estime": "estimé", "approuve": "approuvé"}
@@ -75,12 +79,15 @@ def _linked(events: list[Event], channel: str | None, start: str, end: str) -> l
 
 
 # ---------------------------------------------------------------- engine (pure: easy to test)
-def build_alerts(points: list[dict], bank: Bank, rules: list[AlertRule], events: list[Event]) -> list[dict]:
-    """points = one bank's forecast points (bank_id, channel, ts, lead, yhat, normal). Returns alert dicts."""
+def build_alerts(points: list[dict], bank: Bank, rules: list[AlertRule], events: list[Event],
+                 margins: list[float] | None = None) -> list[dict]:
+    """points = one bank's forecast points (bank_id, channel, ts, lead, yhat, normal, optional hi).
+    margins = one factor per lead from `peak_margins` (None = plain rule). Returns alert dicts."""
     series: dict[str | None, dict[int, dict]] = defaultdict(dict)
     for p in points:
         series[p["channel"]][p["lead"]] = p
-        tot = series[None].setdefault(p["lead"], {"ts": p["ts"], "lead": p["lead"], "yhat": 0.0, "normal": 0.0})
+        tot = series[None].setdefault(p["lead"], {"ts": p["ts"], "lead": p["lead"], "yhat": 0.0, "normal": 0.0,
+                                                  "hi": None})
         tot["yhat"] += p["yhat"]
         tot["normal"] = None if tot["normal"] is None or p["normal"] is None else tot["normal"] + p["normal"]
 
@@ -92,7 +99,8 @@ def build_alerts(points: list[dict], bank: Bank, rules: list[AlertRule], events:
             p = by_lead[lead]
             cap = p["yhat"] / bank.capacity_tx_per_hour * 100 if channel is None and bank.capacity_tx_per_hour else None
             cap_hit = cap is not None and cap >= rule.capacity_pct
-            if is_peak(p["yhat"], p["normal"], rule) or cap_hit:
+            margin = margins[lead - 1] if margins and 0 < lead <= len(margins) else 1.0
+            if is_peak(p["yhat"], p["normal"], rule, margin) or cap_hit:
                 flagged.append({**p, "cap": cap if cap_hit else None})
 
         for g in _groups(flagged):
@@ -104,6 +112,12 @@ def build_alerts(points: list[dict], bank: Bank, rules: list[AlertRule], events:
 
             reason = (f"Prévision max {_fmt(top['yhat'])} tx/h" if len(g) > 1 else f"Prévision {_fmt(top['yhat'])} tx/h")
             reason += f", {'+' if pct >= 0 else ''}{pct:g} % vs niveau habituel"
+            if pct < rule.pct_increase and top.get("hi") is not None and top["normal"]:
+                # announced by the calibrated trigger (ML-11): the central forecast is under the peak level, so
+                # show the top of the uncertainty range and say it is a possible peak, not a certainty
+                hi_pct = _pct(top["hi"], top["normal"])
+                reason += (f" ; haut de la fourchette {_fmt(top['hi'])} tx/h ({'+' if hi_pct >= 0 else ''}{hi_pct:g} %)"
+                           " : pic possible")
             if cap_pct is not None:
                 reason += f" ; Prévision = {cap_pct:g} % de la capacité nominale ({_fmt(bank.capacity_tx_per_hour)} tx/h)"
             if linked:
@@ -133,14 +147,15 @@ def generate_for_run(db: Session, run: ForecastRun) -> list[Alert]:
     db.execute(update(Alert).where(Alert.bank_id.in_(bank_ids), Alert.status == "nouvelle")
                .values(status="remplacee"))
     rules = list(db.scalars(select(AlertRule)))
+    margins = peak_margins(run.model_version, run.as_of)
     n = _next_alert_number(db)
     created = []
     for bank in db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)):
         rows = db.execute(select(ForecastPoint.channel, ForecastPoint.ts, ForecastPoint.lead, ForecastPoint.yhat,
-                                 ForecastPoint.normal)
+                                 ForecastPoint.normal, ForecastPoint.hi)
                           .where(ForecastPoint.run_id == run.run_id, ForecastPoint.bank_id == bank.bank_id))
         points = [dict(r._mapping) for r in rows]
-        for a in build_alerts(points, bank, rules, _counting_events(db, bank.bank_id)):
+        for a in build_alerts(points, bank, rules, _counting_events(db, bank.bank_id), margins):
             alert = Alert(alert_id=f"ALR_{n:04d}", run_id=run.run_id, **a)
             n += 1
             db.add(alert)

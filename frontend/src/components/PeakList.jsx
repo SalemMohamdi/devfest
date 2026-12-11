@@ -1,15 +1,14 @@
 // PeakList — the next predicted peak periods ("Prochains pics"), easy to scan.
 // Source: the alerts of the latest forecast run (same peak rule as the chart's red dots), so every row is real.
 import { Badge, Group, Stack, Text } from "@mantine/core";
+import EmptyState from "./EmptyState.jsx";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
 import { linkedIds, peakVolume, signedPct, tx } from "../utils/ops.js";
 
 export default function PeakList({ peaks, eventsById = {}, showBank = false, max = 5 }) {
   if (!peaks.length) {
     return (
-      <Text size="sm" c="dimmed">
-        {fr.ui.peaks.empty}
-      </Text>
+      <EmptyState icon="check" tone="ok" text={fr.ui.peaks.empty} />
     );
   }
   return (

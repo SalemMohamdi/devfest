@@ -4,9 +4,11 @@
 // Every number comes from the API (history, forecasts, alerts, events). Bank roles only ever get their own
 // bank: the server applies the scope. The central admin can pick a bank or "Tous" (consolidated total).
 import { useMemo, useState } from "react";
+import EmptyState from "../components/EmptyState.jsx";
+import FilterBar, { FilterSelect } from "../components/FilterBar.jsx";
 import { Link } from "react-router-dom";
 import {
-  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text, Tooltip,
+  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, SimpleGrid, Stack, Switch, Text, Tooltip,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -109,23 +111,21 @@ export default function Dashboard() {
         title={fr.nav.dashboard}
         subtitle={`${fr.filters.bank} : ${scopeLabel} · ${label("channels", channel)}${asOf ? ` · ${fr.app.asOf} ${fmtDateTime(asOf)}` : ""}`}
       >
-        {isCentral && (
-          <Select
-            size="xs" w={150} label={fr.filters.bank} value={bankId} allowDeselect={false}
-            data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]}
-            onChange={setBankId}
-          />
-        )}
-        <Select
-          size="xs" w={170} label={fr.filters.channel} value={channel} allowDeselect={false}
-          data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))}
-          onChange={setChannel}
-        />
         <Button size="xs" variant="default" onClick={runForecast} loading={running} disabled={!meta}
                 leftSection={<Icon name="activity" size={14} />}>
           {fr.forecast.run}
         </Button>
       </PageHeader>
+
+      <FilterBar title={fr.filters.scope} active={(isCentral && bankId !== "ALL" ? 1 : 0) + (channel !== "ALL" ? 1 : 0)}
+                 onReset={() => { if (isCentral) setBankId("ALL"); setChannel("ALL"); }}>
+        {isCentral && (
+          <FilterSelect label={fr.filters.bank} value={bankId} clearable={false} allowDeselect={false} onChange={setBankId}
+                        data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]} />
+        )}
+        <FilterSelect label={fr.filters.channel} value={channel} clearable={false} allowDeselect={false} onChange={setChannel}
+                      data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))} />
+      </FilterBar>
 
       {(error || runError) && <Alert color="red">{error || runError}</Alert>}
 
@@ -298,9 +298,7 @@ export default function Dashboard() {
               </Button>
             </Group>
             {toHandle.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                {fr.ui.alertsPanel.empty}
-              </Text>
+              <EmptyState icon="bell" tone="ok" text={fr.ui.alertsPanel.empty} />
             ) : (
               <Stack gap={0}>
                 {toHandle.slice(0, 4).map((a) => (

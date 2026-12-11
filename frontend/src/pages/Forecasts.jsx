@@ -4,11 +4,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, Select, SimpleGrid, Stack, Table, Text, Tooltip,
+  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, SimpleGrid, Stack, Table, Text, Tooltip,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
+import FilterBar, { FilterSelect } from "../components/FilterBar.jsx";
 import Icon from "../components/Icon.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import useOperationalData from "../hooks/useOperationalData.js";
@@ -177,15 +178,17 @@ export default function Forecasts() {
 
   return (
     <Stack gap="md">
-      <PageHeader title={fr.nav.forecasts} subtitle={P.subtitle}>
+      <PageHeader title={fr.nav.forecasts} subtitle={P.subtitle} />
+
+      <FilterBar title={fr.filters.scope} active={(isCentral && bankId !== "ALL" ? 1 : 0) + (channel !== "ALL" ? 1 : 0)}
+                 onReset={() => { if (isCentral) setBankId("ALL"); setChannel("ALL"); }}>
         {isCentral && (
-          <Select size="xs" w={150} label={fr.filters.bank} value={bankId} allowDeselect={false}
-                  data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]}
-                  onChange={setBankId} />
+          <FilterSelect label={fr.filters.bank} value={bankId} clearable={false} allowDeselect={false} onChange={setBankId}
+                        data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]} />
         )}
-        <Select size="xs" w={170} label={fr.filters.channel} value={channel} allowDeselect={false}
-                data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))} onChange={setChannel} />
-      </PageHeader>
+        <FilterSelect label={fr.filters.channel} value={channel} clearable={false} allowDeselect={false} onChange={setChannel}
+                      data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))} />
+      </FilterBar>
 
       {error && <Alert color="red">{error}</Alert>}
 

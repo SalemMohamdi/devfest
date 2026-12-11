@@ -3,19 +3,25 @@
 //
 // Time zone: FullCalendar would use the browser's local time. We give it the "+01:00" wall-clock time with
 // the offset removed and tell it the zone is UTC, so 10:00 Algiers is always drawn at 10:00, on any laptop.
-import { useEffect, useMemo, useState } from "react";
+//
+// Highlight from an alert (AlertDetail "Voir dans le calendrier"): /calendar?alert=ALR_…&date=…&focus=DEC_…
+// jumps to `date` and outlines the `focus` event; with from/to instead of focus, the alert period is shaded.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import frLocale from "@fullcalendar/core/locales/fr";
 import {
-  Alert, Badge, Card, Group, Loader, SegmentedControl, Select, Stack, Text, Tooltip, useMantineTheme,
+  Alert, Button, Card, Group, Loader, SegmentedControl, Stack, Text, Tooltip,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import EventDetail from "../components/EventDetail.jsx";
+import FilterBar, { FilterField, FilterSelect, countActive } from "../components/FilterBar.jsx";
+import Icon from "../components/Icon.jsx";
 import { colors, fr, label } from "../i18n/fr.js";
-import { addDays } from "../utils/time.js";
+import { addDays, addHours } from "../utils/time.js";
 import "./Calendar.css";
 import PageHeader from "../components/PageHeader.jsx";
 
@@ -25,11 +31,33 @@ const EMPTY_FILTERS = { source: null, category: null, channel: null, status: nul
 
 const naive = (iso) => iso.slice(0, 19); // "2026-11-05T10:00:00+01:00" -> "2026-11-05T10:00:00" (read as UTC)
 const toAlgiers = (fcStr) => `${fcStr.slice(0, 10)}T00:00:00+01:00`; // FullCalendar range -> API timestamp
+// Chip colours for a status, as CSS variables read by Calendar.css (--ev-0 lightest … --ev-9 darkest).
+const toneVars = (status) => {
+  const c = colors.eventStatus[status] ?? "gray";
+  return Object.fromEntries([0, 1, 6, 9].map((i) => [`--ev-${i}`, `var(--mantine-color-${c}-${i})`]));
+};
+
+/** One event chip: time (timed events), lock if confidential, title, declaring bank. Same markup in grid and legend. */
+function EventChip({ status, title, time, bank, confidential }) {
+  return (
+    <div className={`tf-ev tf-ev-${status}`} style={toneVars(status)}>
+      {time && <span className="tf-ev-time">{time}</span>}
+      {confidential && <span className="tf-ev-lock" role="img" aria-label={fr.confidential}>🔒</span>}
+      <span className="tf-ev-title">{title}</span>
+      {bank && <span className="tf-ev-bank">{bank}</span>}
+    </div>
+  );
+}
+
+const HOUR = 3600 * 1000;
+const isMultiDay = (e) => Date.parse(e.end) - Date.parse(e.start) >= 23 * HOUR;
+// all-day ends are exclusive: an event ending on 05/11 at 23:00 must cover 05/11, so the bar ends on 06/11
+const dayAfterEnd = (end) => (end.slice(11, 16) === "00:00" ? end.slice(0, 10) : addDays(end, 1).slice(0, 10));
+
 const opts = (codes, group) => codes.map((c) => ({ value: c, label: label(group, c) }));
 
 export default function CalendarPage() {
   const { user } = useAuth();
-  const theme = useMantineTheme();
   const isCentral = user.role === "central_admin";
 
   const [meta, setMeta] = useState(null);
@@ -40,6 +68,22 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [openId, setOpenId] = useState(null);
+
+  // ---- highlight coming from an alert ----
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const calendarRef = useRef(null);
+  const hl = {
+    alert: params.get("alert"),
+    focus: params.get("focus"),
+    date: params.get("date"),
+    from: params.get("from"),
+    to: params.get("to"),
+  };
+  const hasHighlight = Boolean(hl.alert && (hl.focus || (hl.from && hl.to)));
+  useEffect(() => {
+    if (hl.date) calendarRef.current?.getApi().gotoDate(naive(hl.date));
+  }, [hl.date]);
 
   useEffect(() => {
     Promise.all([api.getMeta(), isCentral ? api.getBanks() : Promise.resolve([])])
@@ -76,24 +120,33 @@ export default function CalendarPage() {
         // mock mode ignores query params: apply the same filters here (no effect on real API results)
         .filter((e) => Object.entries(filters).every(([k, v]) => !v || (k === "channel" ? e.channels?.includes(v) : e[k] === v)))
         .map((e) => {
-          const c = theme.colors[colors.eventStatus[e.status] ?? "gray"];
-          const outline = e.status === "propose" || e.status === "en_attente";
           return {
             id: e.event_id,
-            title: e.bank_id ? `${e.title} · ${e.bank_id}` : e.title,
-            start: naive(e.start),
-            end: naive(e.end),
-            backgroundColor: outline ? c[1] : e.status === "rejete" ? c[1] : c[6],
-            borderColor: c[7],
-            textColor: outline || e.status === "rejete" ? c[9] : "#fff",
-            classNames: [
-              `ev-${e.status}`,
-              e.visibility === "organisation_uniquement" ? "ev-confidentiel" : "",
-            ].filter(Boolean),
+            title: e.title,
+            // Events of 24 h or more go in the all-day row (bars), so week view doesn't draw day-long columns.
+            ...(isMultiDay(e)
+              ? { allDay: true, start: e.start.slice(0, 10), end: dayAfterEnd(e.end) }
+              : { start: naive(e.start), end: naive(e.end) }),
+            extendedProps: { status: e.status, bank: e.bank_id, confidential: e.visibility === "organisation_uniquement" },
+            classNames: [isMultiDay(e) ? "" : "tf-short", e.event_id === hl.focus ? "ev-highlight" : ""].filter(Boolean),
           };
-        }),
-    [events, filters, theme],
+        })
+        // The alert period, when the alert has no linked event: shaded background bands.
+        // `to` is the start of the alert's last hour, so the band ends one hour later.
+        // Month view only draws all-day bands (whole days); week view draws the exact hours.
+        .concat(
+          !hl.focus && hl.from && hl.to
+            ? [
+                { id: "__alert_period", start: hl.from.slice(0, 10), end: addDays(hl.to, 1).slice(0, 10), allDay: true,
+                  display: "background", classNames: ["tf-hl-period"] },
+                { id: "__alert_hours", start: naive(hl.from), end: naive(addHours(hl.to, 1)),
+                  display: "background", classNames: ["tf-hl-period"] },
+              ]
+            : [],
+        ),
+    [events, filters, hl.focus, hl.from, hl.to],
   );
+  const focusMissing = Boolean(hl.focus) && !loading && range && !fcEvents.some((e) => e.id === hl.focus);
 
   const set = (key) => (v) => setFilters((f) => ({ ...f, [key]: v }));
 
@@ -104,97 +157,105 @@ export default function CalendarPage() {
         {loading && <Loader size="sm" />}
       </Group>
 
-      <Group gap="sm" align="flex-end" wrap="wrap">
-        <Select
-          label={fr.filters.status}
-          w={210}
-          clearable
-          placeholder={fr.filters.all}
-          value={filters.status}
-          onChange={set("status")}
-          data={opts(STATUSES, "eventStatus")}
-        />
-        <SegmentedControl
-          value={filters.source ?? "all"}
-          onChange={(v) => set("source")(v === "all" ? null : v)}
-          data={[{ value: "all", label: fr.filters.all }, ...opts(["calendar", "declared"], "source")]}
-        />
-        <Select
-          label={fr.filters.category}
-          w={240}
-          clearable
-          searchable
-          placeholder={fr.filters.all}
-          value={filters.category}
-          onChange={set("category")}
-          data={(meta?.categories ?? []).map((c) => ({ value: c.code, label: c.label_fr }))}
-        />
-        <Select
-          label={fr.filters.channel}
-          w={170}
-          clearable
-          placeholder={fr.filters.all}
-          value={filters.channel}
-          onChange={set("channel")}
-          data={opts(CHANNELS, "channelsShort")}
-        />
-        {isCentral && (
-          <Select
-            label={fr.filters.bank}
-            w={160}
-            clearable
-            placeholder={fr.filters.all}
-            value={filters.bank_id}
-            onChange={set("bank_id")}
-            data={banks.map((b) => b.bank_id)}
+      <FilterBar active={countActive(filters)} onReset={() => setFilters(EMPTY_FILTERS)}
+                 summary={fr.calendarCount(fcEvents.filter((e) => e.display !== "background").length)}>
+        <FilterField label={fr.filters.source} wide>
+          <SegmentedControl
+            value={filters.source ?? "all"}
+            onChange={(v) => set("source")(v === "all" ? null : v)}
+            data={[{ value: "all", label: fr.filters.all }, ...opts(["calendar", "declared"], "source")]}
           />
+        </FilterField>
+        <FilterSelect label={fr.filters.status} value={filters.status} onChange={set("status")} data={opts(STATUSES, "eventStatus")} />
+        <FilterSelect label={fr.filters.category} searchable value={filters.category} onChange={set("category")}
+                      data={(meta?.categories ?? []).map((c) => ({ value: c.code, label: c.label_fr }))} />
+        <FilterSelect label={fr.filters.channel} value={filters.channel} onChange={set("channel")} data={opts(CHANNELS, "channelsShort")} />
+        {isCentral && (
+          <FilterSelect label={fr.filters.bank} value={filters.bank_id} onChange={set("bank_id")} data={banks.map((b) => b.bank_id)} />
         )}
-      </Group>
+      </FilterBar>
 
       {/* Legend: colour + style + plain-words meaning of each status */}
-      <Group gap="xs">
+      <div className="tf-cal-legend">
+        <span className="tf-cal-legend-label">{fr.filters.status}</span>
         {STATUSES.map((s) => (
           <Tooltip key={s} label={fr.eventStatusHelp[s]} multiline w={280}>
-            <Badge
-              color={colors.eventStatus[s]}
-              variant={s === "propose" || s === "en_attente" ? "outline" : s === "rejete" ? "light" : "filled"}
-              style={{
-                borderStyle: s === "propose" ? "dashed" : undefined,
-                textDecoration: s === "rejete" ? "line-through" : undefined,
-                cursor: "help",
-              }}
-            >
-              {label("eventStatus", s)}
-            </Badge>
+            <div tabIndex={0}>
+              <EventChip status={s} title={label("eventStatus", s)} />
+            </div>
           </Tooltip>
         ))}
-        <Badge variant="filled" color="dark">
-          🔒 {fr.confidential}
-        </Badge>
-      </Group>
+        <EventChip status="confirme" title={fr.confidential} confidential />
+      </div>
 
       {error && <Alert color="red">{error}</Alert>}
 
-      <Card withBorder radius="md" padding="sm">
+      {hasHighlight && (
+        <Alert color="satim" variant="light" icon={<Icon name="bell" size={18} />}>
+          <Group justify="space-between" gap="sm" wrap="wrap">
+            <div>
+              <Text size="sm" fw={600}>
+                {hl.focus ? fr.alert.highlightEvent(hl.alert, hl.focus) : fr.alert.highlightPeriod(hl.alert)}
+              </Text>
+              {focusMissing && (
+                <Text size="xs" c="dimmed">
+                  {fr.alert.highlightMissing}
+                </Text>
+              )}
+            </div>
+            <Group gap="xs">
+              <Button size="xs" variant="default" onClick={() => navigate("/alerts")}>
+                {fr.alert.backToAlerts}
+              </Button>
+              <Button size="xs" variant="subtle" onClick={() => setParams({}, { replace: true })}>
+                {fr.alert.clearHighlight}
+              </Button>
+            </Group>
+          </Group>
+        </Alert>
+      )}
+
+      <Card withBorder radius="md" padding="md" className="tf-cal">
         {meta ? (
           <FullCalendar
+            ref={calendarRef}
             plugins={[dayGridPlugin, timeGridPlugin]}
             locale={frLocale}
             timeZone="UTC"
             now={naive(meta.as_of)}
-            initialDate={naive(addDays(meta.as_of, 1))}
+            initialDate={hl.date ? naive(hl.date) : naive(addDays(meta.as_of, 1))}
             initialView="dayGridMonth"
             headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek" }}
             height="auto"
-            dayMaxEvents={4}
+            dayMaxEvents={false} /* every event stays visible in the grid, no "+ n more" link */
             eventDisplay="block"
+            dayHeaderFormat={{ weekday: "short" }}
+            scrollTime="07:00:00" /* week view opens on the working day; night hours stay reachable */
+            eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+            slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+            eventContent={(arg) =>
+              arg.event.display === "background" ? null : (
+                <EventChip
+                  status={arg.event.extendedProps.status}
+                  title={arg.event.title}
+                  /* no time for all-day or midnight starts (whole-day events); week view shows hours on the axis */
+                  time={arg.event.allDay || arg.view.type === "timeGridWeek" || arg.timeText === "00:00" ? null : arg.timeText}
+                  bank={arg.event.extendedProps.bank}
+                  confidential={arg.event.extendedProps.confidential}
+                />
+              )
+            }
             nowIndicator
             events={fcEvents}
             datesSet={(info) => setRange({ start: toAlgiers(info.startStr), end: toAlgiers(info.endStr) })}
-            eventClick={(info) => setOpenId(info.event.id)}
+            eventClick={(info) => info.event.display !== "background" && setOpenId(info.event.id)}
             eventDidMount={(info) => {
               const e = events.find((x) => x.event_id === info.event.id);
-              if (e) info.el.title = `${label("eventStatus", e.status)} · ${categoryName(e.category)}`;
+              if (e) info.el.title = `${e.title}\n${label("eventStatus", e.status)} · ${categoryName(e.category)}${e.bank_id ? ` · ${e.bank_id}` : ""}`;
+              if (info.event.id === hl.focus || info.event.id === "__alert_period") {
+                const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                info.el.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+              }
             }}
           />
         ) : (

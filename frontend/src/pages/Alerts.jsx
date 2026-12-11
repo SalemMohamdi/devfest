@@ -1,25 +1,31 @@
-// Alerts page (DO-4, owner: M4).
+// Alerts page (DO-4, owner: M4). Compact cards; a click opens AlertDetail (reason, linked events, calendar link, ack).
+// Card columns follow the width actually available (sidebar open or not), not the screen width.
 // Uses from api/client.js (M3): api.getAlerts(params), api.ackAlert(alertId, comment), api.getBanks()
 // The server already limits alerts to the user's banks; the bank filter only appears when several banks are visible.
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Group, Loader, Modal, Select, SimpleGrid, Stack, Text, Textarea } from "@mantine/core";
+import { Alert, Center, Loader, SimpleGrid, Stack } from "@mantine/core";
 import AlertCard from "../components/AlertCard.jsx";
+import AlertDetail from "../components/AlertDetail.jsx";
+import EmptyState from "../components/EmptyState.jsx";
+import FilterBar, { FilterSelect, countActive } from "../components/FilterBar.jsx";
+import ListPagination from "../components/ListPagination.jsx";
 import { api } from "../api/client.js";
 import { fr } from "../i18n/fr.js";
 import PageHeader from "../components/PageHeader.jsx";
 
 const PRIORITY_ORDER = { haute: 0, moyenne: 1, basse: 2 };
+const PAGE_SIZE = 12; // 4 rows of 3 cards on a wide screen
+const NO_FILTERS = { status: null, priority: null, horizon: null, bank_id: null };
 const opts = (obj) => Object.entries(obj).map(([value, lbl]) => ({ value, label: lbl }));
 
 export default function AlertsPage() {
   const [alerts, setAlerts] = useState([]);
   const [banks, setBanks] = useState([]);
-  const [filters, setFilters] = useState({ status: "nouvelle", priority: null, horizon: null, bank_id: null });
+  const [filters, setFilters] = useState({ ...NO_FILTERS, status: "nouvelle" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [ackTarget, setAckTarget] = useState(null); // alert being acknowledged
-  const [comment, setComment] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [openId, setOpenId] = useState(null); // alert whose details drawer is open
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     api.getBanks().then(setBanks).catch(() => setBanks([]));
@@ -44,22 +50,18 @@ export default function AlertsPage() {
     [alerts, filters],
   );
 
-  const setFilter = (key) => (value) => setFilters((f) => ({ ...f, [key]: value }));
+  const setFilter = (key) => (value) => {
+    setFilters((f) => ({ ...f, [key]: value }));
+    setPage(1);
+  };
+  // Back to page 1 when the filters change; stay on a valid page when an acknowledged alert leaves the list.
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const pageItems = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
-  async function confirmAck() {
-    if (!comment.trim()) return;
-    setSaving(true);
-    try {
-      const updated = await api.ackAlert(ackTarget.alert_id, comment.trim());
-      setAlerts((list) => list.map((a) => (a.alert_id === updated.alert_id ? updated : a)));
-      setAckTarget(null);
-      setComment("");
-    } catch (e) {
-      setError(fr.errors[e?.status] ?? fr.errors.network);
-    } finally {
-      setSaving(false);
-    }
-  }
+  // Acknowledged in the drawer: update the list in place; the drawer stays open on the updated alert.
+  const onAcked = (updated) => setAlerts((list) => list.map((a) => (a.alert_id === updated.alert_id ? updated : a)));
+  const opened = alerts.find((a) => a.alert_id === openId) ?? null;
 
   return (
     <Stack gap="md">
@@ -67,55 +69,38 @@ export default function AlertsPage() {
         <PageHeader title={fr.nav.alerts} subtitle={fr.alert.pageSubtitle} />
       </div>
 
-      <Group align="flex-end" gap="sm">
-        <Select label={fr.filters.status} placeholder={fr.filters.all} clearable w={180}
-                data={opts(fr.alert.status)} value={filters.status} onChange={setFilter("status")} />
-        <Select label={fr.filters.priority} placeholder={fr.filters.all} clearable w={160}
-                data={opts(fr.alert.priority)} value={filters.priority} onChange={setFilter("priority")} />
-        <Select label={fr.alert.horizon} placeholder={fr.filters.all} clearable w={160}
-                data={opts(fr.horizons)} value={filters.horizon} onChange={setFilter("horizon")} />
+      <FilterBar active={countActive(filters)} onReset={() => { setFilters(NO_FILTERS); setPage(1); }}
+                 summary={fr.alert.count(shown.length)}>
+        <FilterSelect label={fr.filters.status} data={opts(fr.alert.status)} value={filters.status} onChange={setFilter("status")} />
+        <FilterSelect label={fr.filters.priority} data={opts(fr.alert.priority)} value={filters.priority}
+                      onChange={setFilter("priority")} />
+        <FilterSelect label={fr.alert.horizon} data={opts(fr.horizons)} value={filters.horizon} onChange={setFilter("horizon")} />
         {banks.length > 1 && (
-          <Select label={fr.filters.bank} placeholder={fr.filters.all} clearable w={160}
-                  data={banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))}
-                  value={filters.bank_id} onChange={setFilter("bank_id")} />
+          <FilterSelect label={fr.filters.bank} data={banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))}
+                        value={filters.bank_id} onChange={setFilter("bank_id")} />
         )}
-        <Button variant="subtle"
-                onClick={() => setFilters({ status: null, priority: null, horizon: null, bank_id: null })}>
-          {fr.filters.reset}
-        </Button>
-        <Text size="sm" c="dimmed" ml="auto">{fr.alert.count(shown.length)}</Text>
-      </Group>
+      </FilterBar>
 
       {error && <Alert color="red">{error}</Alert>}
 
       {loading ? (
-        <Loader />
+        <Center py="xl">
+          <Loader />
+        </Center>
       ) : shown.length === 0 ? (
-        <Text c="dimmed">{fr.alert.noAlerts}</Text>
+        <EmptyState icon="bell" tone="ok" text={fr.alert.noAlerts} />
       ) : (
-        <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
-          {shown.map((a) => (
-            <AlertCard key={a.alert_id} alert={a} onAck={setAckTarget} />
+        <SimpleGrid type="container" cols={{ base: 1, "820px": 2, "1240px": 3 }} spacing="sm">
+          {pageItems.map((a) => (
+            <AlertCard key={a.alert_id} alert={a} onOpen={(x) => setOpenId(x.alert_id)} selected={a.alert_id === openId} />
           ))}
         </SimpleGrid>
       )}
 
-      <Modal opened={!!ackTarget} onClose={() => setAckTarget(null)} title={fr.alert.ackTitle} centered>
-        {ackTarget && (
-          <Stack>
-            <Text size="sm">
-              {ackTarget.alert_id} · {ackTarget.bank_id} · {ackTarget.reason}
-            </Text>
-            <Textarea label={fr.alert.ackComment} placeholder={fr.alert.ackPlaceholder} autosize minRows={3}
-                      value={comment} onChange={(e) => setComment(e.currentTarget.value)} required />
-            <Text size="xs" c="dimmed">{fr.audit.appendOnly}</Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setAckTarget(null)}>{fr.common.cancel}</Button>
-              <Button onClick={confirmAck} loading={saving} disabled={!comment.trim()}>{fr.alert.ack}</Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+      <ListPagination total={shown.length} page={current} pageSize={PAGE_SIZE} onChange={setPage} />
+
+      <AlertDetail alert={opened} onClose={() => setOpenId(null)} onAcked={onAcked} />
+
     </Stack>
   );
 }

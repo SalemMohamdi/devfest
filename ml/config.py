@@ -72,6 +72,7 @@ IMPACT_ORDER = {"faible": 1, "moyen": 2, "eleve": 3}
 # Peak rule (ARCHITECTURE.md §4) - defaults, overridable by admin alert rules
 PEAK_PCT = 0.30
 PEAK_MIN_VOLUME = 100
+PEAK_THRESHOLD_FILE = ARTIFACTS / "peak_thresholds.json"  # ML-11: calibrated forecast trigger per horizon
 BAND_QUANTILES = (0.10, 0.90)  # 80 % band from validation residuals
 FORECAST_DECIMALS = 1  # precision used by the API for forecast volumes
 SEED = 42
