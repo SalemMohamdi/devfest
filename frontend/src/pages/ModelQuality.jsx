@@ -1,8 +1,4 @@
-// ModelQuality (FE-8): how good the forecast is, read from GET /api/model/metrics (= ml/artifacts/metrics.json,
-// written by M1). Nothing is computed here: every number on this page is the one in metrics.json.
-//   - protocol: the time split (never random)
-//   - per horizon: baseline vs LightGBM (WAPE, MAE, peaks detected, false alarms), 80 % band coverage, engine served
-//   - WAPE per channel, most influential features, and a replay chart (past forecast vs what really happened)
+// Saved benchmark results and replay forecasts from the API.
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert, Badge, Card, Group, Loader, SegmentedControl, SimpleGrid, Stack, Table, Text,
@@ -14,6 +10,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
 import { featureLabel, fr, label } from "../i18n/fr.js";
 import PageHeader from "../components/PageHeader.jsx";
+import { modelName } from "../utils/ops.js";
 
 // Replay origin: one week before the demo clock, so the 168 forecast hours all have observed values.
 const REPLAY_AS_OF = "2026-10-24T23:00:00+01:00";
@@ -93,6 +90,8 @@ export default function ModelQuality() {
   if (!metrics) return <Loader m="xl" />;
 
   const split = metrics.split ?? {};
+  const benchmarkModel = metrics.model_version ? modelName(metrics.model_version) : fr.model.modelName;
+  const hasAlertMetrics = rows.some((h) => h.peak_recall || h.false_alarm_rate);
   const maxGain = features[0]?.gain || 1;
 
   return (
@@ -101,7 +100,7 @@ export default function ModelQuality() {
         <div>
           <PageHeader title={fr.model.title} />
           <Text c="dimmed" size="sm">
-            {fr.model.baselineName} → {fr.model.modelName}
+            {fr.model.baselineName} → {benchmarkModel}
           </Text>
         </div>
         {metrics._mock && <Badge color="orange">MOCK</Badge>}
@@ -133,8 +132,8 @@ export default function ModelQuality() {
                 <Table.Th />
                 <Table.Th>{fr.model.wape}</Table.Th>
                 <Table.Th>{fr.model.mae}</Table.Th>
-                <Table.Th>{fr.model.peakRecall}</Table.Th>
-                <Table.Th>{fr.model.falseAlarm}</Table.Th>
+                {hasAlertMetrics && <Table.Th>{fr.model.peakRecall}</Table.Th>}
+                {hasAlertMetrics && <Table.Th>{fr.model.falseAlarm}</Table.Th>}
                 <Table.Th>{fr.model.coverage}</Table.Th>
                 <Table.Th>{fr.model.selected}</Table.Th>
               </Table.Tr>
@@ -145,16 +144,16 @@ export default function ModelQuality() {
                   <Table.Td fw={600}>{label("horizons", h.horizon)}</Table.Td>
                   <Table.Td><Compare base={h.baseline?.wape} model={h.model?.wape} fmt={pct} /></Table.Td>
                   <Table.Td><Compare base={h.baseline?.mae} model={h.model?.mae} fmt={tx} /></Table.Td>
-                  <Table.Td>
+                  {hasAlertMetrics && <Table.Td>
                     <Compare base={h.peak_recall?.baseline} model={h.peak_recall?.model} fmt={pct} lowerIsBetter={false} />
-                  </Table.Td>
-                  <Table.Td>
+                  </Table.Td>}
+                  {hasAlertMetrics && <Table.Td>
                     <Compare base={h.false_alarm_rate?.baseline} model={h.false_alarm_rate?.model} fmt={pct} />
-                  </Table.Td>
+                  </Table.Td>}
                   <Table.Td>{pct(h.coverage_80)}</Table.Td>
                   <Table.Td>
-                    <Badge variant="light" color={h.selected === "lightgbm" ? "satim" : "gray"}>
-                      {h.selected === "lightgbm" ? fr.model.modelName : h.selected ? fr.model.baselineName : fr.common.none}
+                    <Badge variant="light" color={h.selected === "baseline" ? "gray" : "satim"}>
+                      {h.selected === "baseline" ? fr.model.baselineName : h.selected ? benchmarkModel : fr.common.none}
                     </Badge>
                   </Table.Td>
                 </Table.Tr>
@@ -173,8 +172,8 @@ export default function ModelQuality() {
         />
       </Group>
 
-      <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
-        <Card withBorder radius="md" padding="md">
+      <SimpleGrid cols={{ base: 1, lg: channels.length ? 2 : 1 }} spacing="md">
+        {channels.length > 0 && <Card withBorder radius="md" padding="md">
           <Text fw={600} mb="xs">
             {fr.model.wape} · {fr.filters.channel} · {label("horizons", horizon)}
           </Text>
@@ -186,10 +185,10 @@ export default function ModelQuality() {
               <Tooltip formatter={(v) => `${v.toFixed(1).replace(".", ",")} %`} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Bar dataKey="baseline" name={fr.model.baselineName} fill={theme.colors.gray[5]} />
-              <Bar dataKey="model" name={fr.model.modelName} fill={theme.colors.satim[6]} />
+              <Bar dataKey="model" name={benchmarkModel} fill={theme.colors.satim[6]} />
             </BarChart>
           </ResponsiveContainer>
-        </Card>
+        </Card>}
 
         <Card withBorder radius="md" padding="md">
           <Text fw={600} mb="xs">
@@ -225,7 +224,7 @@ export default function ModelQuality() {
           <Text fw={600}>{fr.forecast.replay}</Text>
           {replay?.model && (
             <Badge variant="light" color="gray">
-              {replay.model}
+              {modelName(replay.model, replay._mock)}
             </Badge>
           )}
         </Group>

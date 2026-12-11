@@ -1,9 +1,6 @@
 """Forecast runs: compute, store, read back (BE-5). ARCHITECTURE.md §3, §7.2.
 
-Model choice:
-- FORECAST_MODEL=lightgbm and `ml.predict.forecast` importable -> the ML model (M1 contract, PLAN.md §2).
-- otherwise (or if the ML call fails) -> the built-in seasonal-naive baseline below. This is the
-  required safe fallback (CLAUDE.md §12), so the demo always has a forecast.
+Active forecasts use the saved Stage 6 CatBoost checkpoints.
 
 Storage: one ForecastRun row + one ForecastPoint per (bank, channel, lead). Totals (channel=ALL, bank=ALL)
 are sums computed when reading.
@@ -20,15 +17,13 @@ from backend.app.codes import CHANNELS
 from backend.app.config import settings
 from backend.app.models import (AlertRule, Bank, Event, ForecastExplanation, ForecastPoint, ForecastRun,
                                 TransactionHourly as Tx, User)
-from backend.app.services import audit
+from backend.app.services import audit, stage6
 from backend.app.timeutil import now, parse_iso, to_iso
+from ml.stage6 import FIRST_REPLAY_ORIGIN, MODEL_VERSION, RELEASE_ORIGIN, Stage6Unavailable
 
 log = logging.getLogger(__name__)
 
 HORIZON = 168  # hours forecast per run
-WEEK = 168
-BAND_PCT = 0.15  # baseline band = ±15 % (ML-2 stub rule) until the residual-quantile bands arrive (ML-5)
-BASELINE_MODEL = "baseline_seasonal_naive"
 
 
 # ---------------------------------------------------------------- helpers
@@ -37,11 +32,14 @@ def _h(dt: datetime, hours: int) -> str:
 
 
 def check_as_of(value: str | None) -> datetime:
-    """Demo clock by default. Earlier = replay mode. Rounded down to the hour. 400 if no usable history."""
+    """Select the live release or a replay origin supported by a saved CatBoost checkpoint."""
     dt = parse_iso(value) if value else parse_iso(settings.as_of)
     dt = dt.replace(minute=0, second=0, microsecond=0)
-    if dt > parse_iso(settings.as_of):
+    if dt > min(parse_iso(settings.as_of), RELEASE_ORIGIN):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="as_of is after the end of the data (AS_OF)")
+    if dt < FIRST_REPLAY_ORIGIN:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail=f"CatBoost replay is available from {to_iso(FIRST_REPLAY_ORIGIN)}.")
     return dt
 
 
@@ -57,8 +55,7 @@ def peak_rule(rules: list[AlertRule], bank_id: str | None, channel: str | None) 
 def is_peak(yhat: float | None, normal: float | None, rule: AlertRule, margin: float = 1.0) -> bool:
     """ARCHITECTURE.md §3.8: yhat >= N*(1+pct)*margin and yhat >= min_volume, or yhat >= abs_threshold.
 
-    margin < 1 only on hours forecast by LightGBM: the model stays below the truth on peak hours, so ML-11
-    calibrated on June the forecast level that best announces a real +30 % peak (see `peak_margins`)."""
+    Optional margins support alert benchmarks. Live CatBoost runs use the configured thresholds."""
     if yhat is None:
         return False
     if rule.abs_threshold is not None and yhat >= rule.abs_threshold:
@@ -67,65 +64,6 @@ def is_peak(yhat: float | None, normal: float | None, rule: AlertRule, margin: f
             and yhat >= rule.min_volume)
 
 
-def peak_margins(model_version: str | None, as_of: str | datetime) -> list[float]:
-    """One factor per lead (index = lead - 1) for `is_peak`, from `ml.predict.peak_margins` (ML-11).
-    1.0 everywhere for baseline runs, or when the ML package or its calibration file is not there."""
-    ones = [1.0] * HORIZON
-    if not model_version or model_version in (BASELINE_MODEL, ML_STUB_MODEL):
-        return ones
-    try:
-        import pandas as pd
-        import ml.predict as mp
-        if not hasattr(mp, "peak_margins"):
-            return ones
-        margins = [float(m) for m in mp.peak_margins(pd.Timestamp(as_of))]
-    except Exception:  # never break a forecast or an alert run because of the calibration file
-        log.warning("peak margins unavailable, using the plain alert rule", exc_info=True)
-        return ones
-    return margins if len(margins) == HORIZON and all(0 < m <= 1 for m in margins) else ones
-
-
-# ---------------------------------------------------------------- baseline model
-def _load_history(db: Session, bank_ids: list[str], as_of: datetime) -> dict[tuple[str, str, str], float | None]:
-    """{(bank, channel, ts): tx_count} for the 4 weeks before as_of (all the lags the baseline needs)."""
-    rows = db.execute(
-        select(Tx.bank_id, Tx.channel, Tx.ts, Tx.tx_count).where(
-            Tx.bank_id.in_(bank_ids), Tx.ts > _h(as_of, -4 * WEEK), Tx.ts <= to_iso(as_of)
-        )
-    )
-    return {(r.bank_id, r.channel, r.ts): r.tx_count for r in rows}
-
-
-def baseline_forecast(db: Session, banks: list[Bank], as_of: datetime, rules: list[AlertRule]) -> list[dict]:
-    """Seasonal naive: yhat = y(t-168h), fallback y(t-336h), then N.  N = mean of y(t-168k), k=1..4.
-    Only data <= as_of is used (t-168 <= as_of for every lead <= 168). No forecast before a channel's launch."""
-    hist = _load_history(db, [b.bank_id for b in banks], as_of)
-    points = []
-    for bank in banks:
-        for ch in CHANNELS:
-            launch = parse_iso(bank.launch(ch))
-            for lead in range(1, HORIZON + 1):
-                t = as_of + timedelta(hours=lead)
-                if t < launch:
-                    continue
-                lags = [hist.get((bank.bank_id, ch, _h(t, -WEEK * k))) for k in (1, 2, 3, 4)]
-                known = [v for v in lags if v is not None]
-                normal = sum(known) / len(known) if known else None
-                baseline = lags[0] if lags[0] is not None else lags[1]
-                yhat = baseline if baseline is not None else normal
-                if yhat is None:  # no history at all yet (channel just launched)
-                    continue
-                points.append({
-                    "bank_id": bank.bank_id, "channel": ch, "ts": to_iso(t), "lead": lead,
-                    "yhat": yhat, "lo": yhat * (1 - BAND_PCT), "hi": yhat * (1 + BAND_PCT),
-                    "baseline": baseline, "normal": normal,
-                    "is_peak": is_peak(yhat, normal, peak_rule(rules, bank.bank_id, ch)),
-                    "scenario_yhat": None,
-                })
-    return points
-
-
-# ---------------------------------------------------------------- ML model (M1 contract)
 def _counting_events(db: Session, bank_id: str) -> list[Event]:
     """Events that count in bank X's main forecast (CLAUDE.md §7.8): calendar confirme/estime,
     declared approuve OF THAT BANK only. Never rejete, never another bank's declared event."""
@@ -135,110 +73,36 @@ def _counting_events(db: Session, bank_id: str) -> list[Event]:
     ))))
 
 
-ML_STUB_MODEL = "ml_stub_seasonal_naive"  # name shown while ml.predict has no MODEL_VERSION (ML-2 stub)
-
-
-def ml_model_name(as_of: datetime | None = None) -> str:
-    """The model label stored on runs. `ml.predict.model_label(as_of)` says which engine is really served at
-    that date (final boosters, replay boosters, or baseline if none could be loaded); older ml.predict
-    versions only expose `MODEL_VERSION`. We never write "lightgbm" ourselves, so the API can't claim a
-    model that isn't actually served."""
-    try:
-        import ml.predict as mp
-    except ImportError:
-        return BASELINE_MODEL
-    if as_of is not None and hasattr(mp, "model_label"):
-        import pandas as pd
-        return str(mp.model_label(pd.Timestamp(as_of)))
-    return str(getattr(mp, "MODEL_VERSION", ML_STUB_MODEL))
-
-
-EVENT_TIME_FIELDS = ("created_at", "updated_at", "validated_at")
-
-
-def _scenario_events(db: Session, bank_id: str) -> list[Event]:
-    """Events that only feed the "si approuvé" curve of bank X: its own pending declarations and the
-    calendar's `propose` events. Never another bank's pending event (it is not visible to bank X)."""
-    return list(db.scalars(select(Event).where(or_(
-        and_(Event.source == "calendar", Event.status == "propose"),
-        and_(Event.source == "declared", Event.status == "en_attente", Event.bank_id == bank_id),
-    ))))
-
-
-def _events_frame(events: list[Event], as_of: datetime, live: bool):
-    """Events as the DataFrame ml.predict expects.
-
-    ml.predict is point-in-time: it ignores an event whose created/updated/validated time is after the
-    forecast origin (no peeking at the future in backtests). In the app, a LIVE run (as_of = the AS_OF demo
-    clock) stands for "now", and everything stored in the database is known now - but events created in the
-    app carry the real wall-clock time, which is after the demo clock. So for a live run only, those times are
-    capped at as_of. Replay runs (earlier as_of) keep the real times, so they stay point-in-time."""
-    import pandas as pd
-
-    cap = to_iso(as_of)
-    rows = []
-    for e in events:
-        row = {c.name: getattr(e, c.name) for c in Event.__table__.columns}
-        if live:
-            for field in EVENT_TIME_FIELDS:
-                if row[field] and row[field] > cap:  # same fixed +01:00 format -> string order = time order
-                    row[field] = cap
-        rows.append(row)
-    return pd.DataFrame(rows, columns=[c.name for c in Event.__table__.columns])
-
-
 def _num(value) -> float | None:
     import pandas as pd
 
-    return None if value is None or pd.isna(value) else float(value)
+    return None if pd.isna(value) else float(value)
 
 
-def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> tuple[list[dict], list[dict]] | None:
-    """Call ml.predict.forecast (+ explain when available) once per bank, so each bank only gets the events it
-    may use (CLAUDE.md §7.5, §7.8). Returns (points, explanations), or None when the ML is not available,
-    so the caller falls back to the built-in baseline."""
-    if settings.forecast_model == "baseline":
-        return None
+def _catboost_forecast(db: Session, banks: list[Bank], as_of: datetime,
+                       rules: list[AlertRule]) -> tuple[list[dict], list[dict]]:
+    points, explanations = [], []
     try:
-        import pandas as pd
-        import ml.predict as mp
-    except ImportError:
-        log.info("ml.predict not available yet -> baseline")
-        return None
-    live = as_of == parse_iso(settings.as_of)
-    try:
-        start = _h(as_of, -6 * WEEK)
-        banks_df = pd.DataFrame([{c.name: getattr(b, c.name) for c in Bank.__table__.columns} for b in banks])
-        points, explanations = [], []
         for bank in banks:
-            hist = pd.read_sql(select(Tx.ts, Tx.bank_id, Tx.channel, Tx.tx_count).where(
-                Tx.bank_id == bank.bank_id, Tx.ts > start, Tx.ts <= to_iso(as_of)), db.connection())
-            events = _events_frame(_counting_events(db, bank.bank_id), as_of, live)
-            scenario = _scenario_events(db, bank.bank_id)
-            args = dict(history=hist, events=events, banks=banks_df, as_of=pd.Timestamp(as_of),
-                        bank_ids=[bank.bank_id],
-                        scenario_events=_events_frame(scenario, as_of, live) if scenario else None)
-            out = mp.forecast(**args)
-            for r in out.to_dict("records"):
+            frame, effects = stage6.forecast(db, bank, as_of)
+            for row in frame.to_dict("records"):
+                rule = peak_rule(rules, bank.bank_id, row["channel"])
+                normal = _num(row["normal"])
                 points.append({
-                    "bank_id": r["bank_id"], "channel": r["channel"], "ts": to_iso(pd.Timestamp(r["ts"]).to_pydatetime()),
-                    "lead": int(r["lead"]), "yhat": float(r["yhat"]), "lo": float(r["lo"]), "hi": float(r["hi"]),
-                    "baseline": _num(r.get("baseline")), "normal": _num(r.get("normal")),
-                    "is_peak": bool(r.get("is_peak", False)), "scenario_yhat": _num(r.get("scenario_yhat")),
+                    "bank_id": bank.bank_id, "channel": row["channel"], "ts": to_iso(row["ts"]),
+                    "lead": int(row["lead"]), "yhat": float(row["yhat"]), "lo": float(row["lo"]),
+                    "hi": float(row["hi"]), "baseline": _num(row["baseline"]), "normal": normal,
+                    "is_peak": is_peak(row["yhat"], normal, rule), "scenario_yhat": _num(row["scenario_yhat"]),
                 })
-            if hasattr(mp, "explain"):
-                for x in mp.explain(**args):
-                    explanations.append({
-                        "bank_id": bank.bank_id, "event_id": x["event_id"], "title": x["title"], "status": x["status"],
-                        "effect_pct": float(x["effect_pct"]), "effect_lo_pct": _num(x.get("effect_lo_pct")),
-                        "effect_hi_pct": _num(x.get("effect_hi_pct")),
-                        "start": to_iso(pd.Timestamp(x["start"]).to_pydatetime()),
-                        "end": to_iso(pd.Timestamp(x["end"]).to_pydatetime()),
-                    })
-        return points, explanations
-    except Exception:  # noqa: BLE001 — the demo must never break because of the model
-        log.exception("ml.predict failed -> baseline")
-        return None
+            explanations.extend({
+                **effect, "bank_id": bank.bank_id,
+                "start": to_iso(effect["start"]), "end": to_iso(effect["end"]),
+            } for effect in effects)
+    except (Stage6Unavailable, OSError) as exc:
+        log.exception("Stage 6 CatBoost forecast is unavailable")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Stage 6 CatBoost forecasts are unavailable.") from exc
+    return points, explanations
 
 
 # ---------------------------------------------------------------- runs
@@ -269,14 +133,10 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
     banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
     rules = list(db.scalars(select(AlertRule)))
 
-    result = ml_forecast(db, banks, as_of)
-    if result is None:
-        points, explanations, model = baseline_forecast(db, banks, as_of, rules), [], BASELINE_MODEL
-    else:
-        (points, explanations), model = result, ml_model_name(as_of)
+    points, explanations = _catboost_forecast(db, banks, as_of, rules)
 
     run = ForecastRun(run_id=_next_run_id(db), as_of=to_iso(as_of), created_at=to_iso(now()),
-                      created_by=user.user_id, bank_ids=",".join(bank_ids), model_version=model, scenario=False)
+                      created_by=user.user_id, bank_ids=",".join(bank_ids), model_version=MODEL_VERSION, scenario=False)
     db.add(run)
     db.flush()
     if points:
@@ -286,7 +146,7 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
     is_now = as_of == parse_iso(settings.as_of)
     run.alerts_created = alerts.generate_for_run(db, run) if is_now else []
     audit.record(db, entity_type="forecast", entity_id=run.run_id, action="FORECAST_RUN", actor_user_id=user.user_id,
-                 comment=f"as_of={run.as_of} banks={run.bank_ids} model={model} points={len(points)} "
+                 comment=f"as_of={run.as_of} banks={run.bank_ids} model={run.model_version} points={len(points)} "
                          f"explanations={len(explanations)} "
                          f"alerts={len(run.alerts_created)}")
     db.commit()
@@ -294,11 +154,12 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
 
 
 def latest_runs(db: Session, bank_ids: list[str], as_of: datetime) -> dict[str, str]:
-    """{bank_id: run_id} = newest stored run for each bank at this as_of."""
+    """Newest stored CatBoost run for each bank at this origin."""
     rows = db.execute(
         select(ForecastPoint.bank_id, func.max(ForecastPoint.run_id))
         .join(ForecastRun, ForecastRun.run_id == ForecastPoint.run_id)
-        .where(ForecastRun.as_of == to_iso(as_of), ForecastRun.scenario.is_(False), ForecastPoint.bank_id.in_(bank_ids))
+        .where(ForecastRun.as_of == to_iso(as_of), ForecastRun.scenario.is_(False),
+               ForecastRun.model_version == MODEL_VERSION, ForecastPoint.bank_id.in_(bank_ids))
         .group_by(ForecastPoint.bank_id)
     )
     return dict(rows.all())
@@ -368,8 +229,6 @@ def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, b
 
     rules = list(db.scalars(select(AlertRule)))
     rule = peak_rule(rules, None if bank_label == "ALL" else bank_label, None if channel == "ALL" else channel)
-    labels = set(db.scalars(select(ForecastRun.model_version).where(ForecastRun.run_id.in_(list(runs.values())))))
-    margins = peak_margins(labels.pop(), as_of) if len(labels) == 1 else [1.0] * HORIZON
 
     replay = as_of < parse_iso(settings.as_of)
     obs = observed(db, list(runs), channel, _h(as_of, 1), _h(as_of, horizon)) if replay else {}
@@ -381,7 +240,7 @@ def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, b
             "baseline": None if baseline is None else round(baseline, 1),
             "normal": None if normal is None else round(normal, 1),
             "observed": obs.get(ts),
-            "is_peak": is_peak(yhat, normal, rule, margins[lead - 1]),
+            "is_peak": is_peak(yhat, normal, rule),
             "scenario_yhat": None if scen is None or not scenario else round(scen, 1),
         })
     return out

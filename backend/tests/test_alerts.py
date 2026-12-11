@@ -185,9 +185,3 @@ def test_calibrated_margin_keeps_the_usual_text_and_priority_above_the_rule():
 
 def test_margin_of_one_is_the_plain_rule():
     assert build_alerts(week({30: 1150.0}), BANK, [DEFAULT], [], [1.0] * 168) == []
-
-
-def test_baseline_runs_never_get_a_margin():
-    from backend.app.services.forecasting import BASELINE_MODEL, peak_margins
-    assert peak_margins(BASELINE_MODEL, "2026-10-31T23:00:00+01:00") == [1.0] * 168
-    assert peak_margins(None, "2026-10-31T23:00:00+01:00") == [1.0] * 168

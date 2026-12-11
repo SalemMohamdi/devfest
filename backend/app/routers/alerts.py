@@ -4,16 +4,17 @@ The system never acts by itself: a person acknowledges an alert, with a comment,
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import case, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.db import get_db
-from backend.app.models import Alert, User
+from backend.app.models import Alert, ForecastRun, User
 from backend.app.schemas import AckIn, AlertOut
 from backend.app.scope import allowed_bank_ids, resolve_bank_ids
 from backend.app.security import get_current_user
 from backend.app.services import audit
 from backend.app.timeutil import now, to_iso
+from ml.stage6 import MODEL_VERSION
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -41,7 +42,10 @@ def list_alerts(
 ) -> list[AlertOut]:
     """Newest run first, then by priority (haute first) and start time."""
     _, bank_ids = resolve_bank_ids(user, bank_id)  # 403 outside scope
-    q = select(Alert).where(Alert.bank_id.in_(bank_ids))
+    catboost_runs = select(ForecastRun.run_id).where(ForecastRun.model_version == MODEL_VERSION)
+    q = select(Alert).where(
+        Alert.bank_id.in_(bank_ids), or_(Alert.status != "nouvelle", Alert.run_id.in_(catboost_runs)),
+    )
     if status_:
         q = q.where(Alert.status == status_)
     if priority:

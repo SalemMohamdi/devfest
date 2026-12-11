@@ -55,6 +55,7 @@ export function upcomingPeaks(alerts, { channel, asOf, hours }) {
 export function modelName(model, isMock = false) {
   if (isMock) return fr.ui.model.mock;
   const m = String(model ?? "").toLowerCase();
+  if (m === "stage6_catboost") return fr.ui.model.catboost;
   if (m.includes("replay")) return fr.ui.model.replay;
   if (m.includes("lightgbm") || m.includes("ml9") || m.includes("selection")) return fr.ui.model.lightgbm;
   return fr.ui.model.baseline;

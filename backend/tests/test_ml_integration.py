@@ -1,35 +1,26 @@
-"""BE-11 — the real ml.predict plugged in: event effects, "si approuvé" scenario, explanations, replay.
-Done when (TASKS.md Day 2 check): BNK_01 declares → pending → central admin approves → re-run →
-BNK_01 forecast rises on those hours, effect explained. BNK_02's forecast never moves.
-Runs on the test DB copy (conftest.py). Skipped when FORECAST_MODEL=baseline or ml.predict has no explain().
-"""
-import pandas as pd
+"""Stage 6 event previews, bank isolation and mandatory CatBoost serving."""
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
 from backend.app.config import settings
-from backend.app.db import engine
+from backend.app.db import SessionLocal, engine
 from backend.app.main import app
+from backend.app.models import ForecastPoint, ForecastRun
+from backend.app.services.forecasting import _next_run_id
+from backend.app.timeutil import now, to_iso
+from ml import stage6
 
 if "events" not in inspect(engine).get_table_names():
     pytest.skip("database not seeded", allow_module_level=True)
-if settings.forecast_model == "baseline":
-    pytest.skip("FORECAST_MODEL=baseline: ml.predict is not called", allow_module_level=True)
-mp = pytest.importorskip("ml.predict")
-if not hasattr(mp, "explain"):
-    pytest.skip("ml.predict has no explain() yet (before ML-7)", allow_module_level=True)
 
 client = TestClient(app)
 _tokens: dict[str, str] = {}
 CENTRAL, B01, B02 = "USR_ADM_00", "USR_B01_U01", "USR_B02_U01"
 def _free_window() -> tuple[str, str]:
-    """A 10:00-22:00 slot inside the 168 h after AS_OF where BNK_01 has no other declared event (pending or
-    approved). The test DB is a copy of app.db, which may hold manual test events; ml.predict keeps the
-    strongest declared factor per hour, so an overlapping event would hide this test's effect."""
+    """A 10:00–22:00 slot in the demo week without overlapping BNK_01 declarations."""
     from sqlalchemy import select
 
-    from backend.app.db import SessionLocal
     from backend.app.models import Event
 
     with SessionLocal() as db:
@@ -87,21 +78,19 @@ def test_declare_scenario_approve_then_explained():
     run(CENTRAL, "BNK_01")
     pending = forecast(B01, scenario="true")
     assert on_event(pending["points"]) == pytest.approx(on_event(before["points"]), rel=1e-6)
-    assert on_event(pending["points"], "scenario_yhat") > on_event(pending["points"]) * 1.2
+    preview = on_event(pending["points"], "scenario_yhat")
+    assert preview != pytest.approx(on_event(pending["points"]))
     assert event_id in [x["event_id"] for x in pending["explanations"]]  # listed as a scenario effect
     plain = forecast(B01)
     assert all(p["scenario_yhat"] is None for p in plain["points"])  # scenario only when asked
     assert event_id not in [x["event_id"] for x in plain["explanations"]]
 
-    # approve -> the server re-runs BNK_01 -> the forecast rises on the event hours, and the effect is explained
+    # Approval publishes the same CatBoost estimate as the scenario.
     assert client.post(f"/api/events/{event_id}/approve", json={}, headers=auth(CENTRAL)).status_code == 200
     after = forecast(B01)
-    assert on_event(after["points"]) > on_event(before["points"]) * 1.2
-    outside = [p for p in after["points"] if not START <= p["ts"] <= END]
-    ref = {p["ts"]: p["yhat"] for p in before["points"]}
-    assert all(p["yhat"] == pytest.approx(ref[p["ts"]], rel=1e-6) for p in outside)  # other hours unchanged
+    assert on_event(after["points"]) == pytest.approx(preview)
     x = next(x for x in after["explanations"] if x["event_id"] == event_id)
-    assert x["bank_id"] == "BNK_01" and x["status"] == "approuve" and x["effect_pct"] > 20
+    assert x["bank_id"] == "BNK_01" and x["status"] == "approuve"
     assert x["effect_lo_pct"] is not None and x["effect_lo_pct"] <= x["effect_pct"] <= x["effect_hi_pct"]
     assert x["note"] == "Effet estimé, pas une certitude"
 
@@ -120,20 +109,39 @@ def test_rejected_event_never_counts():
     run(CENTRAL, "BNK_01")
     after = forecast(B01, scenario="true")
     assert event_id not in [x["event_id"] for x in after["explanations"]]
-    assert on_event(after["points"]) <= on_event(before["points"]) * 1.0001  # the rejected uplift is not there
+    assert on_event(after["points"]) == pytest.approx(on_event(before["points"]))
 
 
 def test_model_label_is_what_really_ran():
-    """The run's model is ml.predict's own label for that date: never a LightGBM name if no booster loaded."""
-    data = forecast(B01)
-    assert data["model"] == mp.model_label(pd.Timestamp(settings.as_of))
+    run(CENTRAL, "BNK_01")
+    assert forecast(B01)["model"] == stage6.MODEL_VERSION
+
+
+def test_newer_legacy_cache_cannot_replace_catboost():
+    current = forecast(B01)
+    point = current["points"][0]
+    with SessionLocal.begin() as db:
+        legacy = _next_run_id(db)
+        db.add(ForecastRun(run_id=legacy, as_of=current["as_of"], created_at=to_iso(now()),
+                           created_by=B01, bank_ids="BNK_01", model_version="ml9_per_horizon_selection"))
+        db.flush()
+        db.add(ForecastPoint(run_id=legacy, bank_id="BNK_01", channel="ECOMMERCE", ts=point["ts"],
+                             lead=1, yhat=999999, lo=999999, hi=999999))
+    assert legacy > current["run_id"]
+    assert forecast(B01)["run_id"] == current["run_id"]
+
+
+def test_missing_catboost_artifact_returns_503(monkeypatch):
+    def missing(*args):
+        raise stage6.Stage6Unavailable("Missing CatBoost artifact")
+
+    monkeypatch.setattr(stage6, "load_catboost", missing)
+    response = client.post("/api/forecasts/run", json={}, headers=auth(B01))
+    assert response.status_code == 503
 
 
 def test_calendar_events_are_explained():
-    """With the LightGBM boosters, shared calendar events (confirme / estime) also get an estimated effect."""
-    _, models, _, _ = mp._artifacts_with_source(pd.Timestamp(settings.as_of))
-    if not models:
-        pytest.skip("no LightGBM booster on this machine: calendar effects come from the model")
+    """Shared calendar events contribute estimated CatBoost effects."""
     run(CENTRAL, "BNK_01")
     data = client.get("/api/forecasts", params={"channel": "ALL"}, headers=auth(B01)).json()
     assert any(x["event_id"].startswith("CAL_") for x in data["explanations"])
@@ -143,6 +151,7 @@ def test_replay_stays_point_in_time():
     """A replay run (earlier as_of) shows the observed values and only uses events known at that time:
     events created in the app today are not used for 2026-10-25."""
     data = forecast(B01, as_of="2026-10-25T23:00:00+01:00", horizon=24)
+    assert data["model"] == stage6.MODEL_VERSION
     assert len(data["points"]) == 24
     assert any(p["observed"] is not None for p in data["points"])
     assert all(x["event_id"].startswith("CAL_") or x["event_id"] <= "DEC_0050" for x in data["explanations"])

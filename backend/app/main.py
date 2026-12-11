@@ -13,6 +13,7 @@ from backend.app import models  # noqa: F401  (registers every table on Base)
 from backend.app.db import Base, engine
 from backend.app.routers import admin, alerts, audit, auth, events, forecasts, history, meta, model
 from backend.app.timeutil import to_iso
+from ml.stage6 import MODEL_VERSION
 
 app = FastAPI(
     title="Transaction Forecast API",
@@ -47,7 +48,7 @@ def health() -> dict:
     return {
         "status": "ok",
         "as_of": to_iso(settings.as_of),
-        "forecast_model": settings.forecast_model,
+        "forecast_model": MODEL_VERSION,
         "database": "ok" if db_ok else "unreachable",
         "demo_mode": settings.demo_mode,
     }

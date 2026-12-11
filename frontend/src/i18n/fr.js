@@ -115,7 +115,7 @@ export const fr = {
   forecast: {
     observed: "Observé",
     forecast: "Prévision",
-    band: "Fourchette d'incertitude (80 %)",
+    band: "Fourchette d'incertitude P10–P90",
     baseline: "Référence (même heure la semaine dernière)",
     normal: "Niveau habituel",
     scenario: "Scénario « si approuvé »",
@@ -146,7 +146,7 @@ export const fr = {
     wape: "Erreur relative (WAPE)",
     peakRecall: "Pics détectés",
     falseAlarm: "Taux de fausses alertes",
-    coverage: "Couverture de la fourchette 80 %",
+    coverage: "Couverture P10–P90",
     featureImportance: "Facteurs les plus influents",
     limits: "Limites connues",
     // BUG-04: French names of the model inputs (metrics.json feature_importance). Families use featureLabel() below.
@@ -398,6 +398,7 @@ export const fr = {
       noData: "Aucune donnée pour cette sélection.",
     },
     model: {
+      catboost: "CatBoost Stage 6",
       lightgbm: "Modèle LightGBM",
       replay: "Modèle LightGBM (rejeu)",
       baseline: "Référence saisonnière",
@@ -423,7 +424,7 @@ export const fr = {
       error: "Erreur moyenne (WAPE)",
       errorHelp: "Part du volume mal prévue en moyenne. Plus c'est bas, mieux c'est.",
       coverage: "Fourchette respectée",
-      coverageHelp: "Part des heures où le volume réel est tombé dans la fourchette 80 %. L'objectif est d'environ 80 %.",
+      coverageHelp: "Part des heures où le volume observé se situe entre les estimations P10 et P90.",
       falseAlarms: "Fausses alertes",
       falseAlarmsHelp: "Part des pics annoncés qui ne se sont pas produits.",
       baseline: "référence",

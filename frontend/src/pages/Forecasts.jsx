@@ -90,6 +90,7 @@ function Reliability({ metrics, error }) {
     );
   }
   const P = fr.ui.forecastsPage;
+  const hasAlertMetrics = metrics.horizons.some((h) => h.false_alarm_rate);
   return (
     <Table verticalSpacing={6} fz="sm">
       <Table.Thead>
@@ -105,11 +106,11 @@ function Reliability({ metrics, error }) {
               <span>{P.coverage} ⓘ</span>
             </Tooltip>
           </Table.Th>
-          <Table.Th>
+          {hasAlertMetrics && <Table.Th>
             <Tooltip label={P.falseAlarmsHelp} withArrow multiline w={240}>
               <span>{P.falseAlarms} ⓘ</span>
             </Tooltip>
-          </Table.Th>
+          </Table.Th>}
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
@@ -134,12 +135,12 @@ function Reliability({ metrics, error }) {
                 )}
               </Table.Td>
               <Table.Td className="tf-num">{pct1(h.coverage_80)}</Table.Td>
-              <Table.Td className="tf-num">
+              {hasAlertMetrics && <Table.Td className="tf-num">
                 {pct1(h.false_alarm_rate?.model)}{" "}
                 <Text span size="xs" c="dimmed">
                   ({P.baseline} {pct1(h.false_alarm_rate?.baseline)})
                 </Text>
-              </Table.Td>
+              </Table.Td>}
             </Table.Tr>
           );
         })}

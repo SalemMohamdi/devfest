@@ -15,6 +15,7 @@ from backend.app.scope import resolve_bank_ids
 from backend.app.security import get_current_user
 from backend.app.services import forecasting as fc
 from backend.app.timeutil import to_iso
+from ml.stage6 import MODEL_VERSION
 
 router = APIRouter(prefix="/forecasts", tags=["forecasts"])
 
@@ -58,7 +59,7 @@ def get_forecast(
     return ForecastOut(
         run_id=newest.run_id if newest else None,
         as_of=to_iso(origin),
-        model=newest.model_version if newest else fc.BASELINE_MODEL,
+        model=newest.model_version if newest else MODEL_VERSION,
         bank_id=label,
         channel=channel,
         points=fc.read_points(db, runs, channel, horizon, label, origin, scenario=scenario),

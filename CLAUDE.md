@@ -15,7 +15,7 @@ Synthetic data only. 3-day hackathon. **A working demo beats an ambitious unfini
 ## 2. Stack (do not add frameworks without the team's OK)
 - **Python 3.11**, one venv at repo root, `requirements.txt` (pinned).
 - **Backend:** FastAPI, SQLAlchemy 2, SQLite (`backend/app.db`), Pydantic, PyJWT, bcrypt.
-- **ML:** pandas, pyarrow, LightGBM, joblib.
+- **ML:** CatBoost and pandas for the API. The offline benchmarks also use LightGBM.
 - **Frontend:** React 18 + Vite, **JavaScript** (no TypeScript), Mantine UI, Recharts, FullCalendar, react-router.
 - **Optional (P3 only):** Gemini via `google-genai` (model from `GEMINI_MODEL` env), Docker / Google Cloud Run.
 - **Not used:** Django, Node backend, PostgreSQL, Celery/Redis, Next.js, Tailwind, Prophet, deep learning.
@@ -116,23 +116,14 @@ Never show a raw code in the UI. Never compare accented strings in code: map CSV
 - November 2026 is the jury's hidden test month. Its calendar events are mostly `estime` and must still count.
 
 ## 9. Forecasting rules (see ARCHITECTURE.md §3)
-- **Baseline:** seasonal naive, `y(t−168h)` (fallback `t−336h`).
-- **Models:**
-  - 3 direct LightGBM models: **H1** (lead 1, lags ≥ 1), **H24** (leads 2–24, lags ≥ 24), **H168** (leads 25–168, lags ≥ 168).
-  - All three are built by one `build_features(df, min_lag)`.
-  - Target = `log1p(y) − log1p(N)`, where N = mean of the same hour-of-week over the last 4 weeks.
-  - **No feature may use data after the origin.**
-- **Split by time only:** train ≤ 2026-04-30, validation 2026-05-01 → 06-30, test 2026-07-01 → 10-31. Never a random split. After evaluation, retrain on all data ≤ 2026-10-31.
-- **Uncertainty:** 80% band from validation residual quantiles per horizon × channel. Report the coverage on the test set.
-- **Events:**
-  - Calendar events become *effect-group* features (`ml/events.py`).
-  - Declared events use the uplift table (`ml/uplift.py`).
-  - Explanations = forecast with vs without the event.
-- **Metrics** in `ml/artifacts/metrics.json`: MAE, WAPE, peak recall, false-alarm rate (= 1 − precision), and 80% coverage, per horizon, for baseline and model.
-- **Model selection:** serve LightGBM for a horizon **only if** it beats the baseline on test WAPE. Otherwise serve the baseline and say so.
+- **Reference:** seasonal-naive volumes for chart comparison and evaluation.
+- **Models:** serve the Stage 6 `transactions.cbm` files under `models/final/h{horizon}` for the demo. Leads 1, 2–24, and 25–168 use the corresponding +1h, +24h, and +168h model.
+- **Split by time:** the final release uses data through October 31, 2026. Replay uses CatBoost checkpoints whose training cutoff precedes the target period. Feature inputs and event versions must respect the forecast origin.
+- **Uncertainty:** CatBoost P10–P90 with P50 as the central estimate. Report empirical coverage on the October holdout.
+- **Events:** use the Stage 6 point-in-time features and compare forecasts with and without an event to estimate its effect.
+- **Metrics:** the Model Quality page reads CatBoost and seasonal-naive scores from the saved October benchmark.
 - **Peak:** `yhat ≥ N × (1 + pct)` (default 30%) and `yhat ≥ min_volume` (default 100), or `yhat ≥ abs_threshold`.
-- **Demo clock:** `AS_OF` env, default `2026-10-31T23:00:00+01:00`. An earlier `as_of` = replay mode with observed values.
-- **`ml.predict.forecast(...)` signature** (PLAN.md §2) is a contract between M1 and M2. Don't change it without both.
+- **Demo clock:** `AS_OF` defaults to `2026-10-31T23:00:00+01:00`. CatBoost replay supports origins starting `2026-02-28T23:00:00+01:00`.
 
 ## 10. API contract (summary — full shapes in ARCHITECTURE.md §7)
 Base `/api`, JSON, `Authorization: Bearer <jwt>`, errors `{"detail": "..."}` (400/401/403/404/422).
@@ -165,7 +156,7 @@ Title is always **"Pic de volume attendu"**. Each alert has:
 
 ## 12. Priorities and working style
 - Build in order **P0 → P1 → P2 → P3** (PLAN.md §4). Don't start P3 (assistant, wall, Cloud Run) unless the team says P0+P1 are green.
-- Keep fallbacks working: `FORECAST_MODEL=baseline` (API) and `VITE_USE_MOCK=true` (frontend).
+- Keep frontend demo fixtures available with `VITE_USE_MOCK=true`. The live API serves the saved Stage 6 CatBoost checkpoints.
 - Small changes, small PRs. `main` must always run. Never commit `.env`, `app.db`, `data/processed/`, `node_modules/`, `.venv/`. Do commit `ml/artifacts/`.
 - After a backend change, run `pytest backend/tests`. After a UI change, check the page with the 3 roles (central admin, BNK_01 user, BNK_02 user).
 - Write code and comments in English. Write UI text in French, via `fr.js`.

@@ -1,7 +1,6 @@
 """BE-9 — /admin/users, /admin/categories, /admin/validation-rules, /model/metrics. Test DB copy (conftest.py).
 Done when: the central admin can change the +30 % threshold and the next run uses it.
 """
-import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -172,14 +171,18 @@ def test_soumis_validation_always_needs_a_human():
 
 
 # ---------- model metrics ----------
-def test_model_metrics_404_until_ml_writes_it(tmp_path, monkeypatch):
-    monkeypatch.setattr(model_router, "METRICS_FILE", tmp_path / "metrics.json")
+def test_model_metrics_reads_saved_catboost_benchmark(tmp_path, monkeypatch):
+    benchmark = model_router.METRICS_FILE.read_bytes()
+    path = tmp_path / "forecast_metrics.csv"
+    monkeypatch.setattr(model_router, "METRICS_FILE", path)
     r = client.get("/api/model/metrics", headers=auth(B01))
-    assert r.status_code == 404 and "metrics.json" in r.json()["detail"]
-
-    content = {"split": {"test": ["2026-07-01", "2026-10-31"]},
-               "horizons": [{"horizon": "168h", "baseline": {"wape": 0.28}, "model": {"wape": 0.22},
-                             "selected": "lightgbm"}]}
-    (tmp_path / "metrics.json").write_text(json.dumps(content), encoding="utf-8")
-    assert client.get("/api/model/metrics", headers=auth(B01)).json() == content
+    assert r.status_code == 404
+    path.write_bytes(benchmark)
+    r = client.get("/api/model/metrics", headers=auth(B01))
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["model_version"] == "stage6_catboost"
+    assert [row["horizon"] for row in data["horizons"]] == ["1h", "24h", "168h"]
+    assert all(row["selected"] == "catboost" for row in data["horizons"])
+    assert data["feature_importance"]
     assert client.get("/api/model/metrics").status_code == 401

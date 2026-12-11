@@ -7,7 +7,7 @@
 
 ## Quick start (jury) — about 10 minutes
 
-**You need:** Git, **Python 3.11**, **Node 18+** (we use 22). Nothing else: the synthetic data (`data/raw/`) and the trained models (`ml/artifacts/`) are in the repo, no training and no API key needed.
+**You need** Git, **Python 3.11** and **Node 18+** (we use 22). The repo includes the synthetic data in `data/raw/` and the trained CatBoost models in `models/final/`.
 
 **1. Get the code and install** (Windows PowerShell; takes a few minutes, mostly the Python packages)
 ```powershell
@@ -78,7 +78,7 @@ All data is synthetic. Details: [UNDERSTANDING.md](UNDERSTANDING.md).
 | Area | Done | Left |
 |---|---|---|
 | Backend (FastAPI) | BE-1 → BE-11: login, isolation, history, events + validation, approve/reject, alerts, admin, audit, real ML plugged in | BE-12 (optional AI assistant) |
-| ML | ML-1 → ML-10: cleaning, features, LightGBM ×3, calibrated bands, declared-event effects, per-horizon selection, final retrain, model card | — |
+| ML | Stage 6 CatBoost for all three horizons, native quantile bands and event estimates | — |
 | Frontend (React) | FE-1 → FE-8: layout, login, dashboard (with "Effet estimé" and "si approuvé"), calendar, declare form, validation queue, model quality · Alerts, Audit and Administration pages | — |
 | Tests & QA | Backend and ML suite (`pytest backend/tests ml/tests`) · DO-8 QA pass with every role, bugs fixed ([docs/bugs.md](docs/bugs.md)) | manual UI pass of `docs/security_checklist.md` · fresh-clone test on a 2nd laptop |
 
@@ -127,7 +127,7 @@ cd frontend; npm run dev                                                        
 .venv\Scripts\python.exe -m pytest backend/tests ml/tests -q                       # tests
 ```
 
-**Rebuilding the ML** (M1 only, not needed to run the app): `python -m ml.clean` then the training and selection steps in [docs/model_card.md](docs/model_card.md). This retrains the models and **overwrites the committed files in `ml/artifacts/`**.
+**Rebuilding the serving artifacts** uses the notebook training pipeline and writes the release under `models/final/`. [Notebook setup](README-model.md)
 
 **Frontend without the backend (mock data):**
 ```powershell
@@ -139,8 +139,7 @@ It reads the JSON files in `frontend/src/api/mock/`. Filters are ignored and not
 
 | Key | Default | Effect |
 |---|---|---|
-| `AS_OF` | `2026-10-31T23:00:00+01:00` | The demo clock ("now"). An earlier `as_of` in the API = replay mode with observed values. |
-| `FORECAST_MODEL` | `lightgbm` | `baseline` forces the built-in "same hour last week" forecast (safe fallback). |
+| `AS_OF` | `2026-10-31T23:00:00+01:00` | Demo forecast origin. Replay requests can use the saved CatBoost checkpoints starting at `2026-02-28T23:00:00+01:00`. |
 | `DEMO_MODE` | `true` | Shows the demo-account buttons on the login page (`GET /api/auth/demo-accounts`). |
 | `DEMO_PASSWORD` | — | Password of every demo account. Never written in the code. |
 | `VITE_DEMO_PASSWORD` (in `frontend/.env`) | empty | Makes the demo buttons log in with one click. Leave empty in any shared or deployed build: Vite copies it into the browser bundle. |
@@ -159,28 +158,25 @@ Password = `DEMO_PASSWORD` from your `.env`. With `DEMO_MODE=true` the login pag
 Demo script accounts: `USR_ADM_00`, `USR_B01_U01` / `USR_B01_ADM`, `USR_B02_U01`.
 
 ## Architecture · Forecasting approach · Results
-See [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_NOTES.md](DATA_NOTES.md), [docs/model_card.md](docs/model_card.md), [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+The app architecture and data notes describe the API and dataset. The model approach describes the notebook pipeline. [Architecture](ARCHITECTURE.md) · [Data notes](DATA_NOTES.md) · [Model approach](APPROACH.md)
 
-**Stack.** FastAPI + SQLAlchemy + SQLite · LightGBM + pandas · React 18 + Vite + Mantine + Recharts + FullCalendar. All times are ISO 8601 with a fixed `+01:00` (Algiers).
+**Stack.** FastAPI + SQLAlchemy + SQLite · CatBoost + pandas · React 18 + Vite + Mantine + Recharts + FullCalendar. All times are ISO 8601 with a fixed `+01:00` (Algiers).
 
 **Security.** Bank isolation is decided in one file, `backend/app/scope.py`: a bank outside your scope gives **403**, an event you may not see gives **404**. A forecast for bank X only uses the events bank X may see. Tests call every protected route with the wrong user and with no token.
 
-**Forecasting.**
-- **Baseline to beat:** the same hour last week.
-- **Models:** three direct LightGBM models, one per horizon, each using only data known at forecast time (lags ≥ 1 h, ≥ 24 h, ≥ 168 h). They learn the gap from the **usual level** (same hour of the week, average of the last 4 weeks).
-- **Events:** calendar events are model features. Declared events apply as an effect measured on history per category, only on the declaring bank's series. Every effect is shown as "Effet estimé, pas une certitude".
-- **Range:** 80 % bands calibrated on June errors.
-- **Split by time:** train ≤ April 2026, validation May–June, test July–October. Final models retrained up to October 31. November is never used.
+FastAPI always serves the Stage 6 `transactions.cbm` artifacts for +1 h, +24 h and +168 h. The API returns the CatBoost P10–P90 band with P50 as the central estimate. The demo uses the final models trained through October 31. Historical replay uses the last eligible CatBoost checkpoint from `models/cv/`. A required artifact failure returns HTTP 503.
 
-**Results on the test set** (164 forecast origins, July–October 2026, same hours for both engines):
+Calendar and bank declarations enter the model through point-in-time event features. Event explanations compare the forecast with and without the event. The seasonal-naive series supplies the chart reference and the benchmark.
 
-| Horizon | WAPE baseline → LightGBM | MAE (tx/h) | False-alarm rate | 80 % range coverage | Served |
-|---|---:|---:|---:|---:|---|
-| +1 h | 27.8 % → **17.6 %** | 262 → **166** | 81 % → **47 %** | 83.0 % | LightGBM |
-| +24 h | 28.6 % → **18.7 %** | 273 → **179** | 83 % → **38 %** | 81.8 % | LightGBM |
-| +168 h | 28.7 % → **19.7 %** | 271 → **186** | 78 % → **35 %** | 81.9 % | LightGBM |
+To verify a live run, inspect the `model` field in the authenticated `GET /api/forecasts` response. CatBoost reports `stage6_catboost`.
 
-LightGBM is served at a horizon only because it beats the baseline there. Limit to state honestly: most real peaks are still missed by both engines (peak recall 9–19 %).
+**October holdout benchmark** (October 1–30, 2026) [Saved scores](models/tuning/best/forecast_metrics.csv)
+
+| Horizon | WAPE baseline → CatBoost | MAE (tx/h) baseline → CatBoost | P10–P90 coverage |
+|---|---:|---:|---:|
+| +1 h | 28.64% → **18.31%** | 257 → **164** | 82.50% |
+| +24 h | 28.64% → **19.00%** | 257 → **171** | 82.96% |
+| +168 h | 28.55% → **19.43%** | 256 → **175** | 82.34% |
 
 ## AI tools disclosure
 _TODO: list every AI tool and model used during development (e.g. Claude Code with Claude Opus 5.5 for planning, data analysis and code; Gemini for the in-app assistant if built)._
