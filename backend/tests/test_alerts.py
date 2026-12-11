@@ -77,6 +77,15 @@ def test_consecutive_hours_grouped_and_events_linked():
     assert made[1]["linked_event_ids"] == ""
 
 
+def test_short_dips_do_not_split_an_alert():
+    """BUG-02: peak hours separated by a dip of 1-2 hours make ONE alert; a gap of 3+ hours makes two."""
+    one = build_alerts(week({30: 1400.0, 31: 1400.0, 33: 1500.0, 36: 1400.0}), BANK, [DEFAULT], [])
+    assert [(a["start"], a["end"]) for a in one] == [("2026-11-02T05:00:00+01:00", "2026-11-02T11:00:00+01:00")]
+    assert one[0]["pct_vs_normal"] == 50.0 and one[0]["reason"].startswith("Prévision max 1 500 tx/h")
+    two = build_alerts(week({30: 1400.0, 34: 1400.0}), BANK, [DEFAULT], [])  # 3 hours below the threshold
+    assert len(two) == 2
+
+
 def test_min_volume_and_abs_threshold():
     assert build_alerts(week({50: 80.0}, flat=50.0), BANK, [DEFAULT], []) == []  # +60 % but < 100 tx/h
     rule = AlertRule(bank_id="BNK_01", channel="TPE", pct_increase=30.0, min_volume=100.0, abs_threshold=1100.0,

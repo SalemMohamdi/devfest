@@ -106,6 +106,7 @@ export const fr = {
     run: "Générer la prévision",
     running: "Calcul en cours…",
     effect: (pct, lo, hi) => `Effet estimé : ${pct > 0 ? "+" : ""}${pct} % (fourchette ${lo > 0 ? "+" : ""}${lo} % à ${hi > 0 ? "+" : ""}${hi} %)`,
+    effectsTitle: "Effet estimé des événements",
     estimateNote: "Estimation, pas une certitude.",
     disclaimer: "Les prévisions et les effets d'événements sont des estimations. Aucune décision opérationnelle n'est automatisée.",
     beforeLaunch: "Canal non encore ouvert à cette date.",
@@ -127,6 +128,57 @@ export const fr = {
     coverage: "Couverture de la fourchette 80 %",
     featureImportance: "Facteurs les plus influents",
     limits: "Limites connues",
+    // BUG-04: French names of the model inputs (metrics.json feature_importance). Families use featureLabel() below.
+    features: {
+      bank_id: "Banque",
+      channel: "Canal",
+      bank_channel: "Banque × canal",
+      hour: "Heure de la journée",
+      day_of_week: "Jour de la semaine",
+      hour_of_week: "Heure de la semaine",
+      is_friday: "Vendredi",
+      is_weekend: "Week-end",
+      day_of_month: "Jour du mois",
+      month: "Mois",
+      iso_week: "Semaine de l'année",
+      days_to_month_end: "Jours avant la fin du mois",
+      pay_day_offset: "Écart au jour de paie",
+      trend_days: "Tendance (jours depuis le début)",
+      hour_sin: "Heure de la journée (cycle)",
+      hour_cos: "Heure de la journée (cycle)",
+      weekday_sin: "Jour de la semaine (cycle)",
+      weekday_cos: "Jour de la semaine (cycle)",
+      is_night: "Nuit",
+      is_business_hour: "Heures ouvrables",
+      log_normal: "Niveau habituel",
+      normal_obs: "Semaines disponibles pour le niveau habituel",
+      last_observed_age_hours: "Âge de la dernière donnée",
+      recent_zero_fraction: "Part récente d'heures à zéro",
+      last_known_missing: "Dernière heure manquante",
+      recent_vs_week_log_ratio: "Écart récent vs semaine précédente",
+      recent_same_hour: "Même heure, jours récents",
+      seasonal_change: "Évolution saisonnière",
+      weekly_level_change: "Évolution du niveau hebdomadaire",
+      bank_type: "Type de banque",
+      market_share: "Part de marché",
+      annual_growth_rate: "Croissance annuelle",
+      weight_centre: "Poids région Centre",
+      weight_ouest: "Poids région Ouest",
+      weight_est: "Poids région Est",
+      weight_sud: "Poids région Sud",
+      channel_age_days: "Ancienneté du canal",
+      event_count: "Nombre d'événements en cours",
+      event_max_impact: "Impact maximal des événements",
+      event_mean_confidence: "Confiance moyenne des événements",
+      event_mean_region_weight: "Poids régional des événements",
+      event_mean_status_weight: "Statut des événements (poids)",
+      event_uncertainty: "Incertitude des événements",
+      event_hours_since_start: "Heures depuis le début de l'événement",
+      event_hours_until_end: "Heures avant la fin de l'événement",
+      event_hours_before_next: "Heures avant le prochain événement",
+      event_hours_since_end: "Heures depuis la fin de l'événement",
+    },
+    rollingStats: { mean: "moyenne", std: "variabilité", median: "médiane", max: "maximum", count: "heures observées" },
   },
 
   // Event form
@@ -203,6 +255,43 @@ export const fr = {
     active: "Actif",
     save: "Enregistrer",
     saved: "Enregistré",
+    // DO-7
+    role: "Rôle",
+    fullName: "Nom complet",
+    email: "E-mail (fictif)",
+    addUser: "Ajouter un compte",
+    newUserHelp: "Le mot de passe initial est le mot de passe de démonstration (DEMO_PASSWORD du serveur).",
+    selfLocked: "Votre propre compte ne peut pas être désactivé.",
+    addCategory: "Ajouter une catégorie",
+    label: "Libellé",
+    code: "Code",
+    source: "Source",
+    addRule: "Ajouter une règle",
+    removeRule: "Supprimer",
+    defaultRule: "Règle par défaut (toutes banques, tous canaux)",
+    specificRuleHelp: "La règle la plus précise (banque + canal) s'applique en priorité.",
+    rerunHelp: "Les nouveaux seuils s'appliquent à la prochaine prévision.",
+    alertsCreated: (n) => `${n} alerte${n > 1 ? "s" : ""} « Pic de volume attendu » créée${n > 1 ? "s" : ""} par cette prévision.`,
+    maxImpactAuto: "Publication sans validation jusqu'à l'impact",
+    never: "Jamais (toujours validé)",
+    validator: "Validé par",
+    humanOnly: "Toujours soumis à une validation humaine.",
+    effectGroups: {
+      ramadan: "Ramadan",
+      pre_eid: "Veille de l'Aïd",
+      eid_day: "Jour de l'Aïd",
+      religious_minor: "Fête religieuse",
+      public_holiday: "Jour férié",
+      pay_period: "Période de paie",
+      pensions: "Versement des pensions",
+      school_start: "Rentrée scolaire",
+      sport: "Événement sportif",
+      commercial_sale: "Soldes / promotion",
+      tourism: "Tourisme",
+      admin_deadline: "Échéance administrative",
+      by_title: "Selon l'événement",
+      declared_uplift: "Effet mesuré (événement déclaré)",
+    },
   },
 
   filters: { period: "Période", bank: "Banque", channel: "Canal", category: "Catégorie", status: "Statut", priority: "Priorité", all: "Tous", reset: "Réinitialiser" },
@@ -237,6 +326,23 @@ export const fr = {
 /** label("eventStatus", "en_attente") -> "En attente de validation". Falls back to the code itself (visible bug, easy to spot). */
 export function label(group, code) {
   return fr[group]?.[code] ?? code;
+}
+
+/** French name of a model input (BUG-04): never shows a raw code like "lag_24" or "rolling_mean_168".
+ *  Fixed names in fr.model.features; families by rule; unknown names get a generic label. */
+export function featureLabel(name) {
+  const f = fr.model.features;
+  if (f[name]) return f[name];
+  const hours = (h) => (h % 168 === 0 ? `${h / 168} sem.` : h % 24 === 0 ? `${h / 24} j` : `${h} h`);
+  let m = name.match(/^lag_(\d+)$/);
+  if (m) return `Volume il y a ${hours(Number(m[1]))}`;
+  m = name.match(/^rolling_(mean|std|median|max|count)_(\d+)$/);
+  if (m) return `Volume sur ${hours(Number(m[2]))} (${fr.model.rollingStats[m[1]]})`;
+  m = name.match(/^event_(before|after)_(\d+)h$/);
+  if (m) return `${m[1] === "before" ? "Avant" : "Après"} un événement (${m[2]} h)`;
+  m = name.match(/^event_(.+)$/);
+  if (m && fr.admin.effectGroups[m[1]]) return `Événement : ${fr.admin.effectGroups[m[1]]}`;
+  return "Autre variable du modèle";
 }
 
 /** "2026-11-05T10:00:00+01:00" -> "05/11/2026 10:00". Pure string slicing: never converts to the browser's timezone. */
