@@ -8,14 +8,14 @@ from sqlalchemy import inspect, select
 from backend.app.config import settings
 from backend.app.db import SessionLocal, engine
 from backend.app.main import app
-from backend.app.models import AuditLog, TransactionHourly as Tx
+from backend.app.models import AuditLog, ForecastRun, TransactionHourly as Tx
 
 if "transactions_hourly" not in inspect(engine).get_table_names():
     pytest.skip("database not seeded", allow_module_level=True)
 
 client = TestClient(app)
 _tokens: dict[str, str] = {}
-CENTRAL, B01, B02 = "USR_ADM_00", "USR_B01_U01", "USR_B02_U01"
+CENTRAL, B01, B02, B03 = "USR_ADM_00", "USR_B01_U01", "USR_B02_U01", "USR_B03_U01"
 
 
 def auth(user_id: str) -> dict:
@@ -105,3 +105,19 @@ def test_no_forecast_before_channel_launch():
 def test_as_of_after_data_end_400():
     r = client.get("/api/forecasts", params={"as_of": "2026-11-15T00:00:00+01:00"}, headers=auth(B01))
     assert r.status_code == 400
+
+
+def test_parallel_first_requests_create_one_run():
+    """The dashboard calls /forecasts and /forecasts/summary at the same time; with no run yet, both must
+    succeed and share one new run (used to fail with UNIQUE constraint failed: forecast_runs.run_id)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    as_of = "2026-10-30T05:00:00+01:00"  # a replay origin no other test uses
+    h = auth(B03)
+    paths = ["/api/forecasts", "/api/forecasts/summary"] * 4
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        codes = list(pool.map(lambda p: client.get(p, params={"as_of": as_of}, headers=h).status_code, paths))
+    assert codes == [200] * len(paths)
+    with SessionLocal() as db:
+        runs = db.scalars(select(ForecastRun).where(ForecastRun.as_of == as_of, ForecastRun.bank_ids == "BNK_03"))
+        assert len(list(runs)) == 1

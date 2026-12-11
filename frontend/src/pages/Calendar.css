@@ -1,0 +1,29 @@
+/* Calendar (FE-4): each event status gets its own LOOK, not only a colour (readable in black & white too).
+   confirmé = solid · estimé = solid, lighter · approuvé = solid · proposé = dashed outline
+   en attente = striped outline · rejeté = struck through, faded */
+.fc .ev-propose {
+  background: #fff !important;
+  border-style: dashed !important;
+  border-width: 2px !important;
+}
+.fc .ev-en_attente {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.55) 0 6px,
+    rgba(255, 255, 255, 0) 6px 12px
+  ) !important;
+  border-width: 2px !important;
+}
+.fc .ev-rejete {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.fc .ev-confidentiel .fc-event-title::before {
+  content: "🔒 ";
+}
+.fc .fc-event {
+  cursor: pointer;
+}
+.fc .fc-daygrid-event {
+  white-space: normal;
+}

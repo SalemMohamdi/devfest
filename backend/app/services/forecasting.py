@@ -9,6 +9,7 @@ Storage: one ForecastRun row + one ForecastPoint per (bank, channel, lead). Tota
 are sums computed when reading.
 """
 import logging
+import threading
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException, status
@@ -168,7 +169,19 @@ def _next_run_id(db: Session) -> str:
     return f"RUN_{n:04d}"
 
 
+# One run is created at a time. Without this, two requests arriving together (the dashboard asks for
+# /forecasts and /forecasts/summary at once) both pick the same next RUN_xxxx id and the 2nd one fails.
+# The API runs as one process on SQLite, so a lock inside the process is enough. RLock: ensure_runs
+# holds it while calling create_run.
+_RUN_LOCK = threading.RLock()
+
+
 def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> ForecastRun:
+    with _RUN_LOCK:
+        return _create_run(db, user, bank_ids, as_of)
+
+
+def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> ForecastRun:
     """Compute + store a run for these banks, generate its alerts, audit it, commit. Returns the run.
     Alerts only for runs at the demo clock (AS_OF): a replay run looks at the past and must not
     replace today's alerts. The new alerts are in `run.alerts_created` (list of Alert)."""
@@ -211,10 +224,15 @@ def latest_runs(db: Session, bank_ids: list[str], as_of: datetime) -> dict[str, 
 def ensure_runs(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> dict[str, str]:
     """Latest run per bank; banks with no run yet at this as_of get one now (so the dashboard never starts empty)."""
     runs = latest_runs(db, bank_ids, as_of)
-    missing = [b for b in bank_ids if b not in runs]
-    if missing:
-        create_run(db, user, missing, as_of)
+    if all(b in runs for b in bank_ids):
+        return runs
+    with _RUN_LOCK:
+        db.expire_all()  # another request may have created the run while we waited for the lock
         runs = latest_runs(db, bank_ids, as_of)
+        missing = [b for b in bank_ids if b not in runs]
+        if missing:
+            create_run(db, user, missing, as_of)
+            runs = latest_runs(db, bank_ids, as_of)
     return runs
 
 

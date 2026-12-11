@@ -1,75 +1,175 @@
-// Login page — FE-1 version: a plain user_id + password form.
-// FE-2 adds one button per demo account (GET /auth/demo-accounts).
-import { useState } from "react";
-import { Alert, Button, Center, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+// Login page (FE-2): one button per demo account (one per role and bank) + the classic id/password form.
+//
+// Demo buttons come from GET /auth/demo-accounts (the server only answers when DEMO_MODE=true).
+// Password: never written in the code (CLAUDE.md §7.11). A button logs in at once when
+//   - mock mode is on (no password needed), or
+//   - frontend/.env sets VITE_DEMO_PASSWORD (same value as DEMO_PASSWORD in the root .env, local demo only).
+// Otherwise the button fills in the id and moves the cursor to the password field.
+import { useEffect, useRef, useState } from "react";
+import {
+  Alert, Badge, Button, Center, Divider, Group, Paper, PasswordInput, SimpleGrid, Stack, Text, TextInput, Title,
+} from "@mantine/core";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { USE_MOCK } from "../api/client.js";
+import { api, USE_MOCK } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
-import { fr } from "../i18n/fr.js";
+import { fr, label } from "../i18n/fr.js";
 import { MENU } from "../routes.js";
+
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || "";
+const ROLE_COLOR = { central_admin: "grape", bank_admin: "blue", bank_user: "teal" };
+
+/** Central admin first, then per bank: its admin + its first user (one button per role and bank). */
+function pickDemoAccounts(accounts) {
+  const central = accounts.filter((a) => a.role === "central_admin").slice(0, 1);
+  const banks = [...new Set(accounts.map((a) => a.bank_id).filter(Boolean))].sort();
+  const perBank = banks.map((bank) => ({
+    bank,
+    accounts: ["bank_admin", "bank_user"]
+      .map((role) => accounts.find((a) => a.bank_id === bank && a.role === role))
+      .filter(Boolean),
+  }));
+  return { central, perBank };
+}
+
+function DemoButton({ account, onPick, busy }) {
+  return (
+    <Button
+      variant="light"
+      color={ROLE_COLOR[account.role]}
+      onClick={() => onPick(account.user_id)}
+      loading={busy === account.user_id}
+      disabled={Boolean(busy) && busy !== account.user_id}
+      fullWidth
+      justify="flex-start"
+      h="auto"
+      py={6}
+    >
+      <Stack gap={0} align="flex-start">
+        <Text size="sm" fw={500}>
+          {label("roles", account.role)}
+        </Text>
+        <Text size="xs" c="dimmed">
+          {account.user_id}
+        </Text>
+      </Stack>
+    </Button>
+  );
+}
 
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const passwordRef = useRef(null);
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(null); // user_id being logged in, or "form"
+  const [demo, setDemo] = useState(null);
+
+  useEffect(() => {
+    api
+      .getDemoAccounts()
+      .then((accounts) => setDemo(pickDemoAccounts(accounts)))
+      .catch(() => setDemo(null)); // DEMO_MODE off -> 404 -> no buttons, the form still works
+  }, []);
 
   if (user) return <Navigate to="/" replace />;
 
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
+  const doLogin = async (id, pwd, busyKey) => {
+    setBusy(busyKey);
     setError(null);
     try {
-      const me = await login(userId.trim(), password);
+      const me = await login(id, pwd);
       // After a session expiry, go back to the page the user was on, but only if their role may open it.
       const from = location.state?.from;
       const allowed = MENU.some((m) => m.path === from && m.roles.includes(me.role));
       navigate(allowed ? from : "/", { replace: true });
     } catch (err) {
       setError(err.status === 401 ? fr.auth.error : err.message);
-    } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
+  const onPick = (id) => {
+    if (USE_MOCK || DEMO_PASSWORD) return doLogin(id, DEMO_PASSWORD, id);
+    setUserId(id);
+    setPassword("");
+    passwordRef.current?.focus();
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    doLogin(userId.trim(), password, "form");
+  };
+
   return (
-    <Center mih="100vh" bg="gray.0">
-      <Paper withBorder shadow="sm" p="xl" radius="md" w={380}>
-        <form onSubmit={submit}>
-          <Stack>
-            <div>
-              <Title order={3}>{fr.app.name}</Title>
-              <Text size="sm" c="dimmed">
-                {fr.app.tagline}
-              </Text>
-            </div>
-            {error && <Alert color="red">{error}</Alert>}
-            <TextInput
-              label={fr.auth.user}
-              value={userId}
-              onChange={(e) => setUserId(e.currentTarget.value)}
-              placeholder="USR_B01_U01"
-              required
-              autoFocus
-            />
-            <PasswordInput
-              label={fr.auth.password}
-              value={password}
-              onChange={(e) => setPassword(e.currentTarget.value)}
-              required={!USE_MOCK}
-            />
-            <Button type="submit" loading={busy}>
-              {fr.auth.login}
-            </Button>
-            <Text size="xs" c="dimmed" ta="center">
-              {fr.app.syntheticData}
+    <Center mih="100vh" bg="gray.0" p="md">
+      <Paper withBorder shadow="sm" p="xl" radius="md" w={560} maw="100%">
+        <Stack>
+          <div>
+            <Title order={3}>{fr.app.name}</Title>
+            <Text size="sm" c="dimmed">
+              {fr.app.tagline}
             </Text>
-          </Stack>
-        </form>
+          </div>
+
+          {error && <Alert color="red">{error}</Alert>}
+
+          {demo && (
+            <Stack gap="xs">
+              <Text fw={600} size="sm">
+                {fr.auth.demoAccounts}
+              </Text>
+              {demo.central.map((a) => (
+                <DemoButton key={a.user_id} account={a} onPick={onPick} busy={busy} />
+              ))}
+              <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="xs" verticalSpacing="xs">
+                {demo.perBank.map(({ bank, accounts }) => (
+                  <Paper key={bank} withBorder p="xs" radius="sm">
+                    <Group justify="space-between" mb={6}>
+                      <Badge variant="outline" color="gray">
+                        {bank}
+                      </Badge>
+                    </Group>
+                    <Stack gap={6}>
+                      {accounts.map((a) => (
+                        <DemoButton key={a.user_id} account={a} onPick={onPick} busy={busy} />
+                      ))}
+                    </Stack>
+                  </Paper>
+                ))}
+              </SimpleGrid>
+              <Divider />
+            </Stack>
+          )}
+
+          <form onSubmit={submit}>
+            <Stack gap="sm">
+              <TextInput
+                label={fr.auth.user}
+                value={userId}
+                onChange={(e) => setUserId(e.currentTarget.value)}
+                placeholder="USR_B01_U01"
+                required
+              />
+              <PasswordInput
+                ref={passwordRef}
+                label={fr.auth.password}
+                value={password}
+                onChange={(e) => setPassword(e.currentTarget.value)}
+                required={!USE_MOCK}
+              />
+              <Button type="submit" loading={busy === "form"} disabled={Boolean(busy) && busy !== "form"}>
+                {fr.auth.login}
+              </Button>
+            </Stack>
+          </form>
+
+          <Text size="xs" c="dimmed" ta="center">
+            {fr.app.syntheticData}
+          </Text>
+        </Stack>
       </Paper>
     </Center>
   );
