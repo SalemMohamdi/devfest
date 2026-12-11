@@ -23,6 +23,8 @@ htmlcov/
 data/processed/
 backend/*.db
 backend/*.db-journal
+backend/*.db-shm
+backend/*.db-wal
 *.sqlite
 *.sqlite3
 *.parquet
