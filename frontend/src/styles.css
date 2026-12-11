@@ -192,3 +192,41 @@ body { background: var(--tf-page); color: var(--tf-ink); }
 @keyframes tf-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tf-draw { from { stroke-dashoffset: 900; } to { stroke-dashoffset: 0; } }
 @keyframes tf-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.6); opacity: 0.55; } }
+
+/* ===================== notification bell pop-up ===================== */
+.tf-bell-dot .mantine-Indicator-indicator { box-shadow: 0 0 0 2px var(--tf-surface); font-weight: 700; }
+.tf-notif-head { border-bottom: 1px solid var(--tf-line); }
+.tf-notif-foot { border-top: 1px solid var(--tf-line); background: var(--tf-page); }
+.tf-notif-item {
+  display: flex; align-items: stretch; gap: 10px; width: 100%; padding: 10px 14px 10px 12px;
+  border-bottom: 1px solid var(--tf-line); position: relative;
+  transition: background var(--tf-motion-fast) var(--tf-ease);
+}
+.tf-notif-item:last-child { border-bottom: 0; }
+.tf-notif-item:hover, .tf-notif-item:focus-visible { background: var(--mantine-color-satim-0); outline: none; }
+.tf-notif-item[data-fresh] { background: color-mix(in srgb, var(--mantine-color-satim-0) 60%, transparent); }
+.tf-notif-bar { width: 4px; border-radius: 2px; flex: none; }
+.tf-notif-fresh {
+  position: absolute; bottom: 14px; right: 16px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--tf-brand);
+}
+
+/* ===================== declare event form ===================== */
+.tf-step-num {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--tf-brand); color: #fff; font-weight: 750; font-size: 14px;
+}
+.tf-choice {
+  height: 100%; padding: 12px 14px; border: 1px solid var(--tf-line);
+  transition: border-color var(--tf-motion-fast) var(--tf-ease), background var(--tf-motion-fast) var(--tf-ease);
+}
+.tf-choice:hover { border-color: var(--mantine-color-satim-3); }
+.tf-choice[data-checked] { border-color: var(--tf-brand); background: var(--mantine-color-satim-0); box-shadow: 0 0 0 1px var(--tf-brand); }
+.tf-choice:focus-visible { outline: 2px solid var(--tf-brand); outline-offset: 2px; }
+@media (min-width: 75em) {
+  .tf-declare-summary { position: sticky; top: calc(64px + var(--mantine-spacing-lg)); }
+}
+.tf-check-dot {
+  flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--mantine-color-gray-4);
+}
+.tf-checklist [data-ok] .tf-check-dot { border-color: var(--mantine-color-green-6); background: var(--mantine-color-green-6); box-shadow: inset 0 0 0 2px var(--tf-surface); }

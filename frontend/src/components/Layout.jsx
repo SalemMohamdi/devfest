@@ -8,24 +8,22 @@
 //   - sections from routes.js (NAV_GROUPS), active item = gradient pill, user block + logout at the bottom
 import { useEffect, useState } from "react";
 import {
-  ActionIcon, AppShell, Avatar, Badge, Box, Burger, Drawer, Group, Indicator, ScrollArea, Stack, Text, Tooltip, UnstyledButton,
+  ActionIcon, AppShell, Avatar, Badge, Box, Burger, Drawer, Group, ScrollArea, Stack, Text, Tooltip, UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure, useLocalStorage } from "@mantine/hooks";
-import { Link, NavLink as RouterLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink as RouterLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { fmtDateTime, fr, label } from "../i18n/fr.js";
 import { MENU, NAV_GROUPS, WALL } from "../routes.js";
 import { tokens } from "../theme.js";
 import Icon from "./Icon.jsx";
+import NotificationBell from "./NotificationBell.jsx";
+import { PeakCastLogo, PeakMark } from "./Logo.jsx";
 
-/** Plain "TF" monogram on the brand gradient. Not the SATIM logo (we don't reproduce an official logo). */
+/** PeakCast peak mark (the red curve of the logo). Our own mark, not the SATIM logo. */
 export function BrandMark({ size = 34 }) {
-  return (
-    <Box className="tf-brandmark" w={size} h={size} fz={size * 0.42} aria-hidden="true">
-      TF
-    </Box>
-  );
+  return <PeakMark size={size} />;
 }
 
 const initials = (name = "") =>
@@ -135,7 +133,7 @@ export default function Layout() {
   const [drawerOpen, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure();
   const [collapsed, setCollapsed] = useLocalStorage({ key: "tf_sidebar_collapsed", defaultValue: false });
   const [asOf, setAsOf] = useState(null);
-  const [openAlerts, setOpenAlerts] = useState(null);
+  const [alertList, setAlertList] = useState(null); // open ("nouvelle") alerts in the user's scope
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -143,13 +141,27 @@ export default function Layout() {
     api.getMeta().then((m) => setAsOf(m.as_of)).catch(() => setAsOf(null));
   }, []);
 
-  // Alert bell: open ("nouvelle") alerts in the user's scope. Refreshed on every page change.
+  // Open ("nouvelle") alerts in the user's scope: refreshed on every page change and every minute,
+  // so alerts created by a new forecast run show up in the bell without reloading the page.
   useEffect(() => {
-    api
-      .getAlerts({ status: "nouvelle" })
-      .then((list) => setOpenAlerts(list.length))
-      .catch(() => setOpenAlerts(null));
+    const load = () =>
+      api
+        .getAlerts({ status: "nouvelle" })
+        .then((list) => setAlertList(list.filter((a) => a.status === "nouvelle")))
+        .catch(() => setAlertList(null));
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => clearInterval(timer);
   }, [location.pathname]);
+  // Red badges (bell + sidebar) count alerts NOT SEEN yet. Opening the bell or the Alerts page marks them seen.
+  // Same localStorage key as NotificationBell, so both badges clear together.
+  const [seen, setSeen] = useLocalStorage({ key: `tf_seen_alerts_${user.user_id}`, defaultValue: [] });
+  const openAlerts = alertList ? alertList.filter((a) => !seen.includes(a.alert_id)).length : null;
+  useEffect(() => {
+    if (location.pathname === "/alerts" && alertList?.some((a) => !seen.includes(a.alert_id))) {
+      setSeen(alertList.map((a) => a.alert_id));
+    }
+  }, [location.pathname, alertList]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(closeDrawer, [location.pathname, closeDrawer]); // close the mobile menu after navigation
 
@@ -168,12 +180,9 @@ export default function Layout() {
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="sm" wrap="nowrap">
             <Burger opened={drawerOpen} onClick={toggleDrawer} hiddenFrom="sm" size="sm" aria-label={fr.sidebar.menu} />
-            <BrandMark />
-            <Stack gap={0}>
-              <Text fw={750} fz="lg" lh={1.15} c="satim.7">
-                {fr.app.name}
-              </Text>
-              <Text size="xs" c="dimmed" visibleFrom="md">
+            <Stack gap={2}>
+              <PeakCastLogo height={26} title={fr.app.name} />
+              <Text size="xs" c="dimmed" visibleFrom="md" lh={1.1}>
                 {fr.app.subtitle}
               </Text>
             </Stack>
@@ -197,13 +206,7 @@ export default function Layout() {
                 </Group>
               </Tooltip>
             )}
-            <Tooltip label={openAlerts != null ? fr.alert.count(openAlerts) : fr.nav.alerts} withArrow>
-              <Indicator label={openAlerts || null} disabled={!openAlerts} color="satim" size={16} offset={4}>
-                <ActionIcon component={Link} to="/alerts" variant="subtle" color="gray" size="lg" aria-label={fr.nav.alerts}>
-                  <Icon name="bell" size={20} />
-                </ActionIcon>
-              </Indicator>
-            </Tooltip>
+            <NotificationBell userId={user.user_id} alerts={alertList} />
           </Group>
         </Group>
       </AppShell.Header>
@@ -214,7 +217,7 @@ export default function Layout() {
       </AppShell.Navbar>
 
       <Drawer opened={drawerOpen} onClose={closeDrawer} size={tokens.sidebar.expanded + 32} padding={0} hiddenFrom="sm"
-              title={<Group gap="sm"><BrandMark size={28} /><Text fw={700} c="satim.7">{fr.app.name}</Text></Group>}
+              title={<PeakCastLogo height={24} title={fr.app.name} />}
               classNames={{ body: "tf-drawer-body", header: "tf-drawer-header" }} closeButtonProps={{ "aria-label": fr.common.close }}>
         <SidebarContent user={user} collapsed={false} pathname={location.pathname} openAlerts={openAlerts}
                         onLogout={onLogout} />

@@ -4,6 +4,7 @@
 // The server already limits alerts to the user's banks; the bank filter only appears when several banks are visible.
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Center, Loader, SimpleGrid, Stack } from "@mantine/core";
+import { useSearchParams } from "react-router-dom";
 import AlertCard from "../components/AlertCard.jsx";
 import AlertDetail from "../components/AlertDetail.jsx";
 import EmptyState from "../components/EmptyState.jsx";
@@ -24,7 +25,8 @@ export default function AlertsPage() {
   const [filters, setFilters] = useState({ ...NO_FILTERS, status: "nouvelle" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [openId, setOpenId] = useState(null); // alert whose details drawer is open
+  const [params, setParams] = useSearchParams();
+  const [openId, setOpenId] = useState(params.get("open")); // alert whose details drawer is open (?open= from the bell)
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -62,6 +64,14 @@ export default function AlertsPage() {
   // Acknowledged in the drawer: update the list in place; the drawer stays open on the updated alert.
   const onAcked = (updated) => setAlerts((list) => list.map((a) => (a.alert_id === updated.alert_id ? updated : a)));
   const opened = alerts.find((a) => a.alert_id === openId) ?? null;
+
+  // Opened from the notification bell (?open=ALR_…): show that alert, then clean the URL.
+  useEffect(() => {
+    const id = params.get("open");
+    if (!id) return;
+    setOpenId(id);
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   return (
     <Stack gap="md">
