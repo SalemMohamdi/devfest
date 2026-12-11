@@ -111,6 +111,19 @@ def _counting_events(db: Session, bank_id: str) -> list[Event]:
     ))))
 
 
+ML_STUB_MODEL = "ml_stub_seasonal_naive"  # name shown while ml.predict has no MODEL_VERSION (ML-2 stub)
+
+
+def ml_model_name() -> str:
+    """The model label stored on runs. M1 can set `MODEL_VERSION` in ml/predict.py (e.g. per-horizon selection);
+    we never write "lightgbm" ourselves, so the API can't claim a model that isn't actually served."""
+    try:
+        import ml.predict as mp
+    except ImportError:
+        return BASELINE_MODEL
+    return str(getattr(mp, "MODEL_VERSION", ML_STUB_MODEL))
+
+
 def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> list[dict] | None:
     """Call ml.predict.forecast once per bank (so each bank only gets the events it may use).
     Returns None when the ML is not available, so the caller falls back to the baseline."""
@@ -161,7 +174,7 @@ def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) ->
     rules = list(db.scalars(select(AlertRule)))
 
     points = ml_forecast(db, banks, as_of)
-    model = "lightgbm"
+    model = ml_model_name()
     if points is None:
         points, model = baseline_forecast(db, banks, as_of, rules), BASELINE_MODEL
 
