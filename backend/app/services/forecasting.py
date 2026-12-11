@@ -1,9 +1,9 @@
 """Forecast runs: compute, store, read back (BE-5). ARCHITECTURE.md §3, §7.2.
 
 Model choice:
-- FORECAST_MODEL=stage6 serves the Stage 6 release at its demo origin. Earlier origins use the replay path.
 - FORECAST_MODEL=lightgbm and `ml.predict.forecast` importable -> the ML model (M1 contract, PLAN.md §2).
-- FORECAST_MODEL=baseline or unavailable legacy ML -> the built-in seasonal-naive baseline.
+- otherwise (or if the ML call fails) -> the built-in seasonal-naive baseline below. This is the
+  required safe fallback (CLAUDE.md §12), so the demo always has a forecast.
 
 Storage: one ForecastRun row + one ForecastPoint per (bank, channel, lead). Totals (channel=ALL, bank=ALL)
 are sums computed when reading.
@@ -22,7 +22,6 @@ from backend.app.models import (AlertRule, Bank, Event, ForecastExplanation, For
                                 TransactionHourly as Tx, User)
 from backend.app.services import audit
 from backend.app.timeutil import now, parse_iso, to_iso
-from ml.stage6 import MODEL_VERSION as STAGE6_MODEL, RELEASE_ORIGIN, Stage6Unavailable, load_runtime
 
 log = logging.getLogger(__name__)
 
@@ -43,8 +42,6 @@ def check_as_of(value: str | None) -> datetime:
     dt = dt.replace(minute=0, second=0, microsecond=0)
     if dt > parse_iso(settings.as_of):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="as_of is after the end of the data (AS_OF)")
-    if settings.forecast_model == "stage6" and dt > RELEASE_ORIGIN:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="as_of is after the Stage 6 release origin")
     return dt
 
 
@@ -174,47 +171,6 @@ def _num(value) -> float | None:
     return None if value is None or pd.isna(value) else float(value)
 
 
-def _point_records(frame) -> list[dict]:
-    return [{
-        "bank_id": r["bank_id"], "channel": r["channel"], "ts": to_iso(r["ts"]),
-        "lead": int(r["lead"]), "yhat": float(r["yhat"]), "lo": float(r["lo"]), "hi": float(r["hi"]),
-        "baseline": _num(r.get("baseline")), "normal": _num(r.get("normal")),
-        "is_peak": bool(r.get("is_peak", False)), "scenario_yhat": _num(r.get("scenario_yhat")),
-    } for r in frame.to_dict("records")]
-
-
-def _explanation_records(bank_id: str, effects: list[dict]) -> list[dict]:
-    return [{
-        "bank_id": bank_id, "event_id": x["event_id"], "title": x["title"], "status": x["status"],
-        "effect_pct": float(x["effect_pct"]), "effect_lo_pct": _num(x.get("effect_lo_pct")),
-        "effect_hi_pct": _num(x.get("effect_hi_pct")), "start": to_iso(x["start"]), "end": to_iso(x["end"]),
-    } for x in effects]
-
-
-def _uses_stage6(as_of: datetime) -> bool:
-    return settings.forecast_model == "stage6" and as_of == RELEASE_ORIGIN
-
-
-def _stage6_forecast(db: Session, banks: list[Bank], as_of: datetime,
-                     rules: list[AlertRule]) -> tuple[list[dict], list[dict]]:
-    from backend.app.services import stage6
-
-    points, explanations = [], []
-    try:
-        runtime = load_runtime(settings.stage6_project_dir)
-        for bank in banks:
-            frame, effects = stage6.forecast(db, runtime, bank, as_of)
-            for point in _point_records(frame):
-                rule = peak_rule(rules, bank.bank_id, point["channel"])
-                point["is_peak"] = is_peak(point["yhat"], point["normal"], rule)
-                points.append(point)
-            explanations.extend(_explanation_records(bank.bank_id, effects))
-    except Stage6Unavailable as exc:
-        log.exception("Stage 6 release is unavailable")
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
-    return points, explanations
-
-
 def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> tuple[list[dict], list[dict]] | None:
     """Call ml.predict.forecast (+ explain when available) once per bank, so each bank only gets the events it
     may use (CLAUDE.md §7.5, §7.8). Returns (points, explanations), or None when the ML is not available,
@@ -240,9 +196,23 @@ def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> tuple[list[d
             args = dict(history=hist, events=events, banks=banks_df, as_of=pd.Timestamp(as_of),
                         bank_ids=[bank.bank_id],
                         scenario_events=_events_frame(scenario, as_of, live) if scenario else None)
-            points.extend(_point_records(mp.forecast(**args)))
+            out = mp.forecast(**args)
+            for r in out.to_dict("records"):
+                points.append({
+                    "bank_id": r["bank_id"], "channel": r["channel"], "ts": to_iso(pd.Timestamp(r["ts"]).to_pydatetime()),
+                    "lead": int(r["lead"]), "yhat": float(r["yhat"]), "lo": float(r["lo"]), "hi": float(r["hi"]),
+                    "baseline": _num(r.get("baseline")), "normal": _num(r.get("normal")),
+                    "is_peak": bool(r.get("is_peak", False)), "scenario_yhat": _num(r.get("scenario_yhat")),
+                })
             if hasattr(mp, "explain"):
-                explanations.extend(_explanation_records(bank.bank_id, mp.explain(**args)))
+                for x in mp.explain(**args):
+                    explanations.append({
+                        "bank_id": bank.bank_id, "event_id": x["event_id"], "title": x["title"], "status": x["status"],
+                        "effect_pct": float(x["effect_pct"]), "effect_lo_pct": _num(x.get("effect_lo_pct")),
+                        "effect_hi_pct": _num(x.get("effect_hi_pct")),
+                        "start": to_iso(pd.Timestamp(x["start"]).to_pydatetime()),
+                        "end": to_iso(pd.Timestamp(x["end"]).to_pydatetime()),
+                    })
         return points, explanations
     except Exception:  # noqa: BLE001 — the demo must never break because of the model
         log.exception("ml.predict failed -> baseline")
@@ -277,15 +247,11 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
     banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
     rules = list(db.scalars(select(AlertRule)))
 
-    if _uses_stage6(as_of):
-        points, explanations = _stage6_forecast(db, banks, as_of, rules)
-        model = STAGE6_MODEL
+    result = ml_forecast(db, banks, as_of)
+    if result is None:
+        points, explanations, model = baseline_forecast(db, banks, as_of, rules), [], BASELINE_MODEL
     else:
-        result = ml_forecast(db, banks, as_of)
-        if result is None:
-            points, explanations, model = baseline_forecast(db, banks, as_of, rules), [], BASELINE_MODEL
-        else:
-            (points, explanations), model = result, ml_model_name(as_of)
+        (points, explanations), model = result, ml_model_name(as_of)
 
     run = ForecastRun(run_id=_next_run_id(db), as_of=to_iso(as_of), created_at=to_iso(now()),
                       created_by=user.user_id, bank_ids=",".join(bank_ids), model_version=model, scenario=False)
@@ -306,14 +272,11 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
 
 
 def latest_runs(db: Session, bank_ids: list[str], as_of: datetime) -> dict[str, str]:
-    """Newest stored runs for this origin and serving mode."""
-    model = ForecastRun.model_version
-    model_filter = model == STAGE6_MODEL if _uses_stage6(as_of) else model != STAGE6_MODEL
+    """{bank_id: run_id} = newest stored run for each bank at this as_of."""
     rows = db.execute(
         select(ForecastPoint.bank_id, func.max(ForecastPoint.run_id))
         .join(ForecastRun, ForecastRun.run_id == ForecastPoint.run_id)
-        .where(ForecastRun.as_of == to_iso(as_of), ForecastRun.scenario.is_(False),
-               ForecastPoint.bank_id.in_(bank_ids), model_filter)
+        .where(ForecastRun.as_of == to_iso(as_of), ForecastRun.scenario.is_(False), ForecastPoint.bank_id.in_(bank_ids))
         .group_by(ForecastPoint.bank_id)
     )
     return dict(rows.all())

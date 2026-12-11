@@ -19,8 +19,7 @@ class Settings(BaseSettings):
     demo_mode: bool = True
 
     as_of: str = "2026-10-31T23:00:00+01:00"  # demo clock = end of training data
-    forecast_model: str = "stage6"  # stage6 | lightgbm | baseline
-    stage6_project_dir: str = ""
+    forecast_model: str = "lightgbm"  # lightgbm | baseline (fallback)
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"

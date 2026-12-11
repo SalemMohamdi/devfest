@@ -1,59 +1,10 @@
-# ---------- Secrets & local config ----------
 .env
-.env.*
-!.env.example
-*.pem
-*.key
-
-# ---------- Python ----------
 .venv/
-venv/
-env/
-__pycache__/
-*.py[cod]
-*.egg-info/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+.local/
 .ipynb_checkpoints/
-.coverage
-htmlcov/
-
-# ---------- Data & generated files ----------
-data/processed/
-backend/*.db
-backend/*.db-journal
-backend/*.db-shm
-backend/*.db-wal
-*.sqlite
-*.sqlite3
-*.parquet
-# ml/artifacts/ IS committed (small model files), except big temporary stuff:
-ml/artifacts/tmp/
-*.log
-
-# ---------- Node / frontend ----------
-node_modules/
-frontend/dist/
-frontend/.vite/
-npm-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# ---------- Demo media (too big for git, share them in the team drive) ----------
-*.mp4
-*.mov
-*.mkv
-
-# ---------- Editors & OS ----------
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
-.idea/
-*.swp
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# ---------- Claude Code personal settings ----------
-.claude/settings.local.json
+__pycache__/
+*.pyc
+data/*.parquet
+data/*.tmp
+models/cv/*.parquet
+.streamlit/secrets.toml
