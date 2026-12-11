@@ -1,21 +1,21 @@
-// AlertCard — one "Pic de volume attendu" alert (owner: M4). Reused by M3 on the Dashboard (compact mode).
-// Props:
-//   alert   : alert object from GET /api/alerts (ARCHITECTURE.md §7.4)
-//   onAck   : optional (alert) => void. Shows the "Prendre en compte" button when the alert is "nouvelle".
-//   compact : optional boolean. Hides the action/footer for small panels.
+// AlertCard — full expected peak alert, with related events and acknowledgment.
 import { Badge, Button, Card, Group, Stack, Text } from "@mantine/core";
 import { colors, fmtDateTime, fmtPeriod, fr, label } from "../i18n/fr.js";
+import { alertReason } from "../utils/ops.js";
+import LinkedEvents from "./LinkedEvents.jsx";
 
-export default function AlertCard({ alert, onAck, compact = false }) {
+export default function AlertCard({ alert, eventsById, onAck, highlighted = false, compact = false }) {
   const a = alert;
   const where = a.channel ? label("channelsShort", a.channel) : fr.alert.bankTotal;
   const faded = a.status === "remplacee";
 
   return (
-    <Card withBorder radius="md" padding="md" opacity={faded ? 0.6 : 1}
+    <Card id={`alert-${a.alert_id}`} tabIndex={highlighted ? -1 : undefined}
+          className={highlighted ? "tf-alert-highlighted" : undefined}
+          withBorder radius="md" padding="md" opacity={faded && !highlighted ? 0.6 : 1}
           style={{ borderLeft: `5px solid var(--mantine-color-${colors.priority[a.priority]}-6)` }}>
       <Stack gap={6}>
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
+        <Group justify="space-between" gap="xs" align="flex-start">
           <div>
             <Text fw={700}>{fr.alert.title}</Text>
             <Text size="sm" c="dimmed">
@@ -36,7 +36,7 @@ export default function AlertCard({ alert, onAck, compact = false }) {
         </Group>
 
         <Text size="sm">
-          <b>{fr.alert.reason} :</b> {a.reason}
+          <b>{fr.alert.reason} :</b> {alertReason(a)}
         </Text>
 
         {a.capacity_pct != null && (
@@ -45,14 +45,7 @@ export default function AlertCard({ alert, onAck, compact = false }) {
           </Text>
         )}
 
-        {a.linked_event_ids?.length > 0 && (
-          <Group gap={4}>
-            <Text size="xs" c="dimmed">{fr.alert.linkedEvents} :</Text>
-            {a.linked_event_ids.map((id) => (
-              <Badge key={id} size="xs" variant="outline">{id}</Badge>
-            ))}
-          </Group>
-        )}
+        <LinkedEvents alert={a} eventsById={eventsById} compact={compact} />
 
         {!compact && (
           <>

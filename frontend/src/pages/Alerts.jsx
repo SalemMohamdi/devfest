@@ -3,18 +3,25 @@
 // The server already limits alerts to the user's banks; the bank filter only appears when several banks are visible.
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Group, Loader, Modal, Select, SimpleGrid, Stack, Text, Textarea } from "@mantine/core";
+import { useLocation, useSearchParams } from "react-router-dom";
 import AlertCard from "../components/AlertCard.jsx";
 import { api } from "../api/client.js";
 import { fr } from "../i18n/fr.js";
+import { alertReason, PRIORITY_ORDER } from "../utils/ops.js";
 import PageHeader from "../components/PageHeader.jsx";
 
-const PRIORITY_ORDER = { haute: 0, moyenne: 1, basse: 2 };
+const EMPTY_FILTERS = { status: null, priority: null, horizon: null, bank_id: null };
+const DEFAULT_FILTERS = { ...EMPTY_FILTERS, status: "nouvelle" };
 const opts = (obj) => Object.entries(obj).map(([value, lbl]) => ({ value, label: lbl }));
 
 export default function AlertsPage() {
+  const [params] = useSearchParams();
+  const highlightedId = params.get("alert");
+  const { key: locationKey } = useLocation();
   const [alerts, setAlerts] = useState([]);
   const [banks, setBanks] = useState([]);
-  const [filters, setFilters] = useState({ status: "nouvelle", priority: null, horizon: null, bank_id: null });
+  const [events, setEvents] = useState([]);
+  const [filters, setFilters] = useState(highlightedId ? EMPTY_FILTERS : DEFAULT_FILTERS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [ackTarget, setAckTarget] = useState(null); // alert being acknowledged
@@ -23,16 +30,24 @@ export default function AlertsPage() {
 
   useEffect(() => {
     api.getBanks().then(setBanks).catch(() => setBanks([]));
+    api.getEvents().then(setEvents).catch(() => setEvents([]));
   }, []);
 
   useEffect(() => {
+    setFilters(highlightedId ? EMPTY_FILTERS : DEFAULT_FILTERS);
+  }, [highlightedId, locationKey]);
+
+  useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError(null);
-    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
-    api.getAlerts(params)
-      .then(setAlerts)
-      .catch((e) => setError(fr.errors[e?.status] ?? fr.errors.network))
-      .finally(() => setLoading(false));
+    api.getAlerts(filters)
+      .then((list) => !cancelled && setAlerts(list))
+      .catch((e) => !cancelled && setError(fr.errors[e?.status] ?? fr.errors.network))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
   }, [filters]);
 
   // Filter again locally (mocks return everything) and sort: priority, then start time.
@@ -43,6 +58,15 @@ export default function AlertsPage() {
         .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || a.start.localeCompare(b.start)),
     [alerts, filters],
   );
+  const eventsById = useMemo(() => Object.fromEntries(events.map((e) => [e.event_id, e])), [events]);
+  const hasHighlightedAlert = shown.some((a) => a.alert_id === highlightedId);
+
+  useEffect(() => {
+    if (loading || !hasHighlightedAlert) return;
+    const card = document.getElementById(`alert-${highlightedId}`);
+    card?.scrollIntoView({ block: "center" });
+    card?.focus({ preventScroll: true });
+  }, [highlightedId, locationKey, hasHighlightedAlert, loading]);
 
   const setFilter = (key) => (value) => setFilters((f) => ({ ...f, [key]: value }));
 
@@ -80,13 +104,16 @@ export default function AlertsPage() {
                   value={filters.bank_id} onChange={setFilter("bank_id")} />
         )}
         <Button variant="subtle"
-                onClick={() => setFilters({ status: null, priority: null, horizon: null, bank_id: null })}>
+                onClick={() => setFilters(EMPTY_FILTERS)}>
           {fr.filters.reset}
         </Button>
         <Text size="sm" c="dimmed" ml="auto">{fr.alert.count(shown.length)}</Text>
       </Group>
 
       {error && <Alert color="red">{error}</Alert>}
+      {!error && !loading && highlightedId && !hasHighlightedAlert && filters === EMPTY_FILTERS && (
+        <Alert color="yellow">{fr.alert.unavailable}</Alert>
+      )}
 
       {loading ? (
         <Loader />
@@ -95,7 +122,8 @@ export default function AlertsPage() {
       ) : (
         <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
           {shown.map((a) => (
-            <AlertCard key={a.alert_id} alert={a} onAck={setAckTarget} />
+            <AlertCard key={a.alert_id} alert={a} eventsById={eventsById} onAck={setAckTarget}
+                       highlighted={a.alert_id === highlightedId} />
           ))}
         </SimpleGrid>
       )}
@@ -104,7 +132,7 @@ export default function AlertsPage() {
         {ackTarget && (
           <Stack>
             <Text size="sm">
-              {ackTarget.alert_id} · {ackTarget.bank_id} · {ackTarget.reason}
+              {ackTarget.alert_id} · {ackTarget.bank_id} · {alertReason(ackTarget)}
             </Text>
             <Textarea label={fr.alert.ackComment} placeholder={fr.alert.ackPlaceholder} autosize minRows={3}
                       value={comment} onChange={(e) => setComment(e.currentTarget.value)} required />

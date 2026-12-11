@@ -3,7 +3,8 @@
 // The clock shown is the platform's demo clock (AS_OF from /meta), never the laptop's time (CLAUDE.md §7.4).
 import { useEffect, useState } from "react";
 import {
-  ActionIcon, AppShell, Avatar, Badge, Box, Burger, Button, Group, Indicator, NavLink, Stack, Text, Tooltip,
+  ActionIcon, AppShell, Avatar, Badge, Box, Burger, Button, Group, Indicator, Loader, NavLink, Popover,
+  ScrollArea, Stack, Text, Tooltip,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { Link, NavLink as RouterLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -11,6 +12,7 @@ import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { fmtDateTime, fr, label } from "../i18n/fr.js";
 import { MENU, WALL } from "../routes.js";
+import AlertItem from "./AlertItem.jsx";
 import Icon from "./Icon.jsx";
 
 /** Plain "TF" monogram in brand red. Not the SATIM logo (we don't reproduce an official logo). */
@@ -31,6 +33,8 @@ export default function Layout() {
   const [opened, { toggle, close }] = useDisclosure();
   const [asOf, setAsOf] = useState(null);
   const [openAlerts, setOpenAlerts] = useState(null);
+  const [previewOpened, setPreviewOpened] = useState(false);
+  const [previewError, setPreviewError] = useState(null);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -38,14 +42,27 @@ export default function Layout() {
     api.getMeta().then((m) => setAsOf(m.as_of)).catch(() => setAsOf(null));
   }, []);
 
-  // Alert bell: open ("nouvelle") alerts in the user's scope. Refreshed on every page change.
+  // Read new alerts for this account again when the preview is toggled or the user navigates.
   useEffect(() => {
+    let cancelled = false;
     api
       .getAlerts({ status: "nouvelle" })
-      .then((list) => setOpenAlerts(list.length))
-      .catch(() => setOpenAlerts(null));
-  }, [location.pathname]);
+      .then((list) => {
+        if (cancelled) return;
+        setOpenAlerts(list);
+        setPreviewError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setOpenAlerts(null);
+        setPreviewError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [location.key, previewOpened]);
 
+  useEffect(() => setPreviewOpened(false), [location.key]);
   useEffect(close, [location.pathname, close]); // close the mobile menu after navigation
 
   // Go to /login first (with no "from" page), so the next person who logs in starts on their own dashboard.
@@ -88,13 +105,38 @@ export default function Layout() {
                 </Group>
               </Tooltip>
             )}
-            <Tooltip label={openAlerts != null ? fr.alert.count(openAlerts) : fr.nav.alerts} withArrow>
-              <Indicator label={openAlerts || null} disabled={!openAlerts} color="satim" size={16} offset={4}>
-                <ActionIcon component={Link} to="/alerts" variant="subtle" color="gray" size="lg" aria-label={fr.nav.alerts}>
-                  <Icon name="bell" size={20} />
-                </ActionIcon>
+            <Popover opened={previewOpened} onChange={setPreviewOpened} position="bottom-end" offset={10}
+                     width={360} shadow="md" radius="md" trapFocus returnFocus>
+              <Indicator label={openAlerts?.length || null} disabled={!openAlerts?.length} color="satim" size={16} offset={4}>
+                <Popover.Target>
+                  <ActionIcon variant={previewOpened ? "light" : "subtle"} color={previewOpened ? "satim" : "gray"}
+                              size="lg" aria-label={fr.alert.notifications} onClick={() => setPreviewOpened((open) => !open)}>
+                    <Icon name="bell" size={20} />
+                  </ActionIcon>
+                </Popover.Target>
               </Indicator>
-            </Tooltip>
+              <Popover.Dropdown maw="calc(100vw - 24px)">
+                <Stack gap="sm">
+                  <Text fw={700}>{fr.alert.notifications}</Text>
+                  {previewError ? (
+                    <Text size="sm" c="dimmed">{previewError}</Text>
+                  ) : openAlerts === null ? (
+                    <Loader size="sm" aria-label={fr.common.loading} />
+                  ) : openAlerts.length === 0 ? (
+                    <Text size="sm" c="dimmed">{fr.ui.kpi.alertsNone}</Text>
+                  ) : (
+                    <ScrollArea.Autosize mah={275}>
+                      {openAlerts.slice(0, 3).map((alert) => (
+                        <AlertItem key={alert.alert_id} alert={alert} showBank={user.role === "central_admin"} />
+                      ))}
+                    </ScrollArea.Autosize>
+                  )}
+                  <Button component={Link} to="/alerts" variant="light" size="xs" fullWidth>
+                    {fr.ui.alertsPanel.all}
+                  </Button>
+                </Stack>
+              </Popover.Dropdown>
+            </Popover>
             <Group gap="xs" wrap="nowrap" visibleFrom="xs">
               <Avatar color="satim" radius="xl" size={32}>
                 {initials(user.full_name)}

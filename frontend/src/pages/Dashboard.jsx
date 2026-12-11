@@ -11,6 +11,7 @@ import {
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import AlertItem from "../components/AlertItem.jsx";
+import LinkedEvents from "../components/LinkedEvents.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
 import Icon from "../components/Icon.jsx";
 import KpiCard from "../components/KpiCard.jsx";
@@ -20,7 +21,7 @@ import UpcomingEvents from "../components/UpcomingEvents.jsx";
 import useOperationalData from "../hooks/useOperationalData.js";
 import { colors, fmtDateTime, fr, label } from "../i18n/fr.js";
 import {
-  PRIORITY_ORDER, forecastWindow, lastObserved, linkedIds, modelName, pctChange, peakVolume, signedPct, sumOf, tx,
+  PRIORITY_ORDER, forecastWindow, lastObserved, modelName, pctChange, peakVolume, signedPct, sumOf, tx,
   upcomingPeaks,
 } from "../utils/ops.js";
 
@@ -177,11 +178,7 @@ export default function Dashboard() {
                 {isCentral ? ` · ${nextPeak.bank_id}` : ""}
                 {peakVolume(nextPeak) != null && ` · ${fr.ui.peaks.max} ${tx(peakVolume(nextPeak))} ${fr.forecast.txPerHour}`}
               </Text>
-              {linkedIds(nextPeak).length > 0 && (
-                <Text size="xs" lineClamp={1}>
-                  {fr.ui.peaks.event} : {linkedIds(nextPeak).map((id) => eventsById[id]?.title ?? id).join(", ")}
-                </Text>
-              )}
+              <LinkedEvents alert={nextPeak} eventsById={eventsById} compact />
             </Stack>
           ) : (
             <Text size="xs" c="dimmed">

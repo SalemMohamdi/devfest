@@ -8,6 +8,7 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import frLocale from "@fullcalendar/core/locales/fr";
+import { useSearchParams } from "react-router-dom";
 import {
   Alert, Badge, Card, Group, Loader, SegmentedControl, Select, Stack, Text, Tooltip, useMantineTheme,
 } from "@mantine/core";
@@ -31,6 +32,8 @@ export default function CalendarPage() {
   const { user } = useAuth();
   const theme = useMantineTheme();
   const isCentral = user.role === "central_admin";
+  const [params] = useSearchParams();
+  const linkedEventId = params.get("event");
 
   const [meta, setMeta] = useState(null);
   const [banks, setBanks] = useState([]);
@@ -40,6 +43,9 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [openId, setOpenId] = useState(null);
+  const [linkedEventResult, setLinkedEventResult] = useState(null);
+  const resolvedLink = linkedEventResult?.id === linkedEventId ? linkedEventResult : null;
+  const highlightedEvent = resolvedLink?.event;
 
   useEffect(() => {
     Promise.all([api.getMeta(), isCentral ? api.getBanks() : Promise.resolve([])])
@@ -49,6 +55,22 @@ export default function CalendarPage() {
       })
       .catch((err) => setError(err.message));
   }, [isCentral]);
+
+  useEffect(() => {
+    setOpenId(null);
+    if (!linkedEventId) return;
+    let cancelled = false;
+    setFilters(EMPTY_FILTERS);
+    api.getEvent(linkedEventId)
+      .then((event) => {
+        if (cancelled) return;
+        setLinkedEventResult({ id: linkedEventId, event: event.event_id === linkedEventId ? event : null });
+      })
+      .catch(() => !cancelled && setLinkedEventResult({ id: linkedEventId, event: null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedEventId]);
 
   useEffect(() => {
     if (!range) return;
@@ -89,10 +111,11 @@ export default function CalendarPage() {
             classNames: [
               `ev-${e.status}`,
               e.visibility === "organisation_uniquement" ? "ev-confidentiel" : "",
+              e.event_id === highlightedEvent?.event_id ? "ev-highlighted" : "",
             ].filter(Boolean),
           };
         }),
-    [events, filters, theme],
+    [events, filters, theme, highlightedEvent],
   );
 
   const set = (key) => (v) => setFilters((f) => ({ ...f, [key]: v }));
@@ -174,20 +197,26 @@ export default function CalendarPage() {
       </Group>
 
       {error && <Alert color="red">{error}</Alert>}
+      {resolvedLink && !highlightedEvent && <Alert color="yellow">{fr.ui.events.unavailable}</Alert>}
+      {highlightedEvent && fcEvents.some((event) => event.id === linkedEventId) && (
+        <Alert color="satim" variant="light">{fr.ui.events.openHighlighted}</Alert>
+      )}
 
       <Card withBorder radius="md" padding="sm">
-        {meta ? (
+        {meta && (!linkedEventId || resolvedLink) ? (
           <FullCalendar
+            key={linkedEventId ?? "calendar"}
             plugins={[dayGridPlugin, timeGridPlugin]}
             locale={frLocale}
             timeZone="UTC"
             now={naive(meta.as_of)}
-            initialDate={naive(addDays(meta.as_of, 1))}
+            initialDate={naive(highlightedEvent?.start ?? addDays(meta.as_of, 1))}
             initialView="dayGridMonth"
             headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek" }}
             height="auto"
-            dayMaxEvents={4}
+            dayMaxEvents={highlightedEvent ? false : 4}
             eventDisplay="block"
+            eventInteractive
             nowIndicator
             events={fcEvents}
             datesSet={(info) => setRange({ start: toAlgiers(info.startStr), end: toAlgiers(info.endStr) })}
@@ -195,6 +224,13 @@ export default function CalendarPage() {
             eventDidMount={(info) => {
               const e = events.find((x) => x.event_id === info.event.id);
               if (e) info.el.title = `${label("eventStatus", e.status)} · ${categoryName(e.category)}`;
+              if (info.event.id === highlightedEvent?.event_id && info.isStart) {
+                requestAnimationFrame(() => {
+                  if (!info.el.isConnected) return;
+                  info.el.scrollIntoView({ block: "nearest" });
+                  info.el.focus({ preventScroll: true });
+                });
+              }
             }}
           />
         ) : (
@@ -206,7 +242,8 @@ export default function CalendarPage() {
         {fr.impactHelp}
       </Text>
 
-      <EventDetail eventId={openId} onClose={() => setOpenId(null)} categories={meta?.categories ?? []} />
+      <EventDetail eventId={openId} onClose={() => setOpenId(null)} categories={meta?.categories ?? []}
+                   preferredAlertId={openId === linkedEventId ? params.get("alert") : null} />
     </Stack>
   );
 }

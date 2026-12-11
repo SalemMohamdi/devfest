@@ -6,5 +6,7 @@ body { background: #f5f6f8; color: #1f2329; }
 .tf-nav a[data-active] { border-left: 3px solid var(--mantine-color-satim-6); }
 .tf-nav a { border-left: 3px solid transparent; border-radius: 0 4px 4px 0; }
 .tf-row:hover { background: var(--mantine-color-gray-0); }
+.tf-alert-highlighted { box-shadow: 0 0 0 2px var(--mantine-color-satim-6); }
+.tf-linked-event { width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
 .tf-num { font-variant-numeric: tabular-nums; }
 .tf-wall { background: #14171c; color: #f3f4f6; min-height: 100vh; }

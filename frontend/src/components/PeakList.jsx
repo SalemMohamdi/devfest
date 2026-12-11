@@ -2,7 +2,8 @@
 // Source: the alerts of the latest forecast run (same peak rule as the chart's red dots), so every row is real.
 import { Badge, Group, Stack, Text } from "@mantine/core";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
-import { linkedIds, peakVolume, signedPct, tx } from "../utils/ops.js";
+import { peakVolume, signedPct, tx } from "../utils/ops.js";
+import LinkedEvents from "./LinkedEvents.jsx";
 
 export default function PeakList({ peaks, eventsById = {}, showBank = false, max = 5 }) {
   if (!peaks.length) {
@@ -16,7 +17,6 @@ export default function PeakList({ peaks, eventsById = {}, showBank = false, max
     <Stack gap={0}>
       {peaks.slice(0, max).map((a) => {
         const vol = peakVolume(a);
-        const ev = linkedIds(a).map((id) => eventsById[id]?.title ?? id);
         return (
           <Group key={a.alert_id} gap="sm" wrap="nowrap" align="flex-start" py={8} className="tf-row"
                  style={{ borderBottom: "1px solid var(--mantine-color-gray-2)" }}>
@@ -46,11 +46,7 @@ export default function PeakList({ peaks, eventsById = {}, showBank = false, max
                   </Badge>
                 )}
               </Group>
-              {ev.length > 0 && (
-                <Text size="xs" lineClamp={1}>
-                  {fr.ui.peaks.event} : {ev.join(", ")}
-                </Text>
-              )}
+              <LinkedEvents alert={a} eventsById={eventsById} compact />
             </Stack>
           </Group>
         );

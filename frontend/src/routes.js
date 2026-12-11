@@ -19,3 +19,11 @@ export const MENU = [
 
 // Full-screen pages outside the sidebar layout.
 export const WALL = { key: "wall", path: "/wall", roles: ALL };
+
+export const alertPath = (id) => `/alerts?${new URLSearchParams({ alert: id })}`;
+
+export function calendarEventPath(eventId, alertId) {
+  const params = new URLSearchParams({ event: eventId });
+  if (alertId) params.set("alert", alertId);
+  return `/calendar?${params}`;
+}

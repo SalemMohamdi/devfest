@@ -27,3 +27,9 @@
 .fc .fc-daygrid-event {
   white-space: normal;
 }
+.fc .ev-highlighted {
+  outline: 2px solid var(--mantine-color-satim-7);
+  outline-offset: 2px;
+  scroll-margin-top: 80px;
+  opacity: 1;
+}

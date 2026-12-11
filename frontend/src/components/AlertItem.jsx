@@ -1,7 +1,9 @@
-// AlertItem — one alert as a compact row for panels (dashboard, wall). The full card is AlertCard.
+// AlertItem — one alert as a compact row for the dashboard, wall, and notification preview.
 import { Anchor, Badge, Group, Stack, Text } from "@mantine/core";
 import { Link } from "react-router-dom";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
+import { alertPath } from "../routes.js";
+import { alertReason } from "../utils/ops.js";
 
 export default function AlertItem({ alert: a, showBank = false, link = true }) {
   return (
@@ -28,10 +30,10 @@ export default function AlertItem({ alert: a, showBank = false, link = true }) {
           {a.channel ? label("channelsShort", a.channel) : fr.alert.bankTotal} · {fmtPeriod(a.start, a.end)}
         </Text>
         <Text size="xs" lineClamp={2}>
-          {a.reason}
+          {alertReason(a)}
         </Text>
         {link && (
-          <Anchor component={Link} to="/alerts" size="xs">
+          <Anchor component={Link} to={alertPath(a.alert_id)} size="xs">
             {fr.common.details}
           </Anchor>
         )}

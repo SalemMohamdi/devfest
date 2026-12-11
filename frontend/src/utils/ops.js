@@ -86,3 +86,6 @@ export function peakVolume(alert) {
 /** Linked event ids of an alert, whatever the shape (API: list; older data: "A,B"). */
 export const linkedIds = (alert) =>
   Array.isArray(alert?.linked_event_ids) ? alert.linked_event_ids : String(alert?.linked_event_ids ?? "").split(",").filter(Boolean);
+
+// The API appends linked event IDs to the reason. The UI shows these events as separate links.
+export const alertReason = (alert) => (alert.reason ?? "").split(/\s*;\s*lié à\s*:?\s*/i, 1)[0];

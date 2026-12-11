@@ -3,10 +3,14 @@
 // Props: eventId (null = closed), onClose, categories (from /meta, for the French category name).
 import { useEffect, useState } from "react";
 import {
-  Alert, Badge, Divider, Drawer, Group, Loader, SimpleGrid, Stack, Text, Timeline, Title, Tooltip,
+  Alert, Badge, Button, Divider, Drawer, Group, Loader, SimpleGrid, Stack, Text, Timeline, Title, Tooltip,
 } from "@mantine/core";
+import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import { colors, fmtDateTime, fmtPeriod, fr, label } from "../i18n/fr.js";
+import { alertPath } from "../routes.js";
+import { linkedIds } from "../utils/ops.js";
+import Icon from "./Icon.jsx";
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
@@ -39,9 +43,10 @@ function Field({ name, children }) {
   );
 }
 
-export default function EventDetail({ eventId, onClose, categories = [] }) {
+export default function EventDetail({ eventId, onClose, categories = [], preferredAlertId }) {
   const [event, setEvent] = useState(null);
   const [history, setHistory] = useState([]);
+  const [linkedAlerts, setLinkedAlerts] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -52,6 +57,7 @@ export default function EventDetail({ eventId, onClose, categories = [] }) {
     setError(null);
     setEvent(null);
     setHistory([]);
+    setLinkedAlerts([]);
     Promise.all([api.getEvent(eventId), api.getEventHistory(eventId)])
       .then(([e, h]) => {
         if (cancelled) return;
@@ -60,6 +66,9 @@ export default function EventDetail({ eventId, onClose, categories = [] }) {
       })
       .catch((err) => !cancelled && setError(err.message))
       .finally(() => !cancelled && setLoading(false));
+    api.getAlerts()
+      .then((list) => !cancelled && setLinkedAlerts(list.filter((alert) => linkedIds(alert).includes(eventId))))
+      .catch(() => !cancelled && setLinkedAlerts([]));
     return () => {
       cancelled = true;
     };
@@ -67,6 +76,9 @@ export default function EventDetail({ eventId, onClose, categories = [] }) {
 
   const categoryName = (code) => categories.find((c) => c.code === code)?.label_fr ?? code;
   const e = event;
+  const linkedAlert = linkedAlerts.find((alert) => alert.alert_id === preferredAlertId)
+    ?? linkedAlerts.find((alert) => alert.status !== "remplacee")
+    ?? linkedAlerts[0];
 
   return (
     <Drawer
@@ -103,6 +115,13 @@ export default function EventDetail({ eventId, onClose, categories = [] }) {
               {fmtPeriod(e.start, e.end)}
             </Text>
           </div>
+
+          {linkedAlert && e.event_id === eventId && (
+            <Button component={Link} to={alertPath(linkedAlert.alert_id)} size="xs" variant="light" w="fit-content"
+                    leftSection={<Icon name="bell" size={16} />}>
+              {fr.alert.viewLinkedAlert}
+            </Button>
+          )}
 
           {fr.eventStatusHelp[e.status] && (
             <Alert variant="light" color={colors.eventStatus[e.status] ?? "gray"} p="xs">
