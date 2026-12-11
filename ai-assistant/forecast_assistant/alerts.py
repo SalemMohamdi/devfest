@@ -7,7 +7,7 @@ from typing import Literal, TypedDict
 
 from .events import EventSource, VisibleEvent, event_source
 from .forecasts import ForecastEffect, ForecastSnapshot, ForecastSource, forecast_source
-from .formatting import algiers_time, number_label, period_label, scope_label
+from .formatting import algiers_time, period_label, scope_label, signed_label
 
 PRIORITY_ORDER = {"haute": 0, "moyenne": 1, "basse": 2}
 HORIZON_LABELS = {"1h": "+1 h", "24h": "+24 h", "168h": "+7 jours"}
@@ -70,7 +70,7 @@ def _alert_description(alert: AlertSnapshot, start: datetime, end: datetime) -> 
 
 
 def _signed_percent(value: float) -> str:
-    return f"{'+' if value > 0 else ''}{number_label(value)} %"
+    return f"{signed_label(value)} %"
 
 
 def explain_alert(

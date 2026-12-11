@@ -14,6 +14,8 @@ class ForecastPoint(TypedDict):
     lo: NotRequired[float | None]
     hi: NotRequired[float | None]
     normal: NotRequired[float | None]
+    baseline: NotRequired[float | None]
+    observed: NotRequired[float | None]
 
 
 class ForecastEffect(TypedDict):
@@ -23,6 +25,8 @@ class ForecastEffect(TypedDict):
     effect_pct: float
     effect_lo_pct: NotRequired[float | None]
     effect_hi_pct: NotRequired[float | None]
+    start: NotRequired[str]
+    end: NotRequired[str]
 
 
 class ForecastSnapshot(TypedDict):
@@ -32,6 +36,7 @@ class ForecastSnapshot(TypedDict):
     as_of: str
     points: list[ForecastPoint]
     explanations: NotRequired[list[ForecastEffect]]
+    model: NotRequired[str]
 
 
 class ForecastSource(TypedDict):

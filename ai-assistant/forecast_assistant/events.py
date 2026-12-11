@@ -1,8 +1,9 @@
 """Read existing declarations that overlap a proposed period and channel."""
 
+import re
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from .formatting import CHANNEL_NAMES, algiers_time, period_label
 
@@ -16,6 +17,8 @@ class VisibleEvent(TypedDict):
     start: str
     end: str
     channels: list[str]
+    category: NotRequired[str]
+    confidence: NotRequired[float | None]
 
 
 class EventSource(TypedDict):
@@ -41,6 +44,68 @@ class OverlapAnswer(TypedDict):
 
 def event_source(event: VisibleEvent) -> EventSource:
     return {"type": "event", "id": event["event_id"], "bank_id": event["bank_id"]}
+
+
+def event_matches_selection(event: VisibleEvent, bank_id: str, channel: str) -> bool:
+    if event["source"] == "calendar":
+        scoped = event["bank_id"] is None
+    else:
+        scoped = event["bank_id"] is not None and (bank_id == "ALL" or event["bank_id"] == bank_id)
+    return scoped and (channel == "ALL" or channel in event["channels"])
+
+
+def events_at(
+    visible_events: Sequence[VisibleEvent], bank_id: str, channel: str, hour: datetime
+) -> list[VisibleEvent]:
+    matches = []
+    for event in visible_events:
+        if not event_matches_selection(event, bank_id, channel):
+            continue
+        try:
+            if algiers_time(event["start"]) <= hour <= algiers_time(event["end"]):
+                matches.append(event)
+        except ValueError:
+            continue
+    return matches
+
+
+class DateHint(TypedDict):
+    status: Literal["ok", "conflict", "unavailable"]
+    answer: str
+    calendar_status_hint: Literal["estime"] | None
+    day_of_month: int | None
+    candidate_days: list[int]
+    sources: list[EventSource]
+
+
+_APPROXIMATE = re.compile(r"\b(?:vers le|autour du|aux alentours du|environ le|à confirmer)\b", re.IGNORECASE)
+_DAY = re.compile(r"\b(?:le|du)\s+(\d{1,2})(?:er)?\b", re.IGNORECASE)
+
+
+def interpret_event_date(text: str) -> DateHint:
+    """Identify an indicative day in French as a hint for a calendar draft."""
+    days = list(dict.fromkeys(int(day) for day in _DAY.findall(text))) if _APPROXIMATE.search(text) else []
+    result: DateHint = {
+        "status": "unavailable",
+        "answer": "Précisez le jour, le mois et les horaires de l’événement.",
+        "calendar_status_hint": None,
+        "day_of_month": None,
+        "candidate_days": [],
+        "sources": [],
+    }
+    if not days or any(day < 1 or day > 31 for day in days):
+        return result
+
+    result["calendar_status_hint"] = "estime"
+    result["candidate_days"] = days
+    if len(days) > 1:
+        result["status"] = "conflict"
+        result["answer"] = "Plusieurs jours sont mentionnés. Précisez la date de début et la durée."
+    else:
+        result["status"] = "ok"
+        result["day_of_month"] = days[0]
+        result["answer"] = f"Jour indicatif le {days[0]}. Date estimée pour le brouillon. Confirmez le mois et les horaires."
+    return result
 
 
 def find_event_overlaps(

@@ -34,6 +34,10 @@ def number_label(value: float) -> str:
     return f"{value:,.1f}".removesuffix(".0").replace(",", "\u202f").replace(".", ",")
 
 
+def signed_label(value: float) -> str:
+    return f"{'+' if value > 0 else ''}{number_label(value)}"
+
+
 def scope_label(bank_id: str, channel: str | None = None) -> str:
     bank = "toutes les banques" if bank_id == "ALL" else bank_id
     return bank if channel is None else f"{bank} · {CHANNEL_NAMES.get(channel, channel)}"
