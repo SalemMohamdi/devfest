@@ -5,7 +5,7 @@
 //   - WAPE per channel, most influential features, and a replay chart (past forecast vs what really happened)
 import { useEffect, useMemo, useState } from "react";
 import {
-  Alert, Badge, Card, Group, Loader, SegmentedControl, SimpleGrid, Stack, Table, Text, Title,
+  Alert, Badge, Card, Group, Loader, SegmentedControl, SimpleGrid, Stack, Table, Text,
 } from "@mantine/core";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useMantineTheme } from "@mantine/core";
@@ -13,6 +13,7 @@ import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
 import { featureLabel, fr, label } from "../i18n/fr.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 // Replay origin: one week before the demo clock, so the 168 forecast hours all have observed values.
 const REPLAY_AS_OF = "2026-10-24T23:00:00+01:00";
@@ -84,7 +85,7 @@ export default function ModelQuality() {
   if (error) {
     return (
       <Stack>
-        <Title order={2}>{fr.model.title}</Title>
+        <PageHeader title={fr.model.title} />
         <Alert color="yellow">{error}</Alert>
       </Stack>
     );
@@ -98,7 +99,7 @@ export default function ModelQuality() {
     <Stack gap="md">
       <Group justify="space-between" align="flex-end">
         <div>
-          <Title order={2}>{fr.model.title}</Title>
+          <PageHeader title={fr.model.title} />
           <Text c="dimmed" size="sm">
             {fr.model.baselineName} → {fr.model.modelName}
           </Text>
@@ -152,7 +153,7 @@ export default function ModelQuality() {
                   </Table.Td>
                   <Table.Td>{pct(h.coverage_80)}</Table.Td>
                   <Table.Td>
-                    <Badge variant="light" color={h.selected === "lightgbm" ? "blue" : "gray"}>
+                    <Badge variant="light" color={h.selected === "lightgbm" ? "satim" : "gray"}>
                       {h.selected === "lightgbm" ? fr.model.modelName : h.selected ? fr.model.baselineName : fr.common.none}
                     </Badge>
                   </Table.Td>
@@ -185,7 +186,7 @@ export default function ModelQuality() {
               <Tooltip formatter={(v) => `${v.toFixed(1).replace(".", ",")} %`} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Bar dataKey="baseline" name={fr.model.baselineName} fill={theme.colors.gray[5]} />
-              <Bar dataKey="model" name={fr.model.modelName} fill={theme.colors.blue[6]} />
+              <Bar dataKey="model" name={fr.model.modelName} fill={theme.colors.satim[6]} />
             </BarChart>
           </ResponsiveContainer>
         </Card>
@@ -204,7 +205,7 @@ export default function ModelQuality() {
                   <div
                     style={{
                       width: `${(f.gain / maxGain) * 100}%`,
-                      background: theme.colors.blue[5],
+                      background: theme.colors.satim[5],
                       height: 10,
                       borderRadius: 4,
                     }}

@@ -1,0 +1,10 @@
+/* Global look: light grey page, white cards, thin borders. Everything else comes from theme.js. */
+body { background: #f5f6f8; color: #1f2329; }
+.tf-main { background: #f5f6f8; min-height: 100vh; }
+.tf-card-title { font-size: 0.95rem; font-weight: 600; }
+.tf-kpi-accent { border-top: 3px solid var(--mantine-color-satim-6); }
+.tf-nav a[data-active] { border-left: 3px solid var(--mantine-color-satim-6); }
+.tf-nav a { border-left: 3px solid transparent; border-radius: 0 4px 4px 0; }
+.tf-row:hover { background: var(--mantine-color-gray-0); }
+.tf-num { font-variant-numeric: tabular-nums; }
+.tf-wall { background: #14171c; color: #f3f4f6; min-height: 100vh; }

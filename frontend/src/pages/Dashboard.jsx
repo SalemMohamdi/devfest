@@ -1,266 +1,319 @@
-// Dashboard (FE-3, FE-7): horizon cards, forecast chart with its 80 % band and events, filters,
-// "Effet estimé" of each event (FE-7), optional "si approuvé" scenario curve, latest alerts.
-// Bank users and bank admins only ever get their own bank: the server applies the scope (no bank_id sent).
-// The central admin can pick a bank or "Tous" (consolidated total, bank_id=ALL).
-import { useEffect, useMemo, useState } from "react";
+// Dashboard — the operator's first screen. In five seconds: current activity, expected volume,
+// next expected peak (and how big), and whether an alert needs attention.
+//   KPIs -> forecast chart (history flowing into the forecast) + next peaks -> upcoming events + alerts to handle.
+// Every number comes from the API (history, forecasts, alerts, events). Bank roles only ever get their own
+// bank: the server applies the scope. The central admin can pick a bank or "Tous" (consolidated total).
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Alert, Badge, Button, Card, Group, Loader, ScrollArea, SimpleGrid, Stack, Switch, Text, Title,
+  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text, Tooltip,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
-import AlertCard from "../components/AlertCard.jsx";
-import EventEffects from "../components/EventEffects.jsx";
-import Filters from "../components/Filters.jsx";
+import AlertItem from "../components/AlertItem.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
-import HorizonCards from "../components/HorizonCards.jsx";
-import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
-import { addDays } from "../utils/time.js";
+import Icon from "../components/Icon.jsx";
+import KpiCard from "../components/KpiCard.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import PeakList from "../components/PeakList.jsx";
+import UpcomingEvents from "../components/UpcomingEvents.jsx";
+import useOperationalData from "../hooks/useOperationalData.js";
+import { colors, fmtDateTime, fr, label } from "../i18n/fr.js";
+import {
+  PRIORITY_ORDER, forecastWindow, lastObserved, linkedIds, modelName, pctChange, peakVolume, signedPct, sumOf, tx,
+  upcomingPeaks,
+} from "../utils/ops.js";
 
-const PRIORITY_ORDER = { haute: 0, moyenne: 1, basse: 2 };
-const CARD_LEADS = { "1h": 1, "24h": 24, "168h": 168 };
+export const CHANNELS = ["ALL", "TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"];
 
-/** Same shape as GET /forecasts/summary, built from the chart's own points. Used when one channel is
- *  selected (the summary endpoint only gives the bank total), so cards and chart always match. */
-function summaryFromForecast(forecast) {
-  const pts = forecast?.points ?? [];
-  if (!pts.length) return null;
-  const firstPeak = pts.find((p) => p.is_peak);
-  const cards = Object.entries(CARD_LEADS).map(([horizon, lead]) => {
-    const p = pts.find((x) => x.lead === lead) ?? pts[pts.length - 1];
-    const window = pts.filter((x) => x.lead <= lead);
-    const peak = window.find((x) => x.is_peak);
-    return {
-      horizon,
-      yhat: p.yhat,
-      lo: p.lo,
-      hi: p.hi,
-      normal: p.normal,
-      pct_vs_normal: p.normal ? (p.yhat / p.normal - 1) * 100 : null,
-      next_peak: peak ? { ts: peak.ts, yhat: peak.yhat } : null,
-    };
-  });
-  return { bank_id: forecast.bank_id, cards, next_peak: firstPeak ?? null };
-}
+/** Green when lower or close, red when clearly higher: used for "vs usual" comparisons. */
+const trendColor = (pct) => (pct == null ? "dimmed" : pct >= 10 ? "satim.7" : pct <= -10 ? "blue.7" : "green.7");
 
-/** Events worth shading for this selection and window. Rejected events never count, so they are never shown. */
-function eventsFor(events, { bank_id, channel, category }, myBank, from, to) {
-  const bank = bank_id ?? myBank;
-  return events.filter(
-    (e) =>
-      e.status !== "rejete" &&
-      e.end >= from && e.start <= to && // all timestamps share +01:00, so string order = time order
-      (!category || e.category === category) &&
-      (channel === "ALL" || !e.channels?.length || e.channels.includes(channel)) &&
-      (e.source === "calendar" || !bank || bank === "ALL" || e.bank_id === bank),
+function Trend({ pct, text }) {
+  return (
+    <Group gap={4} wrap="nowrap">
+      {pct != null && <Icon name={pct >= 0 ? "arrowUp" : "arrowDown"} size={13} color="currentColor" />}
+      <Text size="xs" c={trendColor(pct)} fw={600} className="tf-num" style={{ whiteSpace: "nowrap" }}>
+        {signedPct(pct, 1)}
+      </Text>
+      <Text size="xs" c="dimmed" lineClamp={1}>
+        {text}
+      </Text>
+    </Group>
   );
 }
 
 export default function Dashboard() {
   const { user } = useAuth();
   const isCentral = user.role === "central_admin";
-  const defaults = useMemo(
-    () => ({ bank_id: isCentral ? "ALL" : null, channel: "ALL", days: 14, category: null }),
-    [isCentral],
-  );
-
-  const [meta, setMeta] = useState(null);
-  const [banks, setBanks] = useState([]);
-  const [filters, setFilters] = useState(defaults);
-  const [data, setData] = useState({ history: null, forecast: null, summary: null, events: [], alerts: [] });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [bankId, setBankId] = useState(isCentral ? "ALL" : undefined);
+  const [channel, setChannel] = useState("ALL");
+  const [hours, setHours] = useState(168);
+  const [scenario, setScenario] = useState(false);
   const [running, setRunning] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0); // +1 = fetch everything again (after a new run)
-  const [scenario, setScenario] = useState(false); // show the "si approuvé" curve + pending events' effects
+  const [runError, setRunError] = useState(null);
 
-  // Reference data, once
-  useEffect(() => {
-    Promise.all([api.getMeta(), api.getBanks()])
-      .then(([m, b]) => {
-        setMeta(m);
-        setBanks(b);
-      })
-      .catch((err) => setError(err.message));
-  }, []);
+  const { meta, banks, history, forecast, alerts, events, loading, error, reload } = useOperationalData({
+    bankId, channel, hours, scenario,
+  });
+  const asOf = meta?.as_of;
 
-  // Everything that depends on the selection
-  useEffect(() => {
-    if (!meta) return;
-    let cancelled = false;
-    const asOf = meta.as_of;
-    const bank_id = isCentral ? filters.bank_id : undefined; // bank roles: the server uses their own bank
-    const start = addDays(asOf, -filters.days);
+  // --- derived figures (all from API data) ---
+  const obs = useMemo(() => lastObserved(history), [history]);
+  const win = useMemo(() => forecastWindow(forecast, hours), [forecast, hours]);
+  const expected = sumOf(win, "yhat");
+  const usual = sumOf(win, "normal");
+  const myAlerts = useMemo(
+    () => (alerts ?? []).filter((a) => !bankId || bankId === "ALL" || a.bank_id === bankId),
+    [alerts, bankId],
+  );
+  const peaks = useMemo(() => upcomingPeaks(myAlerts, { channel, asOf, hours }), [myAlerts, channel, asOf, hours]);
+  const nextPeak = peaks[0];
+  const toHandle = useMemo(
+    () =>
+      myAlerts
+        .filter((a) => a.status === "nouvelle" && (channel === "ALL" || a.channel === channel))
+        .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || (a.start < b.start ? -1 : 1)),
+    [myAlerts, channel],
+  );
+  const shownEvents = useMemo(
+    () =>
+      (events ?? [])
+        .filter((e) => e.status !== "rejete")
+        .filter((e) => e.source === "calendar" || !bankId || bankId === "ALL" || e.bank_id === bankId)
+        .filter((e) => channel === "ALL" || !e.channels?.length || e.channels.includes(channel))
+        .sort((a, b) => (a.start < b.start ? -1 : 1)),
+    [events, bankId, channel],
+  );
+  const eventsById = useMemo(() => Object.fromEntries((events ?? []).map((e) => [e.event_id, e])), [events]);
 
-    setLoading(true);
-    setError(null);
-    Promise.all([
-      api.getHistory({ bank_id, channel: filters.channel, start, end: asOf, freq: "hour" }),
-      api.getForecast({ bank_id, channel: filters.channel, horizon: 168, scenario }),
-      api.getForecastSummary({ bank_id }),
-      api.getEvents({ start, end: addDays(asOf, 8) }),
-      api.getAlerts({ bank_id, status: "nouvelle" }),
-    ])
-      .then(([history, forecast, summary, events, alerts]) => {
-        if (!cancelled) setData({ history, forecast, summary, events, alerts });
-      })
-      .catch((err) => !cancelled && setError(err.message))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [meta, filters, isCentral, reloadKey, scenario]);
-
-  // New forecast run for the selected bank (central admin on "Tous": every bank). Audited by the server.
   const runForecast = async () => {
     setRunning(true);
-    setError(null);
+    setRunError(null);
     try {
-      const bank_id = isCentral && filters.bank_id !== "ALL" ? filters.bank_id : undefined;
-      await api.runForecast(bank_id ? { bank_id } : {});
-      setReloadKey((k) => k + 1);
+      await api.runForecast(isCentral && bankId !== "ALL" ? { bank_id: bankId } : {});
+      reload();
     } catch (err) {
-      setError(err.message);
+      setRunError(err.message);
     } finally {
       setRunning(false);
     }
   };
 
-  const shownEvents = useMemo(
-    () => {
-      const pts = data.forecast?.points ?? [];
-      if (!meta || !pts.length) return [];
-      return eventsFor(data.events, filters, user.bank_id, addDays(meta.as_of, -filters.days), pts[pts.length - 1].ts);
-    },
-    [data.events, data.forecast, filters, user.bank_id, meta],
-  );
-  const latestAlerts = useMemo(
-    () =>
-      [...data.alerts]
-        .filter((a) => filters.channel === "ALL" || !a.channel || a.channel === filters.channel)
-        .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || (a.start < b.start ? -1 : 1))
-        .slice(0, 3),
-    [data.alerts, filters.channel],
-  );
-
-  const bankLabel = isCentral
-    ? filters.bank_id === "ALL"
-      ? fr.filters.all
-      : filters.bank_id
-    : user.bank_id;
+  const scopeLabel = isCentral ? (bankId === "ALL" ? fr.filters.all : bankId) : user.bank_id;
+  const first = loading && !forecast;
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-end">
-        <div>
-          <Title order={2}>{fr.nav.dashboard}</Title>
-          <Text c="dimmed" size="sm">
-            {fr.filters.bank} : {bankLabel} · {fr.filters.channel} : {label("channels", filters.channel)}
-          </Text>
-        </div>
-        <Group gap="sm">
-          {loading && <Loader size="sm" />}
-          <Button variant="light" onClick={runForecast} loading={running} disabled={!meta}>
-            {fr.forecast.run}
-          </Button>
-        </Group>
-      </Group>
-
-      {meta && (
-        <Filters
-          value={filters}
-          onChange={setFilters}
-          banks={banks}
-          categories={meta.categories ?? []}
-          asOf={meta.as_of}
-          showBank={isCentral}
-          defaults={defaults}
+      <PageHeader
+        title={fr.nav.dashboard}
+        subtitle={`${fr.filters.bank} : ${scopeLabel} · ${label("channels", channel)}${asOf ? ` · ${fr.app.asOf} ${fmtDateTime(asOf)}` : ""}`}
+      >
+        {isCentral && (
+          <Select
+            size="xs" w={150} label={fr.filters.bank} value={bankId} allowDeselect={false}
+            data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]}
+            onChange={setBankId}
+          />
+        )}
+        <Select
+          size="xs" w={170} label={fr.filters.channel} value={channel} allowDeselect={false}
+          data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))}
+          onChange={setChannel}
         />
-      )}
+        <Button size="xs" variant="default" onClick={runForecast} loading={running} disabled={!meta}
+                leftSection={<Icon name="activity" size={14} />}>
+          {fr.forecast.run}
+        </Button>
+      </PageHeader>
 
-      {error && <Alert color="red">{error}</Alert>}
+      {(error || runError) && <Alert color="red">{error || runError}</Alert>}
 
-      <HorizonCards
-        summary={filters.channel === "ALL" ? data.summary : summaryFromForecast(data.forecast)}
-        loading={loading && !data.summary}
-      />
-
-      <Card withBorder radius="md" padding="md">
-            <Group justify="space-between" mb="xs">
-              <Text fw={600}>
-                {fr.forecast.observed} / {fr.forecast.forecast}
+      {/* ---- the four key figures ---- */}
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
+        <KpiCard label={fr.ui.kpi.observed} icon="activity" loading={first}
+                 value={obs ? tx(obs.value) : fr.common.none} unit={obs ? fr.forecast.txPerHour : null}>
+          {obs ? (
+            <Stack gap={2}>
+              <Text size="xs" c="dimmed">
+                {fr.ui.kpi.observedSub} · {fmtDateTime(obs.ts)}
               </Text>
-              <Group gap="sm">
-                <Switch
-                  size="xs"
-                  label={fr.forecast.scenario}
-                  checked={scenario}
-                  onChange={(e) => setScenario(e.currentTarget.checked)}
-                />
-                {data.forecast?.model && (
-                  <Badge variant="light" color="gray">
-                    {data.forecast.model}
-                  </Badge>
+              {obs.ref != null ? (
+                <Trend pct={pctChange(obs.value, obs.ref)} text={fr.ui.kpi.vsLastWeek} />
+              ) : (
+                <Text size="xs" c="dimmed">
+                  {fr.ui.kpi.lastWeekMissing}
+                </Text>
+              )}
+            </Stack>
+          ) : (
+            <Text size="xs" c="dimmed">
+              {fr.ui.kpi.noObserved}
+            </Text>
+          )}
+        </KpiCard>
+
+        <KpiCard label={fr.ui.kpi.forecast(hours)} icon="chart" color="satim" loading={first}
+                 value={win.length ? tx(expected) : fr.common.none} unit={win.length ? fr.ui.kpi.forecastUnit : null}>
+          <Stack gap={2}>
+            <Trend pct={pctChange(expected, usual)} text={fr.ui.kpi.vsNormal} />
+            <Badge size="xs" variant="light" color="gray" w="fit-content">
+              {fr.ui.estimate}
+            </Badge>
+          </Stack>
+        </KpiCard>
+
+        <KpiCard label={fr.ui.kpi.nextPeak} icon="peak" color={nextPeak ? "satim" : "green"} accent loading={first}
+                 value={nextPeak ? fmtDateTime(nextPeak.start).slice(0, 16) : fr.ui.kpi.noPeak}>
+          {nextPeak ? (
+            <Stack gap={2}>
+              <Group gap={6} wrap="wrap">
+                <Text size="sm" fw={700} c="satim.7" className="tf-num">
+                  {signedPct(nextPeak.pct_vs_normal)} {fr.alert.vsNormal}
+                </Text>
+              </Group>
+              <Text size="xs" c="dimmed" lineClamp={1}>
+                {nextPeak.channel ? label("channelsShort", nextPeak.channel) : fr.alert.bankTotal}
+                {isCentral ? ` · ${nextPeak.bank_id}` : ""}
+                {peakVolume(nextPeak) != null && ` · ${fr.ui.peaks.max} ${tx(peakVolume(nextPeak))} ${fr.forecast.txPerHour}`}
+              </Text>
+              {linkedIds(nextPeak).length > 0 && (
+                <Text size="xs" lineClamp={1}>
+                  {fr.ui.peaks.event} : {linkedIds(nextPeak).map((id) => eventsById[id]?.title ?? id).join(", ")}
+                </Text>
+              )}
+            </Stack>
+          ) : (
+            <Text size="xs" c="dimmed">
+              {fr.ui.kpi.noPeakSub}
+            </Text>
+          )}
+        </KpiCard>
+
+        <KpiCard label={fr.ui.kpi.alerts} icon="bell" color={toHandle.length ? colors.priority[toHandle[0].priority] : "green"}
+                 loading={first} value={toHandle.length}
+                 footer={
+                   <Button component={Link} to="/alerts" size="compact-xs" variant="subtle" w="fit-content" px={0}>
+                     {fr.ui.kpi.seeAlerts} →
+                   </Button>
+                 }>
+          {toHandle.length ? (
+            <Group gap={6}>
+              <Text size="xs" c="dimmed">
+                {fr.ui.kpi.highest}
+              </Text>
+              <Badge size="sm" color={colors.priority[toHandle[0].priority]}>
+                {fr.alert.priority[toHandle[0].priority]}
+              </Badge>
+            </Group>
+          ) : (
+            <Text size="xs" c="green.7">
+              {fr.ui.kpi.alertsNone}
+            </Text>
+          )}
+        </KpiCard>
+      </SimpleGrid>
+
+      {/* ---- forecast chart + next peaks ---- */}
+      <Grid gutter="md">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <Card h="100%">
+            <Group justify="space-between" mb="xs" wrap="wrap" gap="xs">
+              <Group gap="xs">
+                <Text className="tf-card-title">{fr.ui.chart.title}</Text>
+                {loading && <Loader size="xs" />}
+              </Group>
+              <Group gap="sm" wrap="wrap">
+                <SegmentedControl size="xs" value={String(hours)} onChange={(v) => setHours(Number(v))}
+                                  data={[{ value: "24", label: fr.ui.range["24"] }, { value: "168", label: fr.ui.range["168"] }]} />
+                <Switch size="xs" label={fr.forecast.scenario} checked={scenario}
+                        onChange={(e) => setScenario(e.currentTarget.checked)} />
+                {forecast?.model && (
+                  <Tooltip label={fr.ui.model.help} withArrow>
+                    <Badge variant="light" color="gray">
+                      {modelName(forecast.model, forecast._mock)}
+                    </Badge>
+                  </Tooltip>
                 )}
               </Group>
             </Group>
-            {data.forecast ? (
-              <ForecastChart history={data.history} forecast={data.forecast} events={shownEvents} />
+            {forecast ? (
+              <ForecastChart history={history} forecast={forecast} events={shownEvents} hours={hours} height={340} />
             ) : (
-              <Loader m="xl" />
+              <Group justify="center" h={340}>
+                <Loader />
+              </Group>
             )}
+            <Text size="xs" c="dimmed" mt={4}>
+              {fr.forecast.disclaimer}
+            </Text>
+          </Card>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Card h="100%">
+            <Text className="tf-card-title">{fr.ui.peaks.title}</Text>
+            <Text size="xs" c="dimmed" mb="xs">
+              {fr.ui.peaks.subtitle}
+            </Text>
+            <PeakList peaks={peaks} eventsById={eventsById} showBank={isCentral} />
+          </Card>
+        </Grid.Col>
+      </Grid>
 
-            {shownEvents.length > 0 && (
-              <ScrollArea.Autosize mah={160} mt="sm">
-                <Stack gap={4}>
-                  {shownEvents.map((e) => (
-                    <Group key={e.event_id} gap="xs" wrap="nowrap">
-                      <Badge size="sm" variant="light" color={colors.eventStatus[e.status] ?? "gray"} miw={110}>
-                        {label("eventStatus", e.status)}
-                      </Badge>
-                      <Text size="sm" lineClamp={1} style={{ flex: 1 }}>
-                        {e.title}
-                      </Text>
-                      <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                        {fmtPeriod(e.start, e.end)}
-                      </Text>
-                    </Group>
-                  ))}
-                </Stack>
-              </ScrollArea.Autosize>
+      {/* ---- events + alerts ---- */}
+      <Grid gutter="md">
+        <Grid.Col span={{ base: 12, lg: 7 }}>
+          <Card h="100%">
+            <Group justify="space-between" mb={4} wrap="wrap">
+              <div>
+                <Text className="tf-card-title">{fr.ui.events.title}</Text>
+                <Text size="xs" c="dimmed">
+                  {fr.ui.events.subtitle}
+                </Text>
+              </div>
+              <Group gap="xs">
+                <Button component={Link} to="/calendar" size="xs" variant="default" leftSection={<Icon name="calendar" size={14} />}>
+                  {fr.ui.events.calendar}
+                </Button>
+                <Button component={Link} to="/declare" size="xs" leftSection={<Icon name="plus" size={14} />}>
+                  {fr.ui.events.add}
+                </Button>
+              </Group>
+            </Group>
+            <UpcomingEvents events={shownEvents} categories={meta?.categories ?? []}
+                            explanations={forecast?.explanations ?? []} peaks={peaks} showBank={isCentral} />
+          </Card>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, lg: 5 }}>
+          <Card h="100%">
+            <Group justify="space-between" mb={4}>
+              <Group gap="xs">
+                <Text className="tf-card-title">{fr.ui.alertsPanel.title}</Text>
+                <Badge variant="light" color={toHandle.length ? "satim" : "green"}>
+                  {toHandle.length}
+                </Badge>
+              </Group>
+              <Button component={Link} to="/alerts" size="xs" variant="default">
+                {fr.ui.alertsPanel.all}
+              </Button>
+            </Group>
+            {toHandle.length === 0 ? (
+              <Text size="sm" c="dimmed">
+                {fr.ui.alertsPanel.empty}
+              </Text>
+            ) : (
+              <Stack gap={0}>
+                {toHandle.slice(0, 4).map((a) => (
+                  <AlertItem key={a.alert_id} alert={a} showBank={isCentral} />
+                ))}
+              </Stack>
             )}
-      </Card>
-
-      <EventEffects explanations={data.forecast?.explanations ?? []} showBank={isCentral} />
-
-      <Card withBorder radius="md" padding="md">
-        <Group justify="space-between" mb="sm">
-          <Group gap="xs">
-            <Text fw={600}>{fr.nav.alerts}</Text>
-            <Badge variant="light" color={data.alerts.length ? "red" : "gray"}>
-              {fr.alert.count(data.alerts.length)}
-            </Badge>
-          </Group>
-          <Button component={Link} to="/alerts" variant="light" size="xs">
-            {fr.nav.alerts}
-          </Button>
-        </Group>
-        {latestAlerts.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            {fr.alert.noAlerts}
-          </Text>
-        ) : (
-          <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing="sm">
-            {latestAlerts.map((a) => (
-              <AlertCard key={a.alert_id} alert={a} compact />
-            ))}
-          </SimpleGrid>
-        )}
-      </Card>
-
-      <Text size="xs" c="dimmed">
-        {fr.forecast.disclaimer} {fr.forecast.estimateNote}
-      </Text>
+            <Text size="xs" c="dimmed" fs="italic" mt="xs">
+              {fr.alert.humanDecision}
+            </Text>
+          </Card>
+        </Grid.Col>
+      </Grid>
     </Stack>
   );
 }

@@ -2,9 +2,10 @@
 // Uses from api/client.js (M3): api.getAudit(params)  -> GET /api/audit?entity_id&actor&action&start&end
 // Access: central admin (all) and bank admin (own bank's entities). Others get 403 from the server.
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Group, Loader, Pagination, Select, Stack, Table, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Button, Group, Loader, Pagination, Select, Stack, Table, Text, TextInput } from "@mantine/core";
 import { api } from "../api/client.js";
 import { fmtDateTime, fr } from "../i18n/fr.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 const PAGE_SIZE = 25;
 const ACTION_COLOR = { CREATE: "blue", APPROVE: "green", REJECT: "red", CONFIRM_LUNAR: "teal", ACK: "grape", FORECAST_RUN: "gray" };
@@ -59,8 +60,7 @@ export default function AuditPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{fr.audit.title}</Title>
-        <Text c="dimmed" size="sm">{fr.audit.appendOnly}</Text>
+        <PageHeader title={fr.audit.title} subtitle={fr.audit.appendOnly} />
       </div>
 
       <Group align="flex-end" gap="sm">

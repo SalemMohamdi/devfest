@@ -7,11 +7,12 @@
 import { useEffect, useState } from "react";
 import {
   Alert, Button, Card, Group, Loader, NumberInput, Select, Stack, Switch, Table, Tabs, Text,
-  TextInput, Title,
+  TextInput,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { fr, label } from "../i18n/fr.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 const CHANNELS = ["TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"];
 const BANKS = ["BNK_01", "BNK_02", "BNK_03", "BNK_04", "BNK_05"];
@@ -426,7 +427,7 @@ function UsersTab() {
 export default function Admin() {
   return (
     <Stack gap="md">
-      <Title order={2}>{fr.admin.title}</Title>
+      <PageHeader title={fr.admin.title} />
       <Tabs defaultValue="alertRules" keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value="alertRules">{fr.admin.alertRules}</Tabs.Tab>

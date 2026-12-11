@@ -9,7 +9,7 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import frLocale from "@fullcalendar/core/locales/fr";
 import {
-  Alert, Badge, Card, Group, Loader, SegmentedControl, Select, Stack, Text, Title, Tooltip, useMantineTheme,
+  Alert, Badge, Card, Group, Loader, SegmentedControl, Select, Stack, Text, Tooltip, useMantineTheme,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -17,6 +17,7 @@ import EventDetail from "../components/EventDetail.jsx";
 import { colors, fr, label } from "../i18n/fr.js";
 import { addDays } from "../utils/time.js";
 import "./Calendar.css";
+import PageHeader from "../components/PageHeader.jsx";
 
 const STATUSES = ["confirme", "estime", "propose", "en_attente", "approuve", "rejete"];
 const CHANNELS = ["TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"];
@@ -99,7 +100,7 @@ export default function CalendarPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-end">
-        <Title order={2}>{fr.nav.calendar}</Title>
+        <PageHeader title={fr.nav.calendar} />
         {loading && <Loader size="sm" />}
       </Group>
 

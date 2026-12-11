@@ -14,9 +14,10 @@ import { api, USE_MOCK } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { fr, label } from "../i18n/fr.js";
 import { MENU } from "../routes.js";
+import { BrandMark } from "../components/Layout.jsx";
 
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || "";
-const ROLE_COLOR = { central_admin: "grape", bank_admin: "blue", bank_user: "teal" };
+const ROLE_COLOR = { central_admin: "satim", bank_admin: "gray", bank_user: "gray" };
 
 /** Central admin first, then per bank: its admin + its first user (one button per role and bank). */
 function pickDemoAccounts(accounts) {
@@ -104,15 +105,23 @@ export default function Login() {
   };
 
   return (
-    <Center mih="100vh" bg="gray.0" p="md">
-      <Paper withBorder shadow="sm" p="xl" radius="md" w={560} maw="100%">
+    <Center mih="100vh" className="tf-main" p="md" style={{ borderTop: "4px solid var(--mantine-color-satim-6)" }}>
+      <Paper withBorder p="xl" radius="sm" w={560} maw="100%">
         <Stack>
-          <div>
-            <Title order={3}>{fr.app.name}</Title>
-            <Text size="sm" c="dimmed">
-              {fr.app.tagline}
-            </Text>
-          </div>
+          <Group gap="sm" wrap="nowrap">
+            <BrandMark size={44} />
+            <div>
+              <Title order={3} c="satim.7">
+                {fr.app.name}
+              </Title>
+              <Text size="sm" c="dimmed">
+                {fr.app.subtitle}
+              </Text>
+            </div>
+          </Group>
+          <Badge variant="outline" color="gray" w="fit-content">
+            {fr.app.syntheticData}
+          </Badge>
 
           {error && <Alert color="red">{error}</Alert>}
 

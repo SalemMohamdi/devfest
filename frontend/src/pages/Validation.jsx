@@ -5,11 +5,12 @@
 // Approving makes the server re-run the bank's forecast; the dashboard shows it after a refresh.
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Text, Textarea, Title,
+  Alert, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Text, Textarea,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import EventDetail from "../components/EventDetail.jsx";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 /** Estimated effect of the event if approved, in %. null = no estimate yet (outside the 7-day window).
  *  First choice: the event's own effect computed by the server (explanations of the scenario forecast) -
@@ -174,7 +175,7 @@ export default function Validation() {
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-end">
-        <Title order={2}>{fr.validation.title}</Title>
+        <PageHeader title={fr.validation.title} />
         {loading && <Loader size="sm" />}
       </Group>
 

@@ -1,5 +1,5 @@
 // Routes. Every page except /login sits inside <Layout> and needs a logged-in user.
-// Pages not built yet show <Placeholder>; replace them as FE-3..FE-8 / DO-7 land.
+// The wall screen (/wall) is full-screen, outside the sidebar layout.
 import { Navigate, Route, Routes } from "react-router-dom";
 import RequireAuth from "./auth/RequireAuth.jsx";
 import Layout from "./components/Layout.jsx";
@@ -13,10 +13,15 @@ import Placeholder from "./pages/Placeholder.jsx";
 import Validation from "./pages/Validation.jsx";
 import ModelQuality from "./pages/ModelQuality.jsx";
 import Admin from "./pages/Admin.jsx";
-import { MENU } from "./routes.js";
+import Banks from "./pages/Banks.jsx";
+import Forecasts from "./pages/Forecasts.jsx";
+import Wall from "./pages/Wall.jsx";
+import { MENU, WALL } from "./routes.js";
 
 const PAGES = {
   dashboard: <Dashboard />,
+  forecasts: <Forecasts />,
+  banks: <Banks />,
   calendar: <CalendarPage />,
   declare: <DeclareEvent />,
   validation: <Validation />,
@@ -30,6 +35,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path={WALL.path} element={<RequireAuth roles={WALL.roles}><Wall /></RequireAuth>} />
       <Route
         element={
           <RequireAuth>

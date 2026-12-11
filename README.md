@@ -5,6 +5,58 @@
 **Team:** _TODO team name_ · _TODO members_
 **Repository:** https://github.com/SalemMohamdi/devfest · **Deployed app:** _TODO (if any)_
 
+## Quick start (jury) — about 10 minutes
+
+**You need:** Git, **Python 3.11**, **Node 18+** (we use 22). Nothing else: the synthetic data (`data/raw/`) and the trained models (`ml/artifacts/`) are in the repo, no training and no API key needed.
+
+**1. Get the code and install** (Windows PowerShell; takes a few minutes, mostly the Python packages)
+```powershell
+git clone https://github.com/SalemMohamdi/devfest.git
+cd devfest
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+Mac / Linux: `bash scripts/setup.sh` instead of the last line. The script creates `.venv`, installs `requirements.txt`, creates `.env` from `.env.example`, runs `npm install` in `frontend/` and ends with `READY`. If it stops with an install error (usually a network hiccup), run the same line again.
+
+**2. Create the database** (under a minute)
+```powershell
+.venv\Scripts\python.exe -m backend.scripts.seed
+```
+
+**3. Start the API** — leave this window open
+```powershell
+.venv\Scripts\python.exe -m uvicorn backend.app.main:app --port 8000
+```
+
+**4. Start the web app** — in a **second** window, in the `devfest` folder
+```powershell
+cd frontend; npm run dev
+```
+
+**5. Open http://localhost:5173** and log in. Every account uses the password `DEMO_PASSWORD` from `.env` (`change-me` by default). The login page has one button per account, which fills in the id.
+
+| Try this account | To see |
+|---|---|
+| `USR_ADM_00` | SATIM central admin: all banks, validation queue, model quality, audit, administration |
+| `USR_B01_U01` | A BNK_01 operator: only BNK_01, declares events, acknowledges alerts |
+| `USR_B02_U01` | A BNK_02 operator: must never see BNK_01's data |
+
+Mac / Linux: use `.venv/bin/python` instead of `.venv\Scripts\python.exe`. API documentation (Swagger): http://localhost:8000/docs.
+
+**A 5-minute tour**
+1. **`USR_B01_U01` → Tableau de bord.** Forecast for the next 7 days with its 80 % range, the +1 h / +24 h / +7 jours cards, and the estimated effect of calendar events.
+2. **`USR_B01_U01` → Déclarer un événement:** *Billetterie en ligne*, Nov 5 10:00 → 22:00, channel E-commerce, impact *Élevé*, diffusion *Publié immédiatement*. The server forces it to **En attente**: a bank can't change the shared forecast on its own. On the dashboard, the "si approuvé" switch shows what it would change.
+3. **`USR_B02_U01` → Calendrier.** The BNK_01 event is not there (the API answers 404 for it, and 403 for BNK_01's forecast).
+4. **`USR_ADM_00` → Validation.** The card shows the estimated effect if approved. Rejecting needs a comment. Approve it.
+5. **`USR_B01_U01` → Tableau de bord, then Alertes.** The forecast now rises on Nov 5 with "Effet estimé", and a "Pic de volume attendu" alert suggests what to check. Acknowledge it; the event's history and the audit log record who did what.
+
+**Reset everything** at any time: stop the API (`Ctrl+C`), run step 2 again, restart step 3.
+
+**Automated tests** (optional, about a minute and a half):
+```powershell
+.venv\Scripts\python.exe -m pytest backend/tests ml/tests -q
+```
+On a fresh clone: 241 passed, 2 skipped (those two check the cleaned data file, made by `python -m ml.clean`).
+
 ## Problem
 SATIM connects Algerian banks for card, ATM, online and mobile payments. The number of payments per hour moves with the hour, the day of the week, pay days, holidays, Ramadan, Eid, matches and campaigns. Today teams react when a rush arrives. This platform helps them **see it coming**:
 
@@ -21,8 +73,8 @@ All data is synthetic. Details: [UNDERSTANDING.md](UNDERSTANDING.md).
 |---|---|---|
 | Backend (FastAPI) | BE-1 → BE-11: login, isolation, history, events + validation, approve/reject, alerts, admin, audit, real ML plugged in | BE-12 (optional AI assistant) |
 | ML | ML-1 → ML-10: cleaning, features, LightGBM ×3, calibrated bands, declared-event effects, per-horizon selection, final retrain, model card | — |
-| Frontend (React) | FE-1 → FE-8: layout, login, dashboard (with "Effet estimé" and "si approuvé"), calendar, declare form, validation queue, model quality · Alerts, Audit and Administration pages (M4) | DO-8 QA pass with the 3 roles |
-| Tests | 241 passing (`pytest backend/tests ml/tests`) | manual UI pass of `docs/security_checklist.md` |
+| Frontend (React) | FE-1 → FE-8: layout, login, dashboard (with "Effet estimé" and "si approuvé"), calendar, declare form, validation queue, model quality · Alerts, Audit and Administration pages | — |
+| Tests & QA | 243 passing (`pytest backend/tests ml/tests`) · DO-8 QA pass with every role, bugs fixed ([docs/bugs.md](docs/bugs.md)) | manual UI pass of `docs/security_checklist.md` · fresh-clone test on a 2nd laptop |
 
 How it all works, with diagrams: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
@@ -60,14 +112,16 @@ python scripts\check_env.py         # should print READY
 
 **Adding a Python package:** install it, add it **with its exact version** to `requirements.txt`, in a small PR announced in the team chat. Same for npm packages (`npm install x` updates `package.json` + `package-lock.json`: commit both).
 
-## Run
+## Run (team, day to day)
+Same as the quick start, with auto-reload for development:
 ```powershell
-python -m ml.clean; python -m ml.train; python -m ml.evaluate   # ML (artifacts are committed, optional)
-python -m backend.scripts.seed                                  # database
-uvicorn backend.app.main:app --reload --port 8000               # API  -> http://localhost:8000/docs
-cd frontend; npm run dev                                        # UI   -> http://localhost:5173
-pytest backend/tests
+.venv\Scripts\python.exe -m backend.scripts.seed                                   # database (clean demo data)
+.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --port 8000      # API  -> http://localhost:8000/docs
+cd frontend; npm run dev                                                           # UI   -> http://localhost:5173
+.venv\Scripts\python.exe -m pytest backend/tests ml/tests -q                       # tests
 ```
+
+**Rebuilding the ML** (M1 only, not needed to run the app): `python -m ml.clean` then the training and selection steps in [docs/model_card.md](docs/model_card.md). This retrains the models and **overwrites the committed files in `ml/artifacts/`**.
 
 **Frontend without the backend (mock data):**
 ```powershell

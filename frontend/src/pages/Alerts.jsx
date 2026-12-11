@@ -2,10 +2,11 @@
 // Uses from api/client.js (M3): api.getAlerts(params), api.ackAlert(alertId, comment), api.getBanks()
 // The server already limits alerts to the user's banks; the bank filter only appears when several banks are visible.
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Group, Loader, Modal, Select, SimpleGrid, Stack, Text, Textarea, Title } from "@mantine/core";
+import { Alert, Button, Group, Loader, Modal, Select, SimpleGrid, Stack, Text, Textarea } from "@mantine/core";
 import AlertCard from "../components/AlertCard.jsx";
 import { api } from "../api/client.js";
 import { fr } from "../i18n/fr.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 const PRIORITY_ORDER = { haute: 0, moyenne: 1, basse: 2 };
 const opts = (obj) => Object.entries(obj).map(([value, lbl]) => ({ value, label: lbl }));
@@ -63,8 +64,7 @@ export default function AlertsPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{fr.nav.alerts}</Title>
-        <Text c="dimmed" size="sm">{fr.alert.pageSubtitle}</Text>
+        <PageHeader title={fr.nav.alerts} subtitle={fr.alert.pageSubtitle} />
       </div>
 
       <Group align="flex-end" gap="sm">

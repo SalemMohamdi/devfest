@@ -8,11 +8,12 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Alert, Badge, Button, Card, Checkbox, Group, Radio, SegmentedControl, Select, Slider, Stack, Text, Textarea,
-  TextInput, Title,
+  TextInput,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
+import PageHeader from "../components/PageHeader.jsx";
 
 const CHANNELS = ["TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"];
 const IMPACTS = ["faible", "moyen", "eleve"];
@@ -123,7 +124,7 @@ export default function DeclareEvent() {
     const msg = resultMessage(created);
     return (
       <Stack gap="md" maw={760}>
-        <Title order={2}>{fr.eventForm.title}</Title>
+        <PageHeader title={fr.eventForm.title} />
         <Alert color={msg.color} title={msg.text}>
           <Stack gap={6}>
             <Group gap="xs">
@@ -167,7 +168,7 @@ export default function DeclareEvent() {
   // ---------- the form ----------
   return (
     <Stack gap="md" maw={760}>
-      <Title order={2}>{fr.eventForm.title}</Title>
+      <PageHeader title={fr.eventForm.title} />
       {apiError && <Alert color="red">{apiError}</Alert>}
 
       <Card withBorder radius="md" padding="lg" component="form" onSubmit={submit} noValidate>

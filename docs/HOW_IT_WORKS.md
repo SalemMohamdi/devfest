@@ -562,11 +562,14 @@ Seeded content:
 
 ```mermaid
 flowchart TD
-    M["main.jsx<br/>MantineProvider · BrowserRouter · AuthProvider"] --> APP["App.jsx<br/>routes built from routes.js MENU"]
+    M["main.jsx<br/>MantineProvider (theme.js) · BrowserRouter · AuthProvider"] --> APP["App.jsx<br/>routes built from routes.js MENU"]
     APP --> LG["/login → Login.jsx<br/>demo-account buttons"]
     APP --> RA["RequireAuth<br/>no token → /login<br/>role not allowed → 'Accès refusé'"]
-    RA --> LAY["Layout.jsx<br/>header (user, role, bank, demo clock)<br/>sidebar filtered by role"]
-    LAY --> D["/ Dashboard"]
+    RA --> LAY["Layout.jsx<br/>header (brand, demo clock, alert bell, user)<br/>sidebar filtered by role"]
+    LAY --> D["/ Dashboard<br/>(useOperationalData)"]
+    LAY --> FC["/forecasts Forecasts"]
+    LAY --> BK["/banks Banks"]
+    RA --> WL["/wall Wall (full screen,<br/>same data as the dashboard)"]
     LAY --> CA["/calendar Calendar + EventDetail drawer"]
     LAY --> DE["/declare DeclareEvent"]
     LAY --> VA["/validation Validation"]
@@ -580,18 +583,23 @@ Which roles see which page ([frontend/src/routes.js](../frontend/src/routes.js))
 
 | Page | central_admin | bank_admin | bank_user |
 |---|:-:|:-:|:-:|
-| Tableau de bord, Calendrier, Déclarer, Alertes, Qualité du modèle | ✓ | ✓ | ✓ |
+| Tableau de bord, Prévisions, Calendrier, Déclarer, Alertes, Banques, Qualité du modèle, Mur d'exploitation | ✓ | ✓ | ✓ |
 | Validation, Audit | ✓ | ✓ | — |
 | Administration | ✓ | — | — |
 
 This menu filter only keeps the screens tidy. **Security is on the server.** A bank user who types `/audit` sees "Accès refusé", and even a hand-made API call gets 403.
 
 What each page does:
-- **Dashboard:**
-  - chart of the last 7, 14 or 28 days plus the next 168 h: observed values, forecast, band, normal level, red dots on peaks, shaded events;
-  - +1h / +24h / +7j cards;
-  - filters for channel and category, plus bank for the central admin;
-  - the top 3 open alerts.
+- **Visual identity** ([theme.js](../frontend/src/theme.js)): SATIM-inspired deep red on white and light grey. Red marks what matters (forecast, peaks, active menu); green = normal, orange = warning. A plain "TF" monogram, not an official logo. Icons are drawn in `components/Icon.jsx` (no icon package added).
+- **Dashboard** (data from `hooks/useOperationalData.js`; the forecast is read first, then alerts and events, because the first GET of a forecast creates the run and its alerts):
+  - 4 key figures: latest observed hour (vs the same hour a week earlier), expected volume over 24 h or 7 days (vs the usual level), **next expected peak** (date, % vs usual, channel, expected tx/h, linked event), alerts to handle (count, highest priority);
+  - the chart: history flowing into the forecast, a "Maintenant" line, the forecast zone tinted, 80 % band, red dots on peak hours with the highest one labelled, shaded events; 24 h / 7 days switch and the "si approuvé" scenario;
+  - "Prochains pics": the next peak periods = the alerts of the latest run (same peak rule as the chart);
+  - "Événements à venir": next 7 days, with status, impact, the estimated effect from the forecast's explanations (hidden in the all-banks view, where each bank has its own), and a badge when the event overlaps a peak;
+  - "Alertes à traiter": open alerts, highest priority first.
+- **Prévisions:** the same forecast with hour/day granularity (no band in day view: quantiles can't be added), +1 h / +24 h / +7 j figures, a day-by-day table and the model's reliability on the test months (WAPE vs the reference, band coverage, false alarms) from `/model/metrics`.
+- **Banques:** the banks in scope (`GET /banks`), their capacity, channels with launch dates and open alerts.
+- **Mur d'exploitation** (`/wall`): full-screen, read-only, large text for an office screen; status banner, latest volume, next peak, chart, alerts, events; refreshed every 5 minutes.
 - **Calendar:**
   - FullCalendar month and week views, events coloured by status (6 distinct styles);
   - filters and a legend;
