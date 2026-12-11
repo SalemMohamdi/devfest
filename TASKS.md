@@ -62,7 +62,7 @@
 - [x] ML-5 [P1] Quantiles résiduels juin par horizon × canal, bandes branchées dans `ml.predict.forecast()` pour la baseline, quantiles LightGBM exportés séparément. Rejeu juillet–octobre sur 686 095 points par moteur. **151 tests réussis**.
 - [x] ML-6 [P0] `uplift.py` et `uplift.json` générés à partir de 27 événements approuvés. Sept types avec médiane, q25, q75 et repli par impact. Rejeu des heures affectées et **152 tests réussis**.
 - [x] ML-7 [P0] LightGBM et repli saisonnier branchés sur `forecast()`, effet des déclarations isolé par banque et canal, scénario et contrefactuel dans le contrat M1. Bandes recalibrées avec ML‑6. Parité sur 4 200 points, service vérifié sur 840 points, **154 tests réussis** sur une base isolée.
-- [ ] ML-8 [P1] Per-horizon model selection (`selected` in metrics.json)
+- [x] ML-8 [P1] `metrics.json` sélectionne LightGBM aux trois horizons sur le rejeu commun de 164 origines. Sélection lue par `forecast()`, repli testé en cas d’égalité ou de référence périmée. API des métriques vérifiée et **231 tests réussis**.
 
 **M2 — Backend**
 - [x] BE-6 [P0] Events CRUD + validation rules + audit service
@@ -86,7 +86,7 @@
 - [ ] DO-8 [P0] QA all flows × 3 roles → `docs/bugs.md`
 
 **M1 (also)**
-- [ ] ML-10 [P1] Model card + conditions of use (M4 proofreads)
+- [x] ML-10 [P1] Model card + conditions of use (M4 proofreads) — résumé jury en tête de `docs/model_card.md`, en attente de relecture M4
 
 **🎤 Team demo session 2 (18:45, all)**
 - [ ] TM-2 Pitch slides v1 + one dry run on the real app
@@ -110,7 +110,7 @@
 - [ ] [P3] Wall display page (DO-10)
 - [ ] [P3] Cloud Run deployment / Docker
 - [ ] **12:00 feature freeze**
-- [ ] ML-9 Final retrain on all data, artifacts committed
+- [x] ML-9 Réentraînement arrêté au 31 octobre. Trois boosters versionnés (380 248 cibles chacun), chargement vérifié depuis un clone propre sans `data/processed/` et 840 points valides pour BNK_01. Suite complète du clone après préparation des données de test **232 réussites**.
 - [ ] ML-10 Model card final (M4 proofreads)
 - [ ] DO-9 README final, tested on a fresh clone, with AI disclosure
 - [ ] 🎤 TM-3 (13:00, all) Final slides + screenshots + backup video recorded together

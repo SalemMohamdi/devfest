@@ -14,6 +14,11 @@ IMPACTS = ("faible", "moyen", "eleve")
 NEUTRAL = {"factor": 1.0, "q25": 1.0, "q75": 1.0, "n_events": 0}
 
 
+def historical_uplift(table):
+    """Read the pre-refit table used in the held-out replay."""
+    return {key: value for key, value in table.items() if key != "release"}
+
+
 def learn_uplift(history, events, categories, cutoff):
     cutoff = algiers_time(cutoff)
     tx = history.loc[history.ts.le(cutoff), [*KEY, "tx_count"]]

@@ -13,7 +13,7 @@
     "declared_events": "93b374c20bc42d04f226eecdfdfa75c97044cd91086ba1d3b322ecad0b1d2cf3",
     "event_audit_log": "4542fcb38bbb3ce8eff5e331980ba4f06d9cb9a1c5e76e9c1b935fa9eb442684"
   },
-  "uplift_sha256": "ea279d9b7d6280204fe504d5ab12aebe8e1f2f032fad55ee5e0728b065927c8f",
+  "uplift_sha256": "ccff6bc781942350b0357895dd8074821b0c5cbc0dea8da08a0d9b41993f5168",
   "optimized_model_sha256": {
     "1": "5e56f26f9bba64b4fd13a3dbe7249890cf70bd28431cd9e2d18edd59e70eacd2",
     "24": "5b913e1fd07059080686de696cf1d02ac110b2b332bb207ae8a83b20286414f4",

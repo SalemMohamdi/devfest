@@ -5,15 +5,19 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from ml.config import CHANNELS, FORECAST_DECIMALS, HORIZONS, KEY, ML4_REPORTS, MODELS, PEAK_MIN_VOLUME, PEAK_PCT, TZ
+from ml.config import ARTIFACTS, CHANNELS, FORECAST_DECIMALS, HORIZONS, KEY, ML4_REPORTS, MODELS, PEAK_MIN_VOLUME, PEAK_PCT, TZ
 from ml.bands import band_metadata, bounds, load_bands
 from ml.clean import sha256
 from ml.events import EVENT_COLUMNS, EventHistory, build_event_matrix
 from ml.features import add_trends, build_inference_features, to_volume
-from ml.uplift import UPLIFT_FILE, declared_factors
+from ml.selection import json_fingerprint, selected_horizons, serving_metrics
+from ml.uplift import UPLIFT_FILE, declared_factors, historical_uplift
 
-MODEL_VERSION = "ml7_lightgbm_with_seasonal_fallback"
-MODEL_DIRECTORY = ML4_REPORTS / "final_optimization"
+MODEL_VERSION = "ml9_per_horizon_selection"  # final boosters, trained through 2026-10-31
+REPLAY_LABEL = "ml8_replay_to_2026_04_30"  # boosters used for replays before the release cutoff
+BASELINE_LABEL = "seasonal_baseline_with_uplift"  # no booster loaded: weekly baseline + ML-6 event factors
+MODEL_DIRECTORY = ML4_REPORTS / "final_optimization"  # experiment output (git-ignored), fallback for replays
+REPLAY_SUBDIR = "replay"  # committed copy of the replay boosters, under ml/artifacts/
 HOURS_PER_WEEK = 168
 NORMAL_WEEKS = (1, 2, 3, 4)
 PROFILE_DAYS = 28
@@ -176,7 +180,8 @@ def seasonal_forecast(
 
 @lru_cache(maxsize=4)
 def _read_uplift(path, signature):
-    return json.loads(path.read_text(encoding="utf-8")), sha256(path)
+    table = json.loads(path.read_text(encoding="utf-8"))
+    return table, json_fingerprint(historical_uplift(table))
 
 
 @lru_cache(maxsize=12)
@@ -191,24 +196,67 @@ def _load_booster(path, signature, expected_hash):
     return lgb.Booster(model_file=str(path))
 
 
-def _artifacts(origin):
-    try:
-        table, uplift_hash = _read_uplift(UPLIFT_FILE, UPLIFT_FILE.stat().st_mtime_ns)
-    except FileNotFoundError:
-        return None, {}, False
-    current = band_metadata()
-    compatible = (current.get("uplift_sha256") == uplift_hash
-                  and origin >= pd.Timestamp(current["calibrated_through"]))
+def _load_selected(directories, policy, checksums):
+    """Load each selected horizon from the first directory holding a file with the expected checksum."""
+    if not isinstance(directories, (list, tuple)):
+        directories = (directories,)
     models = {}
-    if compatible:
-        for horizon in HORIZONS:
-            path = MODEL_DIRECTORY / f"model_h{horizon}.txt"
-            expected = current.get("optimized_model_sha256", {}).get(str(horizon))
-            if expected and path.is_file():
+    for horizon in sorted(policy.intersection(HORIZONS)):
+        expected = checksums.get(str(horizon))
+        if not expected:
+            continue
+        for directory in directories:
+            path = directory / f"model_h{horizon}.txt"
+            if path.is_file():
                 model = _load_booster(path, path.stat().st_mtime_ns, expected)
                 if model is not None:
                     models[horizon] = model
-    return table, models, compatible
+                    break
+    return models
+
+
+def _artifacts(origin):
+    """(event table, loaded boosters by horizon, calibrated bands?) for this origin."""
+    return _artifacts_with_source(origin)[:3]
+
+
+def _artifacts_with_source(origin):
+    """Same as `_artifacts`, plus where the boosters come from: "release", "replay" or None."""
+    try:
+        table, uplift_hash = _read_uplift(UPLIFT_FILE, UPLIFT_FILE.stat().st_mtime_ns)
+    except FileNotFoundError:
+        return None, {}, False, None
+    current = band_metadata()
+    quantiles_hash = json_fingerprint(current)
+    policy = selected_horizons(quantiles_hash)
+    release = serving_metrics(quantiles_hash).get("release")
+    if release and origin >= pd.Timestamp(release["trained_through"]):
+        final_table = table.get("release")
+        if (final_table and release.get("quantiles_sha256") == quantiles_hash
+                and json_fingerprint(final_table) == release.get("uplift_sha256")):
+            checksums = {h: model["sha256"] for h, model in release["models"].items()}
+            models = _load_selected(ARTIFACTS, policy, checksums)
+            return final_table, models, True, "release" if models else None
+    compatible = (current.get("uplift_sha256") == uplift_hash
+                  and origin >= pd.Timestamp(current["calibrated_through"]))
+    # Replays before the release cutoff use the boosters trained up to 30 April (no future data).
+    # They are committed in ml/artifacts/replay/ so every clone has them; the experiment folder is a fallback.
+    replay_dirs = (ARTIFACTS / REPLAY_SUBDIR, MODEL_DIRECTORY)
+    models = _load_selected(replay_dirs, policy, current.get("optimized_model_sha256", {})) if compatible else {}
+    return table, models, compatible, "replay" if models else None
+
+
+def model_label(as_of):
+    """Name of the engine `forecast()` really serves at this origin, for the run record and the API.
+
+    Never claims LightGBM when no booster is loaded (missing file, checksum mismatch, origin before calibration)."""
+    _, models, _, source = _artifacts_with_source(_hour(as_of, "as_of"))
+    if not models:
+        return BASELINE_LABEL
+    name = MODEL_VERSION if source == "release" else REPLAY_LABEL
+    if sorted(models) != list(HORIZONS):
+        name += "".join(f"_h{h}" for h in sorted(models))
+    return name
 
 
 def _scoped_events(events, origin, scope):

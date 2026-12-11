@@ -1,4 +1,77 @@
-# SATIM Pulse · État des données et EDA
+# SATIM Pulse · Fiche modèle
+
+## Résumé pour le jury (lecture : 2 minutes)
+
+**Ce que fait le modèle.** Il prévoit le nombre de transactions par heure pour chaque banque × canal (5 banques, 5 canaux) à **+1 h, +24 h et +168 h**. Chaque prévision est accompagnée d’une **fourchette à 80 %**. Les données sont entièrement synthétiques et agrégées : aucune donnée personnelle, aucune transaction individuelle.
+
+**Comment.** Trois modèles LightGBM directs, un par horizon. Chacun n’utilise que des données connues au moment de la prévision : décalages ≥ 1 h pour H1, ≥ 24 h pour H24 et ≥ 168 h pour H168. La cible est l’écart au **niveau habituel N**, c’est-à-dire la moyenne de la même heure de la semaine sur les 4 semaines précédentes. Les événements du calendrier sont des variables du modèle. Les événements déclarés par les banques s’appliquent ensuite comme un coefficient mesuré sur l’historique (ML-6). La **référence** à battre est la prévision saisonnière naïve « même heure la semaine précédente ».
+
+**Protocole : découpage par le temps uniquement, jamais aléatoire.**
+
+| Période | Dates | Usage |
+|---|---|---|
+| Apprentissage | 01/01/2025 → 30/04/2026 | Entraînement |
+| Validation | mai 2026 · juin 2026 | Réglage (mai), calibration des fourchettes et des seuils (juin) |
+| Test | 01/07/2026 → 31/10/2026 | Comparaison avec la référence et choix du moteur servi |
+| Livraison | ≤ 31/10/2026 | Réentraînement final avec les mêmes réglages (ML-9) |
+| Novembre 2026 | — | Réservé au jury, jamais utilisé |
+
+Le test rejoue **164 dates de départ de prévision**, espacées de 17 h. Chaque rejeu ne voit que les données et les statuts d’événements connus à sa date de départ. Les événements sont reconstruits à partir du journal d’audit. Un test automatique injecte de fausses valeurs futures et vérifie que la prévision ne change pas. Les heures sans données ne sont jamais comptées comme 0 et sont exclues des scores.
+
+**Résultats sur le test (juillet–octobre 2026, mêmes heures observées pour les deux moteurs).**
+
+| Horizon | Heures notées | WAPE référence → LightGBM | MAE (tx/h) référence → LightGBM | Pics détectés référence → LightGBM | Fausses alertes référence → LightGBM | Fourchette 80 % : couverture réelle |
+|---|---:|---:|---:|---:|---:|---:|
+| +1 h | 4 090 | 27,8 % → **17,6 %** | 262 → **166** | 13,9 % → **19,0 %** | 81,3 % → **47,3 %** | **83,0 %** |
+| +24 h | 4 085 | 28,6 % → **18,7 %** | 273 → **179** | 11,9 % → **15,1 %** | 83,4 % → **38,5 %** | **81,8 %** |
+| +168 h | 4 075 | 28,7 % → **19,8 %** | 271 → **186** | 15,4 % → 8,7 % | 77,8 % → **35,3 %** | **81,9 %** |
+
+- *WAPE* : erreur absolue totale divisée par le volume total. Elle reste fiable avec les zéros du GUICHET, contrairement à la MAPE.
+- *Pic* : volume ≥ 1,3 × le niveau habituel et ≥ 100 tx/h.
+- *Fausses alertes* : part des pics annoncés qui ne se sont pas produits.
+- **Règle de choix du moteur :** LightGBM n’est servi pour un horizon que si sa WAPE est strictement inférieure à celle de la référence. C’est le cas aux 3 horizons. Sinon, la référence serait servie et l’écran l’indiquerait.
+- **Par canal**, LightGBM bat la référence partout. Le GUICHET est le plus difficile (20,6 % à 23,7 % de WAPE). Le GAB progresse le plus (29,9 % → 16,0 % à +1 h).
+
+**Ce qui pèse le plus dans les modèles** (part du gain LightGBM, modèles livrés) :
+- **H1** : le niveau des dernières heures comparé à la même fenêtre une semaine plus tôt (30 %), le volume de l’heure précédente (14 %), l’évolution du niveau hebdomadaire (12 %), puis le niveau habituel et le jour de l’Aïd.
+- **H24** : le même écart de niveau récent (13 %), le jour de l’Aïd (7 %), la position dans l’événement en cours (7 %), le volume 24 h plus tôt (6 %).
+- **H168** : il n’a pas accès aux heures récentes. Il s’appuie sur l’identité banque × canal (7 %), la semaine de l’année (7 %), le niveau habituel (6 %), puis la confiance, l’impact et la portée régionale des événements du calendrier (5 % chacun).
+
+**Effet des événements.** Chaque événement reçoit un **effet estimé**, calculé en comparant la prévision avec et sans cet événement, accompagné d’une fourchette tirée de l’historique. Exemples : billetterie en ligne ×1,51 (1,43–1,76, 4 événements), tranche AADL ×1,52 (1,48–1,56, 3 événements), maintenance ×0,31 (0,27–0,35, 4 événements). *Effet estimé — estimation, pas une certitude* : ce sont des associations observées sur peu d’événements, pas des causes. Prise en compte selon le statut :
+
+| Source | Statut | Prise en compte |
+|---|---|---|
+| Calendrier | `confirme` | Pris en compte |
+| Calendrier | `estime` | Pris en compte, pondéré par sa confiance, avec une fourchette plus large |
+| Calendrier | `propose` | Courbe « si approuvé » uniquement |
+| Déclaré par une banque | `approuve` | Pris en compte, seulement sur la banque déclarante et ses canaux concernés |
+| Déclaré par une banque | `en_attente` | Courbe « si approuvé » uniquement |
+| Déclaré par une banque | `rejete` | **Jamais** pris en compte |
+
+### Limites connues
+
+1. **Le test juillet–octobre a été consulté plusieurs fois** pendant les phases d’optimisation. Les scores sont donc légèrement optimistes. La vraie mesure indépendante sera novembre, détenu par le jury. Les modèles livrés, entraînés jusqu’au 31 octobre, n’ont aucun score propre.
+2. **Les pics restent sous-estimés.** Le modèle détecte 9 à 19 % des pics. Il réduit fortement les fausses alertes, mais à +168 h la référence détecte davantage de pics (15,4 % contre 8,7 %). Le choix du moteur se fait sur l’erreur de volume (WAPE), pas sur la détection des pics.
+3. **Fourchettes moins fiables pendant les événements déclarés.** La couverture globale est de 82 à 83 %, mais seulement de 64 à 74 % sur les heures corrigées par un événement déclaré. Les fourchettes livrées reprennent la calibration de juin faite avant le réentraînement final.
+4. **Peu d’historique par type d’événement** : 3 à 5 événements par type, d’où des fourchettes d’effet larges.
+5. **Capacité.** Le maximum observé est de 93,7 % de la capacité nominale (BNK_05), et aucune heure n’atteint 100 %. Une comparaison avec la capacité est donc un simple rapport (« Prévision = X % de la capacité nominale »). Elle ne dit rien de l’état réel de l’infrastructure.
+6. **Données synthétiques.** Les résultats décrivent ce jeu de données et ne se transfèrent pas tels quels à des données réelles.
+
+### Conditions d’utilisation
+
+- Une prévision est une **estimation**, toujours affichée avec sa fourchette, jamais comme une certitude.
+- La plateforme **suggère** (« Vérifier… »). **Aucune décision n’est automatique** : un humain valide les événements et prend en compte les alertes.
+- Une alerte s’intitule toujours **« Pic de volume attendu »**.
+- **Cloisonnement des banques** : la prévision d’une banque n’utilise que les données et les événements que cette banque a le droit de voir. Ce contrôle est fait côté serveur.
+- **Repli** : `FORECAST_MODEL=baseline` sert la référence saisonnière si le modèle est indisponible. L’API indique toujours quel moteur a produit la prévision.
+- **Utiliser les modèles livrés** : un clone propre sert directement les fichiers de `ml/artifacts/`, sans réentraînement ni `data/processed/`. Les empreintes SHA-256 sont vérifiées au chargement. Si une empreinte ne correspond pas, le moteur revient à la référence saisonnière. Pour une date de prévision antérieure au 31/10/2026 à 23 h (rejeu « observé vs prévu »), ce sont les modèles entraînés jusqu’au 30/04/2026 de `ml/artifacts/replay/` qui sont servis, car les modèles finaux connaissent déjà ces dates. Chaque prévision enregistre le moteur réellement utilisé : `ml9_per_horizon_selection`, `ml8_replay_to_2026_04_30` ou `seasonal_baseline_with_uplift`.
+- **Reproduire les résultats** : lancer `python -m ml.clean`, puis les commandes de chaque jalon dans l’ordre du journal ci-dessous : ML-4, optimisation, ML-5, ML-6, ML-8 (`ml.select_models`) et ML-9 (`ml.refit`). Vérifier ensuite avec `pytest ml/tests backend/tests`.
+
+---
+
+# Journal détaillé des jalons
+
+## ML-1 · État des données et EDA
 
 **Jalon ML-1.** Cette fiche couvre le jeu synthétique et les contrôles avant modélisation. La cible est `tx_count` par banque, canal et heure. L’historique contient 16 056 heures du 1ᵉʳ janvier 2025 au 31 octobre 2026 inclus, en UTC+01:00. Les observations de novembre 2026 sont réservées au jury. Le protocole d’équipe fixe la fin du train au 30 avril 2026, la validation en mai–juin et le test en juillet–octobre.
 
@@ -195,7 +268,7 @@ Les alertes sont calculées sur la somme des cinq canaux. Une observation partie
 
 Le rejeu utilise les mêmes heures cibles à +1 h, +24 h et +168 h et écarte les origines antérieures à la clôture de la période précédente. Le test est historique. La comparaison à la capacité nominale constitue un indicateur de volume et la source ne fournit pas de vérité terrain sur les incidents d’infrastructure.
 
-56### Résultats sur le rejeu horaire du 7 juillet à 23 h au 31 octobre 2026 à 23 h
+### Résultats sur le rejeu horaire du 7 juillet à 23 h au 31 octobre 2026 à 23 h
 
 | Horizon | WAPE ancienne → nouvelle | MAE ancienne → nouvelle (tx/h) | Rappel des pics de canal ancien → nouveau | Franchissements à 85 % manqués, ancien → prudent | Avertissements sous 85 %, règle prudente |
 |---|---:|---:|---:|---:|---:|
@@ -310,3 +383,29 @@ Le facteur s’applique uniquement à la banque et aux canaux visés, avec le st
 Les bandes ont été recalibrées en juin avec la correction ML‑6 active. Sur juillet–octobre, LightGBM atteint **83,01 %, 82,18 % et 82,59 %** de couverture globale. Pour les seuls points corrigés par ML‑6, la couverture est **64,44 %, 72,28 % et 73,88 %**, avec 90, 1 937 et 11 936 points. Sur les heures terminales du même rejeu, sa WAPE est 17,60 %, 18,68 % et 19,75 %, contre 27,81 %, 28,59 % et 28,66 % pour le saisonnier corrigé.
 
 Le rejeu d’une origine avec l’audit reproduit les 4 200 prévisions du moteur de bout en bout. Le service backend a servi 840 points pour BNK_01. Un événement de billetterie de test augmente de 51,18 % trois heures ECOMMERCE, avec une fourchette de 43,40 % à 75,75 %. En attente, il agit seulement sur le scénario. La suite ML/API a exécuté **154 tests** sur une base SQLite isolée. Les fonctions M1 sont disponibles pour BE‑11, qui expose le scénario et les explications sur la route HTTP.
+
+## ML‑8 · Sélection du moteur par horizon
+
+`python -m ml.select_models` rejoue **164 origines** espacées de 17 heures. Pour chaque horizon, les deux moteurs sont évalués aux mêmes échéances terminales observées. La correction des événements déclarés ML‑6 s’applique aux deux moteurs. LightGBM est sélectionné uniquement quand sa WAPE est strictement inférieure à celle de la baseline. `forecast()` lit la décision dans `ml/artifacts/metrics.json` et vérifie que les bandes et les boosters correspondent aux artefacts évalués. Une égalité ou une sélection indisponible renvoie au moteur saisonnier.
+
+| Horizon | Points observés | WAPE baseline | WAPE LightGBM | Moteur retenu | Couverture sélectionnée, au point terminal |
+|---|---:|---:|---:|---|---:|
+| +1 h | 4 090 | 27,81 % | 17,60 % | LightGBM | 83,01 % |
+| +24 h | 4 085 | 28,59 % | 18,68 % | LightGBM | 81,81 % |
+| +168 h | 4 075 | 28,66 % | 19,75 % | LightGBM | 81,87 % |
+
+À +168 h, le rappel des pics est de 8,70 % pour LightGBM et de 15,42 % pour la baseline. La sélection porte sur l’erreur de volume. Les scores de juillet à octobre décrivent le rejeu déjà consulté. La sélection rétrospective est commune à ce rejeu. Novembre reste réservé. Le rapport ML‑4 a été conservé dans `data/processed/ml4/benchmark_metrics.json`.
+
+L’endpoint authentifié `/api/model/metrics` a renvoyé les trois décisions et le service de prévision a calculé les 840 points de BNK_01 avec ces décisions. Les empreintes des fichiers JSON sont calculées sur leur contenu pour rester stables entre les fins de lignes Windows et LF. **231 tests ont réussi** sur une base isolée. Les boosters évalués proviennent encore du dossier expérimental. Le réentraînement et le conditionnement de livraison relèvent de ML‑9.
+
+## ML‑9 · Modèles livrables pour la démonstration
+
+`python -m ml.refit` réentraîne les recettes figées puis publie la livraison locale. Les trois modèles utilisent **380 248 lignes admissibles par horizon**. Les données vont jusqu’au **31 octobre 2026 à 23 h, heure d’Alger**. Les volumes manquants, les cibles annotées comme incidents ou maintenances et les heures d’événements déclarés approuvés sont exclus de l’apprentissage. Les recettes gardent la perte asymétrique ×1,25 à +1 h (417 itérations), la perte asymétrique ×1,5 à +24 h (420 itérations) et L1 à +168 h (412 itérations). Les trois modèles ont été rechargés et leurs prévisions de contrôle reproduites.
+
+Les fichiers à synchroniser sont `ml/artifacts/model_h1.txt`, `model_h24.txt`, `model_h168.txt`, `metrics.json`, `quantiles.json` et `uplift.json`. Les trois fichiers modèle sont versionnés sans conversion de fins de lignes pour préserver leur empreinte. Le moteur charge les modèles finaux à partir de la date de clôture du réentraînement. Les rejeux antérieurs utilisent les boosters ML‑8 entraînés jusqu’au 30 avril. Ils sont versionnés dans `ml/artifacts/replay/`, avec les empreintes enregistrées dans `quantiles.json`, et le dossier expérimental sert de secours. Sans booster vérifié, c’est la baseline avec la correction historique. La table livrée ML‑6 est réestimée sur **39 événements approuvés**.
+
+Les bandes sont transférées depuis la calibration hors échantillon de juin. Les WAPE et couvertures historiques de `metrics.json` restent celles de ML‑8. La livraison n’a pas de score mesuré sur novembre. Après récupération du dépôt et installation des dépendances, les membres de l’équipe chargent les modèles directement. Une base de démo fraîche peut être initialisée avec `python -m backend.scripts.seed`.
+
+Le clone propre du commit `5b4340f` a chargé les trois modèles avec des empreintes identiques et servi **840 prévisions valides** pour BNK_01 avant tout nettoyage, sans `data/processed/` ni réentraînement. Un rejeu antérieur à la clôture utilise la table historique et le repli saisonnier lorsque les boosters expérimentaux sont absents. La suite complète a ensuite exécuté **232 tests avec succès** dans ce clone, après génération du parquet pour les tests de nettoyage.
+
+**Correctif rejeu.** Une copie ne contenant que les fichiers versionnés, sans `data/processed/`, sert LightGBM aux trois horizons pour le 31/10 et pour novembre (modèles finaux), ainsi que pour le 17/10 (boosters de rejeu). 86 % des heures diffèrent de la baseline et chaque exécution enregistre le bon moteur. Le 10/05, antérieur à la calibration de juin, la baseline est servie et annoncée comme telle. La copie compte 234 tests réussis et 2 ignorés : ces deux tests exigent `ml.clean`.
