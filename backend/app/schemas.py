@@ -118,3 +118,63 @@ class RunOut(BaseModel):
     created_at: str
     alerts_created: int
     alerts: list[dict]  # filled by the alert engine (BE-8)
+
+
+# ---------- events (§7.3) ----------
+class EventIn(BaseModel):
+    """POST /events. bank_id comes from the logged-in user, never from the body.
+    status/confidence: central admin only (calendar events)."""
+    title: str = Field(min_length=3, max_length=200)
+    category: str
+    start: str
+    end: str
+    scope: str = Field("national", max_length=120)
+    channels: list[str] = Field(min_length=1)
+    impact: str  # faible | moyen | eleve
+    description: str = Field("", max_length=2000)
+    source_comment: str = Field("", max_length=1000)
+    visibility: str = "soumis_validation"  # publie_immediatement | soumis_validation | organisation_uniquement
+    confidence: float | None = Field(None, ge=0, le=1)
+    status: str | None = None  # central admin: confirme | estime | propose
+
+
+class EventPatch(BaseModel):
+    """PATCH /events/{id}: only the fields sent are changed. Visibility can't be changed (it drives validation)."""
+    title: str | None = Field(None, min_length=3, max_length=200)
+    category: str | None = None
+    start: str | None = None
+    end: str | None = None
+    scope: str | None = Field(None, max_length=120)
+    channels: list[str] | None = Field(None, min_length=1)
+    impact: str | None = None
+    description: str | None = Field(None, max_length=2000)
+    source_comment: str | None = Field(None, max_length=1000)
+    confidence: float | None = Field(None, ge=0, le=1)
+    status: str | None = None  # central admin, calendar events only
+
+
+class EventOut(BaseModel):
+    event_id: str
+    source: str  # calendar | declared
+    bank_id: str | None
+    title: str
+    category: str
+    start: str
+    end: str
+    scope: str
+    channels: list[str]
+    impact: str
+    description: str
+    source_comment: str
+    status: str
+    visibility: str
+    confidence: float | None
+    created_by: str
+    responsible_user: str
+    validated_by: str | None
+    validated_at: str | None
+    created_at: str
+    updated_at: str
+    can_edit: bool
+    can_validate: bool
+    rule_applied: str | None = None  # only in the POST response

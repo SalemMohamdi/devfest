@@ -171,7 +171,7 @@ def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) ->
     db.flush()
     if points:
         db.execute(insert(ForecastPoint), [{**p, "run_id": run.run_id} for p in points])
-    audit.record(db, entity_type="forecast_run", entity_id=run.run_id, action="RUN", actor_user_id=user.user_id,
+    audit.record(db, entity_type="forecast", entity_id=run.run_id, action="FORECAST_RUN", actor_user_id=user.user_id,
                  comment=f"as_of={run.as_of} banks={run.bank_ids} model={model} points={len(points)}")
     db.commit()
     return run

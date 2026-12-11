@@ -50,7 +50,7 @@
 - [ ] ML-8 [P1] Per-horizon model selection (`selected` in metrics.json)
 
 **M2 — Backend**
-- [ ] BE-6 [P0] Events CRUD + validation rules + audit service
+- [x] BE-6 [P0] Events CRUD + validation rules + audit service
 - [ ] BE-7 [P0] Approve / reject / pending / history; approve → forecast re-run
 - [ ] BE-8 [P0] Alert engine + `/alerts` + ack + alert rules
 - [ ] BE-9 [P1] Admin users/categories/validation-rules, `/audit`, `/model/metrics`
