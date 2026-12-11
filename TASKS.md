@@ -31,7 +31,7 @@
 - [x] BE-5 [P0] `/forecasts`, `/forecasts/summary`, `POST /forecasts/run` with the ML stub
 
 **M3 — Frontend**
-- [ ] FE-1 [P0] Vite + Mantine + router + Layout + `api/client.js` (mock switch)
+- [x] FE-1 [P0] Vite + Mantine + router + Layout + `api/client.js` (mock switch)
 - [ ] FE-2 [P0] Login page with demo-account buttons + AuthContext
 - [ ] FE-3 [P0] Dashboard: chart (history + forecast), +1h/+24h/+7j cards, filters
 
