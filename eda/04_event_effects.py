@@ -1,94 +1,221 @@
-"""Step 2 - how much do events / labels move volume? Lift = observed / 'normal' level.
-'normal' = median of same bank, channel, hour-of-week over the surrounding +-28 days (excluding nothing; robust enough for EDA)."""
+"""Estimate descriptive event associations using only observations through the train cutoff."""
+import argparse
+import json
 import sys
 from pathlib import Path
-import pandas as pd
+
 import numpy as np
+import pandas as pd
 
-pd.set_option("display.width", 250)
-pd.set_option("display.max_columns", 30)
-pd.set_option("display.max_colwidth", 60)
-DATA = Path(sys.argv[1])
-tx = pd.read_csv(DATA / "transactions_hourly_train.csv").drop_duplicates(["timestamp_hour", "bank_id", "channel"])
-tx["ts"] = pd.to_datetime(tx.timestamp_hour, format="ISO8601")
-cal = pd.read_csv(DATA / "calendar_events.csv")
-dec = pd.read_csv(DATA / "declared_events.csv")
-lab = pd.read_csv(DATA / "peak_labels_train.csv")
-aud = pd.read_csv(DATA / "event_audit_log.csv")
-for df in (cal, dec, lab):
-    for c in ("start_datetime", "end_datetime"):
-        df[c] = pd.to_datetime(df[c], format="ISO8601")
+if not __package__:
+    # Keep the documented direct invocation, including python -I eda/04_event_effects.py.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-# 'normal' level: rolling median of the same hour-of-week, 4 weeks before and 4 weeks after (lags of 168h)
-tx = tx.sort_values(["bank_id", "channel", "ts"])
-def normal(s):
-    lags = [s.shift(k * 168) for k in range(-4, 5) if k != 0]
-    return pd.concat(lags, axis=1).median(axis=1)
-tx["normal"] = tx.groupby(["bank_id", "channel"]).tx_count.transform(normal)
-tx["lift"] = tx.tx_count / tx.normal.replace(0, np.nan)
+from ml.config import RAW, TRAIN_END
 
-def window_lift(start, end, bank=None, channels=None):
-    m = (tx.ts >= start) & (tx.ts <= end)
-    if bank is not None and isinstance(bank, str):
-        m &= tx.bank_id == bank
-    if channels:
-        m &= tx.channel.isin(channels)
-    sub = tx[m]
-    return sub.tx_count.sum() / sub.normal.sum() if sub.normal.sum() else np.nan
+GROUPS = {
+    "Ramadan": "ramadan", "fête religieuse": "religious_minor", "jour férié national": "public_holiday",
+    "salaires/pensions/prestations": "pay_period", "rentrée scolaire": "school_start", "sport": "sport",
+    "soldes et campagnes commerciales": "commercial_sale", "activité touristique": "tourism",
+    "échéance administrative ou financière": "admin_deadline",
+}
 
-print("== CALENDAR events: lift on concerned channels (train period only)")
-cal_tr = cal[cal.start_datetime < "2026-11-01"].copy()
-cal_tr["lift"] = cal_tr.apply(lambda r: window_lift(r.start_datetime, r.end_datetime, None, r.channels_concerned.split(",")), axis=1)
-print(cal_tr.groupby(["category"]).lift.describe()[["count", "mean", "min", "max"]].round(2))
-print(cal_tr.groupby(["expected_impact"]).lift.describe()[["count", "mean", "min", "max"]].round(2))
-print(cal_tr.groupby(["validation_status"]).lift.describe()[["count", "mean"]].round(2))
-print(cal_tr.sort_values("lift", ascending=False)[["event_id", "title", "category", "expected_impact", "lift"]].head(12).to_string())
-print("lowest:\n", cal_tr.sort_values("lift")[["event_id", "title", "category", "expected_impact", "lift"]].head(8).to_string())
 
-print("\n== DECLARED events: lift on declaring bank + concerned channels, by status/visibility")
-dec_tr = dec[dec.start_datetime < "2026-11-01"].copy()
-dec_tr["lift"] = dec_tr.apply(lambda r: window_lift(r.start_datetime, r.end_datetime, r.bank_id, r.channels_concerned.split(",")), axis=1)
-print(dec_tr.groupby(["validation_status", "visibility"]).lift.describe()[["count", "mean", "min", "max"]].round(2))
-print(dec_tr.groupby(["declared_impact"]).lift.describe()[["count", "mean", "min", "max"]].round(2))
-print(dec_tr.groupby(["event_type"]).lift.describe()[["count", "mean", "min", "max"]].round(2))
-print("rejected:\n", dec_tr.loc[dec_tr.validation_status == "rejeté", ["declared_event_id", "bank_id", "title", "lift"]].to_string())
-print("org-only:\n", dec_tr.loc[dec_tr.visibility == "organisation_uniquement", ["declared_event_id", "bank_id", "title", "lift"]].to_string())
+def effect_group(category, title):
+    title = title.casefold()
+    if category == "fête religieuse":
+        if title.startswith("pré-aïd"):
+            return "pre_eid"
+        if title.startswith("aïd"):
+            return "eid_day"
+    if category == "salaires/pensions/prestations" and "pensions" in title:
+        return "pensions"
+    return GROUPS[category]
 
-print("\n== LABELS: lift during labelled windows")
-lab["lift"] = lab.apply(lambda r: window_lift(r.start_datetime, r.end_datetime, r.bank_id if isinstance(r.bank_id, str) else None, [r.channel]), axis=1)
-print(lab.groupby("label_type").lift.describe()[["count", "mean", "min", "max"]].round(2))
-print("labelled pic_événement linked to DEC vs CAL:", lab[lab.label_type == "pic_événement"].groupby(lab.linked_event_id.str[:3].fillna("none")).lift.mean().round(2).to_dict())
 
-print("\n== Unlabelled extreme hours (lift>2.5 or <0.3, normal>100) not inside any label/event window")
-ext = tx[(tx.normal > 100) & ((tx.lift > 2.5) | (tx.lift < 0.3))]
-def in_any(r):
-    for df in (lab, cal_tr, dec_tr):
-        if ((df.start_datetime <= r.ts) & (df.end_datetime >= r.ts)).any():
-            return True
-    return False
-ext = ext.assign(covered=ext.apply(in_any, axis=1))
-print("extreme hours:", len(ext), "covered by some window:", ext.covered.sum())
-print(ext[~ext.covered][["timestamp_hour", "bank_id", "channel", "tx_count", "normal", "lift"]].head(15).to_string())
+def known_windows(calendar, declared, audit, cutoff):
+    """Use audit state at window start. Exclude windows with ambiguous historical dates."""
+    central = calendar.rename(columns={"event_id": "id", "expected_impact": "impact"}).assign(
+        source="calendar", bank_id=None, visibility="public", declared_at=None, validated_at=None)
+    local = declared.rename(columns={"declared_event_id": "id", "event_type": "category", "declared_impact": "impact"})
+    local = local.assign(source="declared", scope="bank")
+    events = pd.concat([central, local], ignore_index=True)
+    history = {event: group for event, group in audit.sort_values(["action_timestamp", "audit_id"]).groupby("entity_id")}
+    summary = {}
+    windows = []
+    for event in events.itertuples(index=False):
+        start, end = pd.Timestamp(event.start_datetime), pd.Timestamp(event.end_datetime)
+        counts = summary.setdefault(event.source, {})
+        if end > cutoff:
+            reason = "window_after_train_cutoff"
+        else:
+            audit_rows = history.get(event.id, audit.iloc[:0])
+            known = audit_rows.loc[audit_rows.action_timestamp.le(start)]
+            created = known.action.eq("CREATE").any()
+            if pd.notna(event.declared_at):
+                created &= pd.Timestamp(event.declared_at) <= start
+            if not created:
+                reason = "not_known_at_start"
+            elif (audit_rows.field_changed.isin(["start_datetime", "end_datetime"]) &
+                  audit_rows.action_timestamp.gt(start)).any():
+                reason = "date_revised_after_start"
+            else:
+                states = known.loc[known.field_changed.eq("validation_status"), "new_value"]
+                status = states.iloc[-1] if len(states) else None
+                allowed = {"confirmé", "estimé"} if event.source == "calendar" else {"approuvé"}
+                validated_at = None if pd.isna(event.validated_at) else pd.Timestamp(event.validated_at)
+                if status not in allowed or (event.source == "declared" and (validated_at is None or validated_at > start)):
+                    reason = "not_eligible_at_start"
+                else:
+                    reason = "eligible_at_start"
+                    impacts = audit_rows.loc[audit_rows.field_changed.isin(["declared_impact", "expected_impact"])]
+                    revisions = impacts.loc[impacts.action_timestamp.gt(start)]
+                    impact = event.impact if revisions.empty else revisions.old_value.iloc[0]
+                    windows.append({
+                        "id": event.id, "source": event.source, "bank_id": event.bank_id,
+                        "scope": event.scope, "visibility": event.visibility,
+                        "category": event.category,
+                        "effect_group": effect_group(event.category, event.title) if event.source == "calendar" else event.category,
+                        "start": start, "end": end,
+                        "channels": [channel.strip() for channel in event.channels_concerned.split(",")],
+                        "status_at_start": status, "impact_at_start": impact,
+                    })
+        counts[reason] = counts.get(reason, 0) + 1
+    return windows, summary
 
-print("\n== Trend: year-over-year growth by bank (Jan-Oct 2026 vs Jan-Oct 2025)")
-tx["y"] = tx.ts.dt.year
-tx["m"] = tx.ts.dt.month
-yo = tx[tx.m <= 10].groupby(["bank_id", "y"]).tx_count.mean().unstack()
-yo["yoy"] = (yo[2026] / yo[2025] - 1).round(3)
-print(yo.round({2025: 0, 2026: 0, "yoy": 3}))
-print("by channel:\n", (tx[tx.m <= 10].groupby(["channel", "y"]).tx_count.mean().unstack().pipe(lambda d: d[2026] / d[2025] - 1)).round(3).to_dict())
 
-print("\n== GUICHET opening pattern (share of zero hours by hour and weekday)")
-g = tx[tx.channel == "GUICHET"]
-print("zero share by hour:", g.groupby(g.ts.dt.hour).tx_count.apply(lambda s: (s == 0).mean()).round(2).to_dict())
-print("zero share by weekday (0=Mon):", g.groupby(g.ts.dt.weekday).tx_count.apply(lambda s: (s == 0).mean()).round(2).to_dict())
-print("weekday mean by channel (0=Mon):")
-print(tx.groupby(["channel", tx.ts.dt.weekday]).tx_count.mean().unstack().round(0))
+def on_series(grid, event):
+    channels = grid.channel.isin(event["channels"])
+    return channels if event["source"] == "calendar" else channels & grid.bank_id.eq(event["bank_id"])
 
-print("\n== Audit log entries after training end (2026-10-31T23:00)")
-a = aud[aud.action_timestamp > "2026-10-31T23:59:59+01:00"]
-print(a[["entity_id", "action", "actor_user_id", "action_timestamp", "old_value", "new_value"]].to_string())
-print("old_value distribution for APPROVE/REJECT:", aud[aud.action.isin(["APPROVE", "REJECT"])].old_value.value_counts().to_dict())
-aa = aud[aud.action.isin(["APPROVE", "REJECT"])].merge(dec[["declared_event_id", "visibility"]], left_on="entity_id", right_on="declared_event_id")
-print(pd.crosstab(aa.visibility, aa.old_value))
-print("ORG-ONLY audit approvals actor roles:", aud[aud.entity_id.isin(dec[dec.visibility == "organisation_uniquement"].declared_event_id) & (aud.action == "APPROVE")].actor_user_id.value_counts().to_dict())
+
+def aggregate_effects(rows, keys):
+    columns = [*keys, "events", "matched_rows", "unmatched_observed_rows", "median", "q25", "q75"]
+    if rows.empty:
+        return pd.DataFrame(columns=columns)
+    # Give each event the same weight regardless of its window length.
+    per_event = rows.groupby([*keys, "id"], dropna=False).agg(
+        observed=("observed", "sum"), reference=("reference", "sum"),
+        matched_rows=("matched_rows", "sum"), unmatched_observed_rows=("unmatched_observed_rows", "sum"))
+    per_event["ratio"] = per_event.observed / per_event.reference.where(per_event.reference.gt(0))
+    result = per_event.groupby(level=keys, dropna=False).agg(
+        events=("ratio", "count"), matched_rows=("matched_rows", "sum"),
+        unmatched_observed_rows=("unmatched_observed_rows", "sum"), median=("ratio", "median"),
+        q25=("ratio", lambda rows: rows.quantile(.25)), q75=("ratio", lambda rows: rows.quantile(.75)))
+    return result.reset_index()[columns]
+
+
+def analyze_event_effects(history, calendar, declared, audit, cutoff=TRAIN_END):
+    grid = history.loc[history.ts.le(cutoff)].sort_values(["bank_id", "channel", "ts"]).reset_index(drop=True)
+    audit = audit.assign(action_timestamp=pd.to_datetime(audit.action_timestamp, format="ISO8601"))
+    windows, summary = known_windows(calendar, declared, audit, cutoff)
+    grid["overlaps"] = 0
+    for event in windows:
+        active = on_series(grid, event) & grid.ts.between(event["start"], event["end"])
+        grid.loc[active, "overlaps"] += 1
+
+    usual = grid.tx_count.where(grid.overlaps.eq(0) & ~grid.lbl_maintenance & ~grid.lbl_incident_baisse)
+    grouped = usual.groupby([grid.bank_id, grid.channel], observed=True)
+    previous_weeks = pd.concat([grouped.shift(168 * lag).rename(lag) for lag in range(1, 5)], axis=1)
+    enough = previous_weeks.notna().sum(axis=1).ge(2)
+    normal = previous_weeks.median(axis=1)
+    grid["reference"] = normal.where(enough & normal.gt(0))
+    records = []
+    for event in windows:
+        # Private declarations bound concurrent windows locally without appearing in association exports.
+        if event["visibility"] == "organisation_uniquement":
+            continue
+        # The volumes lack a region dimension. Regional calendar windows are retained for
+        # potential-overlap counting across all banks, without claiming a regional lift.
+        if event["source"] == "calendar" and event["scope"] != "national":
+            continue
+        series = on_series(grid, event)
+        ranges = {
+            "before_24h": (grid.ts.ge(event["start"] - pd.Timedelta(hours=24)) & grid.ts.lt(event["start"])),
+            "during": grid.ts.between(event["start"], event["end"]),
+            "after_24h": (grid.ts.gt(event["end"]) & grid.ts.le(event["end"] + pd.Timedelta(hours=24))),
+        }
+        for phase, mask in ranges.items():
+            sub = grid.loc[series & mask & grid.tx_count.notna()]
+            concurrent = sub.overlaps.gt(1 if phase == "during" else 0)
+            for confounded, exposure in sub.groupby(concurrent):
+                for (bank, channel), group in exposure.groupby(["bank_id", "channel"], observed=True):
+                    matched = group.loc[group.reference.notna()]
+                    records.append({
+                        "id": event["id"], "source": event["source"], "category": event["category"],
+                        "effect_group": event["effect_group"], "status_at_start": event["status_at_start"],
+                        "impact_at_start": event["impact_at_start"], "bank_id": bank, "channel": channel,
+                        "phase": phase, "concurrent_event": bool(confounded), "matched_rows": len(matched),
+                        "unmatched_observed_rows": len(group) - len(matched),
+                        "observed": matched.tx_count.sum(min_count=1), "reference": matched.reference.sum(min_count=1),
+                    })
+    measurements = pd.DataFrame(records)
+    base = ["source", "effect_group", "phase", "concurrent_event"]
+    reports = {
+        "effects": aggregate_effects(measurements, base),
+        "effects_by_bank_channel": aggregate_effects(measurements, [*base, "bank_id", "channel"]),
+        "effects_by_status_impact": aggregate_effects(measurements, [*base, "status_at_start", "impact_at_start"]),
+    }
+    coverage = {
+        "train_end_inclusive": cutoff.isoformat(), "eligible_windows_by_source": summary,
+        "calendar_scope_counts": calendar.scope.value_counts().to_dict(),
+        "eligible_regional_windows_as_possible_overlap": sum(e["source"] == "calendar" and e["scope"] != "national"
+                                                             for e in windows),
+        "eligible_private_windows_as_overlap_only": sum(e["visibility"] == "organisation_uniquement" for e in windows),
+        "train_series_hours_with_multiple_events": int(grid.overlaps.gt(1).sum()),
+        "train_series_hours_with_usable_reference": int(grid.reference.notna().sum()),
+        "audit_actions_after_train": int(audit.action_timestamp.gt(cutoff).sum()),
+    }
+    return reports, coverage
+
+
+def plot_effects(report, output):
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ModuleNotFoundError as exc:
+        if exc.name != "matplotlib":
+            raise
+        print("PNG indisponible. Les données du graphique sont disponibles en CSV.")
+        return
+    rows = report.loc[report.phase.eq("during") & ~report.concurrent_event & report.events.ge(2)].copy()
+    rows = rows.sort_values(["source", "median"])
+    if rows.empty:
+        return
+    fig, ax = plt.subplots(figsize=(10, max(4.5, .46 * len(rows))), layout="constrained")
+    y = np.arange(len(rows))
+    ax.errorbar(rows["median"], y, xerr=[rows["median"] - rows.q25, rows.q75 - rows["median"]],
+                fmt="o", color="#154c67", capsize=3)
+    ax.axvline(1, linestyle="--", linewidth=1, color="#ae4927")
+    ax.set(yticks=y, yticklabels=[f"{group.replace('_', ' ')}  (n={n})" for group, n in
+                                 zip(rows.effect_group, rows.events)],
+           xlabel="Volume observé / référence historique (médiane et intervalle interquartile)",
+           title="Associations pendant les événements sans chevauchement identifié")
+    ax.grid(axis="x", alpha=.2)
+    fig.savefig(output / "04_event_effects.png", dpi=155)
+    plt.close(fig)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("raw_dir", nargs="?", default=RAW, type=Path)
+    parser.add_argument("--output-dir", type=Path)
+    args = parser.parse_args()
+    processed = args.raw_dir.parent / "processed"
+    output = args.output_dir or processed / "eda"
+    history = pd.read_parquet(processed / "tx_clean.parquet")
+    calendar, declared, audit = (pd.read_csv(args.raw_dir / f"{name}.csv", encoding="utf-8")
+                                 for name in ("calendar_events", "declared_events", "event_audit_log"))
+    reports, coverage = analyze_event_effects(history, calendar, declared, audit)
+    output.mkdir(parents=True, exist_ok=True)
+    for key, table in reports.items():
+        table.to_csv(output / f"04_{key}.csv", index=False)
+    (output / "04_point_in_time.json").write_text(json.dumps(coverage, ensure_ascii=False, indent=2), encoding="utf-8")
+    plot_effects(reports["effects"], output)
+    print(json.dumps(coverage, ensure_ascii=False, indent=2))
+    print(reports["effects"].query("phase == 'during' and not concurrent_event").round(3).to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()

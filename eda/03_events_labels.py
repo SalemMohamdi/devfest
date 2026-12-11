@@ -1,118 +1,170 @@
-"""Step 2 - checks on calendar, declared events, audit log, peak labels, users (statuses, references, coverage)."""
-import sys
-import unicodedata
+"""Describe bank/channel behavior, known anomalies, and event workflow distributions."""
+import argparse
+import json
 from pathlib import Path
+
 import pandas as pd
-import numpy as np
 
-pd.set_option("display.width", 250)
-pd.set_option("display.max_columns", 30)
-pd.set_option("display.max_colwidth", 70)
-DATA = Path(sys.argv[1])
-rd = lambda n: pd.read_csv(DATA / n)
-cal, dec, aud, lab, usr, banks = (rd("calendar_events.csv"), rd("declared_events.csv"), rd("event_audit_log.csv"),
-                                  rd("peak_labels_train.csv"), rd("users.csv"), rd("banks.csv"))
+RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
+SERIES = ["bank_id", "channel"]
+MEASURES = ["tx_count", "approved_count", "declined_count", "amount_dzd"]
+LABEL_COLUMNS = {"pic_événement": "lbl_pic_evenement", "pic_inexpliqué": "lbl_pic_inexplique",
+                 "incident_baisse": "lbl_incident_baisse", "maintenance": "lbl_maintenance"}
 
-print("== unicode normalisation (NFC vs NFD) of status columns")
-for name, df, col in [("cal", cal, "validation_status"), ("dec", dec, "visibility"), ("dec", dec, "validation_status"),
-                      ("lab", lab, "label_type"), ("cal", cal, "expected_impact"), ("dec", dec, "declared_impact")]:
-    vals = df[col].dropna().unique()
-    print(name, col, [(v, unicodedata.is_normalized("NFC", v)) for v in vals])
 
-print("\n== timestamp formats in event files")
-for name, df, cols in [("cal", cal, ["start_datetime", "end_datetime"]), ("dec", dec, ["start_datetime", "end_datetime", "declared_at", "validated_at"]),
-                       ("aud", aud, ["action_timestamp"]), ("lab", lab, ["start_datetime", "end_datetime"])]:
-    for c in cols:
-        s = df[c].dropna()
-        print(name, c, "lens", dict(s.str.len().value_counts()), "non+01", (~s.str.endswith("+01:00")).sum())
+def analyze_series(frame, banks, labels):
+    tx = frame.copy()
+    tx["zero"] = tx.tx_count.eq(0)
+    groups = tx.groupby(SERIES, observed=True)
+    stats = groups.agg(first_hour=("ts", "min"), last_hour=("ts", "max"), active_rows=("ts", "size"),
+                       observed_rows=("tx_count", "count"), mean_tx=("tx_count", "mean"),
+                       median_tx=("tx_count", "median"), max_tx=("tx_count", "max"), zeros=("zero", "sum"))
+    stats[["p95_tx", "p99_tx"]] = groups.tx_count.quantile([.95, .99]).unstack().to_numpy()
+    stats["observed_total"] = groups.tx_count.sum(min_count=1)
+    stats["observed_share_in_bank"] = stats.observed_total / stats.groupby(level="bank_id", observed=True).observed_total.transform("sum")
+    stats["coverage"] = stats.observed_rows / stats.active_rows
+    launches = banks.set_index("bank_id")
+    stats["launch"] = [launches.loc[bank, f"launch_{channel}"] for bank, channel in stats.index]
+    positive = tx.loc[tx.tx_count.gt(0)]
+    volumes = positive.groupby(SERIES, observed=True)[["tx_count", "declined_count"]].sum(min_count=1)
+    stats["decline_rate_when_positive"] = volumes.declined_count / volumes.tx_count
 
-for df, cols in [(cal, ["start_datetime", "end_datetime"]), (dec, ["start_datetime", "end_datetime", "declared_at", "validated_at"]),
-                 (lab, ["start_datetime", "end_datetime"]), (aud, ["action_timestamp"])]:
-    for c in cols:
-        df[c] = pd.to_datetime(df[c], format="ISO8601")
+    jan_oct = tx[tx.ts.dt.month.le(10)]
+    growth = jan_oct.groupby([*SERIES, jan_oct.ts.dt.year.rename("year")], observed=True).tx_count.agg(
+        mean_tx="mean", n_observed="count").unstack("year")
+    stats["jan_oct_2026_vs_2025_mean_change"] = growth["mean_tx"][2026] / growth["mean_tx"][2025].where(growth["mean_tx"][2025].gt(0)) - 1
+    stats["n_jan_oct_2025"] = growth["n_observed"][2025]
+    stats["n_jan_oct_2026"] = growth["n_observed"][2026]
+    for label in LABEL_COLUMNS.values():
+        stats[label + "_hours"] = groups[label].sum()
+    aggregate_growth = {}
+    for field in SERIES:
+        aggregate = jan_oct.groupby([field, jan_oct.ts.dt.year.rename("year")], observed=True).tx_count.agg(
+            mean_tx="mean", n_observed="count").unstack("year")
+        aggregate_growth[f"growth_by_{field}"] = pd.DataFrame({
+            "mean_tx_2025": aggregate["mean_tx"][2025], "mean_tx_2026": aggregate["mean_tx"][2026],
+            "observed_2025": aggregate["n_observed"][2025], "observed_2026": aggregate["n_observed"][2026],
+            "relative_change": aggregate["mean_tx"][2026] / aggregate["mean_tx"][2025].where(aggregate["mean_tx"][2025].gt(0)) - 1,
+        })
 
-print("\n== CALENDAR")
-print("range", cal.start_datetime.min(), "->", cal.end_datetime.max())
-print("end<start:", (cal.end_datetime < cal.start_datetime).sum())
-cal["dur_h"] = (cal.end_datetime - cal.start_datetime).dt.total_seconds() / 3600
-print(pd.crosstab(cal.category, cal.validation_status, margins=True))
-print(pd.crosstab(cal.category, cal.expected_impact))
-print("scope:", cal.scope.value_counts().to_dict())
-print("confidence by status:\n", cal.groupby("validation_status").confidence_level.describe()[["count", "min", "mean", "max"]])
-print("duration hours describe:\n", cal.dur_h.describe())
-print("channels_concerned values:", cal.channels_concerned.value_counts().to_dict())
-print("\nRamadan / Eid / Nov-Dec 2026 events:")
-mask = cal.category.isin(["Ramadan", "fête religieuse"]) | (cal.start_datetime >= "2026-10-15")
-print(cal.loc[mask, ["event_id", "title", "category", "start_datetime", "end_datetime", "validation_status", "confidence_level", "expected_impact", "channels_concerned"]].sort_values("start_datetime").to_string())
-print("\nproposé events:")
-print(cal.loc[cal.validation_status == "proposé", ["event_id", "title", "start_datetime", "category", "confidence_level"]].to_string())
-print("overlapping titles same day?", cal.duplicated(["title"]).sum())
+    counter = tx.loc[tx.channel.eq("GUICHET") & tx.tx_count.notna()]
+    counter_stats = counter.groupby(
+        ["bank_id", counter.ts.dt.day_of_week.rename("weekday"), counter.ts.dt.hour.rename("hour")],
+        observed=True).zero.agg(n_observed="size", zeros="sum")
+    counter_stats["zero_share"] = counter_stats.zeros / counter_stats.n_observed
 
-print("\n== DECLARED")
-print("range start", dec.start_datetime.min(), "->", dec.end_datetime.max())
-print("end<start:", (dec.end_datetime < dec.start_datetime).sum(), "| declared_at after start:", (dec.declared_at > dec.start_datetime).sum())
-print(pd.crosstab(dec.visibility, dec.validation_status, margins=True))
-print(pd.crosstab(dec.bank_id, dec.visibility))
-print("event_type:", dec.event_type.value_counts().to_dict())
-print("declared_impact:", dec.declared_impact.value_counts().to_dict())
-u = usr.set_index("user_id")
-dec["creator_bank"] = dec.created_by.map(u.bank_id)
-dec["creator_role"] = dec.created_by.map(u.role)
-print("created_by not in users:", (~dec.created_by.isin(usr.user_id)).sum(), "| creator bank != bank_id:", (dec.creator_bank != dec.bank_id).sum())
-print("creator role x visibility:\n", pd.crosstab(dec.creator_role, dec.visibility))
-dec["validator_role"] = dec.validated_by.map(u.role)
-dec["validator_bank"] = dec.validated_by.map(u.bank_id)
-print("validator role x visibility:\n", pd.crosstab(dec.validator_role.fillna("NONE"), dec.visibility))
-print("validator from other bank:", ((dec.validator_bank.notna()) & (dec.validator_bank != dec.bank_id)).sum())
-print("validated_at < declared_at:", (dec.validated_at < dec.declared_at).sum())
-print("events in Nov 2026+:")
-print(dec.loc[dec.end_datetime >= "2026-11-01", ["declared_event_id", "bank_id", "title", "start_datetime", "end_datetime", "visibility", "validation_status", "declared_impact", "channels_concerned"]].to_string())
-print("pending row:\n", dec.loc[dec.validation_status == "en_attente"].T.to_string())
-print("rejected rows:\n", dec.loc[dec.validation_status == "rejeté", ["declared_event_id", "bank_id", "title", "visibility", "validated_by"]].to_string())
+    by_hour = tx.groupby(["bank_id", "ts"], observed=True).tx_count
+    bank_hours = by_hour.agg(active_channels="size", observed_channels="count")
+    bank_hours["observed_total"] = by_hour.sum(min_count=1)
+    full = bank_hours.loc[bank_hours.active_channels.eq(bank_hours.observed_channels)].copy()
+    bank_ids = full.index.get_level_values("bank_id").astype("object")
+    full["nominal_capacity_tx_per_hour"] = bank_ids.map(launches.capacity_tx_per_hour)
+    full["nominal_capacity_ratio"] = full.observed_total / full.nominal_capacity_tx_per_hour
+    grouped = full.groupby(level="bank_id", observed=True)
+    capacity = grouped.agg(hours_complete=("observed_total", "size"), observed_max_tx_per_hour=("observed_total", "max"),
+                           capacity_tx_per_hour=("nominal_capacity_tx_per_hour", "first"),
+                           max_nominal_ratio=("nominal_capacity_ratio", "max"),
+                           hours_at_least_80_pct=("nominal_capacity_ratio", lambda ratio: ratio.ge(.8).sum()),
+                           hours_above_nominal=("nominal_capacity_ratio", lambda ratio: ratio.gt(1).sum()))
+    capacity["hours_incomplete"] = bank_hours.groupby(level="bank_id", observed=True).size() - capacity.hours_complete
+    top_bank_hours = full.reset_index().sort_values("observed_total", ascending=False).groupby(
+        "bank_id", observed=True).head(5).sort_values(["bank_id", "observed_total"], ascending=[True, False])
+    top_series_hours = (tx.loc[tx.tx_count.notna()].sort_values("tx_count", ascending=False)
+                        .groupby(SERIES, observed=True).head(5)
+                        .sort_values([*SERIES, "tx_count"], ascending=[True, True, False])
+                        [["bank_id", "channel", "ts", "tx_count", *LABEL_COLUMNS.values()]].reset_index(drop=True))
 
-print("\n== AUDIT LOG")
-print("range", aud.action_timestamp.min(), "->", aud.action_timestamp.max())
-print(pd.crosstab(aud.action, aud.entity_type))
-print("field_changed:", aud.field_changed.value_counts().to_dict())
-print("actions per field:\n", pd.crosstab(aud.action, aud.field_changed))
-print("actor not in users:", (~aud.actor_user_id.isin(usr.user_id)).sum())
-ids = set(cal.event_id) | set(dec.declared_event_id)
-print("entity_id not found:", (~aud.entity_id.isin(ids)).sum(), sorted(set(aud.entity_id) - ids)[:10])
-print("cal events without CREATE:", len(set(cal.event_id) - set(aud[aud.action == "CREATE"].entity_id)))
-print("dec events without CREATE:", len(set(dec.declared_event_id) - set(aud[aud.action == "CREATE"].entity_id)))
-print("sorted chronologically?", aud.action_timestamp.is_monotonic_increasing)
-print("sample non-create rows:\n", aud[aud.action != "CREATE"].head(12)[["entity_id", "action", "actor_user_id", "action_timestamp", "field_changed", "old_value", "new_value"]].to_string())
-# do final statuses in audit match files?
-last = aud[aud.field_changed == "validation_status"].sort_values("action_timestamp").groupby("entity_id").new_value.last()
-cur = pd.concat([cal.set_index("event_id").validation_status, dec.set_index("declared_event_id").validation_status])
-cmp = pd.DataFrame({"audit_last": last, "file": cur}).dropna()
-print("status mismatch audit vs file:", (cmp.audit_last != cmp.file).sum())
-print(cmp[cmp.audit_last != cmp.file].head(10))
+    label_rows = []
+    for kind, column in LABEL_COLUMNS.items():
+        subset = tx.loc[tx[column]]
+        observed = subset.tx_count.dropna()
+        label_rows.append({
+            "label_type": kind, "source_labels": int(labels.label_type.eq(kind).sum()),
+            "national_labels": int((labels.label_type.eq(kind) & labels.bank_id.isna()).sum()),
+            "labelled_series_hours": len(subset), "observed": len(observed),
+            "median_tx": observed.median(), "p95_tx": observed.quantile(.95),
+            "max_tx": observed.max(), "zero": int(observed.eq(0).sum()),
+        })
+    anomalies = pd.DataFrame(label_rows)
 
-print("\n== PEAK LABELS")
-print("range", lab.start_datetime.min(), "->", lab.end_datetime.max())
-lab["dur_h"] = (lab.end_datetime - lab.start_datetime).dt.total_seconds() / 3600 + 1
-print(pd.crosstab(lab.label_type, lab.bank_id.fillna("national"), margins=True))
-print("channel values:", lab.channel.value_counts().to_dict())
-print("duration by type:\n", lab.groupby("label_type").dur_h.describe()[["count", "min", "mean", "max"]])
-print("linked_event_id null by type:\n", lab.groupby("label_type").linked_event_id.apply(lambda s: s.isna().sum()))
-print("linked id prefix:", lab.linked_event_id.dropna().str[:3].value_counts().to_dict())
-print("linked id not found:", (~lab.linked_event_id.dropna().isin(ids)).sum())
-print(lab.loc[lab.label_type.isin(["maintenance", "incident_baisse", "pic_inexpliqué"])].sort_values("start_datetime").to_string())
+    missing = bank_hours.loc[bank_hours.observed_channels.lt(bank_hours.active_channels)].reset_index()
+    missing["run"] = missing.groupby("bank_id", observed=True).ts.diff().ne(pd.Timedelta(hours=1)).cumsum()
+    gap_runs = missing.groupby(["bank_id", "run"], observed=True).ts.agg(start="min", end="max", hours="size")
+    gaps = {
+        "bank_hours_with_gap": len(missing),
+        "all_active_channels_missing": int(missing.observed_channels.eq(0).sum()),
+        "runs": len(gap_runs),
+        "min_run_hours": int(gap_runs.hours.min()) if len(gap_runs) else 0,
+        "max_run_hours": int(gap_runs.hours.max()) if len(gap_runs) else 0,
+        "gap_series_hours_with_incident_or_maintenance": int((tx.is_gap & (tx.lbl_incident_baisse | tx.lbl_maintenance)).sum()),
+    }
+    correlations = tx[MEASURES].corr().rename_axis("measure")
+    return {"bank_channel": stats, "counter_zero": counter_stats, "capacity": capacity,
+            "top_bank_hours": top_bank_hours, "top_series_hours": top_series_hours,
+            "anomalies": anomalies, "gap_runs": gap_runs, "measure_correlations": correlations,
+            **aggregate_growth}, gaps
 
-print("\n== Null runs in transactions vs maintenance/incident labels")
-tx = pd.read_csv(DATA / "transactions_hourly_train.csv", usecols=["timestamp_hour", "bank_id", "channel", "tx_count"]).drop_duplicates(["timestamp_hour", "bank_id", "channel"])
-tx["ts"] = pd.to_datetime(tx.timestamp_hour, format="ISO8601")
-nul = tx[tx.tx_count.isna()]
-nb = nul.groupby(["bank_id", "ts"]).size().reset_index(name="nch")
-print("null hours per bank where ALL channels null:", nb.groupby("bank_id").nch.apply(lambda s: (s >= 4).mean()).round(2).to_dict())
-def covered(row, types):
-    m = lab[lab.label_type.isin(types) & (lab.start_datetime <= row.ts) & (lab.end_datetime >= row.ts) & (lab.bank_id.isna() | (lab.bank_id == row.bank_id))]
-    return len(m) > 0
-sample = nb.drop_duplicates(["bank_id"]).head(5)
-nb["in_label"] = nb.apply(lambda r: covered(r, ["maintenance", "incident_baisse"]), axis=1)
-print("null (bank,hour) covered by maintenance/incident label:", nb.in_label.mean().round(3), "of", len(nb))
-print("null hours by hour of day:", nb.ts.dt.hour.value_counts().sort_index().to_dict())
 
-print("\n== USERS")
-print(pd.crosstab(usr.role, usr.bank_id.fillna("—")))
+def plot_mix(stats, output):
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ModuleNotFoundError as exc:
+        if exc.name != "matplotlib":
+            raise
+        print("PNG indisponible. Les données du graphique sont disponibles en CSV.")
+        return
+    matrix = stats.mean_tx.unstack("channel")
+    fig, ax = plt.subplots(figsize=(8.6, 5), layout="constrained")
+    image = ax.imshow(matrix, aspect="auto", cmap="Blues")
+    for i in range(len(matrix.index)):
+        for j in range(len(matrix.columns)):
+            value = matrix.iat[i, j]
+            ax.text(j, i, f"{value:,.0f}".replace(",", " "), ha="center", va="center",
+                    color="white" if value > .5 * matrix.max().max() else "#152434")
+    ax.set(xticks=range(len(matrix.columns)), xticklabels=matrix.columns,
+           yticks=range(len(matrix.index)), yticklabels=matrix.index,
+           title="Volumes moyens observés par banque et canal")
+    fig.colorbar(image, ax=ax, label="Transactions par heure observée")
+    fig.savefig(output / "03_bank_channel.png", dpi=155)
+    plt.close(fig)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("raw_dir", nargs="?", default=RAW_DIR, type=Path)
+    parser.add_argument("--output-dir", type=Path)
+    args = parser.parse_args()
+    processed = args.raw_dir.parent / "processed"
+    output = args.output_dir or processed / "eda"
+    frame = pd.read_parquet(processed / "tx_clean.parquet")
+    banks, labels, calendar, declared, audit, users = (
+        pd.read_csv(args.raw_dir / f"{name}.csv", encoding="utf-8")
+        for name in ("banks", "peak_labels_train", "calendar_events", "declared_events", "event_audit_log", "users"))
+    tables, gaps = analyze_series(frame, banks, labels)
+    calendars = calendar.assign(duration_hours=(pd.to_datetime(calendar.end_datetime)
+                                                 - pd.to_datetime(calendar.start_datetime)).dt.total_seconds() / 3600)
+    tables.update({
+        "calendar_status": pd.crosstab(calendar.category, calendar.validation_status),
+        "calendar_scope": calendar.groupby("scope").size().rename("events").to_frame(),
+        "calendar_confidence_duration": calendars.groupby("validation_status")[["confidence_level", "duration_hours"]].agg(
+            ["count", "min", "median", "max"]),
+        "declared_status": pd.crosstab(declared.visibility, declared.validation_status),
+        "declared_event_types": declared.groupby("event_type").size().rename("events").to_frame(),
+        "labels_by_bank": pd.crosstab(labels.label_type, labels.bank_id.fillna("national")),
+        "audit_actions": pd.crosstab(audit.action, audit.entity_type),
+        "users_roles": pd.crosstab(users.role, users.bank_id.fillna("central")),
+    })
+    output.mkdir(parents=True, exist_ok=True)
+    for key, value in tables.items():
+        value.to_csv(output / f"03_{key}.csv", index=not isinstance(value.index, pd.RangeIndex))
+    (output / "03_feed_gaps.json").write_text(json.dumps(gaps, indent=2), encoding="utf-8")
+    plot_mix(tables["bank_channel"], output)
+    print(json.dumps(gaps, indent=2))
+    print(tables["capacity"].round(3).to_string())
+    print(tables["anomalies"].round(3).to_string())
+
+
+if __name__ == "__main__":
+    main()

@@ -8,8 +8,13 @@
 - [ ] Repo cloned, Python venv + `npm run dev` work on every laptop
 
 **M1 — ML**
-- [ ] ML-1 [P0] `clean.py` → `tx_clean.parquet` (392,352 rows, no dupes, no pre-launch rows)
-- [ ] ML-2 [P0] `predict.py` stub (baseline, final signature) — **by 13:00**
+- [x] ML-1 [P0] `clean.py` → `tx_clean.parquet` (392,352 rows, no dupes, no pre-launch rows)
+  - Verified with `python -m ml.clean` twice. Parquet SHA-256 matched, all seven CSVs and the dictionary retained their original hashes, and all four deduplicated source measures matched the Parquet exactly by key.
+  - `python -m pytest ml/tests -q` passed 15 tests covering the active grid, source gaps and zeros, invalid rows, inclusive label windows and national labels. The four EDA scripts completed and generated CSV/JSON reports and five PNGs. The event study produced identical outputs when all transaction values after the training cutoff were replaced.
+  - Results, assumptions, known limits and reproduction commands are in [the ML-1 data report](docs/model_card.md).
+- [x] ML-2 [P0] `predict.py` stub (baseline, final signature) — **by 13:00**
+  - `python -m pytest ml/tests -q` passed 27 tests. The Parquet smoke test returned 840 points for BNK_01 and 4,200 for all banks, with 4,185 using lag 168 h and 15 using lag 336 h. Replay ignored future volumes and returned 672 points before the BNK_02/MOBILE launch.
+  - The read-only SQLite smoke test matched all 840 BNK_01 Parquet points. See [the integration example](docs/model_card.md#ml-2--référence-saisonnière-et-contrat-dintégration) for the input and output contract and fallback policy.
 - [ ] ML-3 [P1] `features.py` + `events.py` (effect groups, status weights)
 - [ ] ML-4 [P1] `train.py` + `evaluate.py`, H168 first → `metrics.json`
 
