@@ -9,7 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from backend.app.config import ROOT, settings
-from backend.app.db import engine
+from backend.app import models  # noqa: F401  (registers every table on Base)
+from backend.app.db import Base, engine
 from backend.app.routers import admin, alerts, audit, auth, events, forecasts, history, meta, model
 from backend.app.timeutil import to_iso
 
@@ -18,6 +19,10 @@ app = FastAPI(
     description="DevFest Algiers 2026 — SATIM challenge. Synthetic data only. Forecasts are estimates, not certainties.",
     version="0.1.0",
 )
+
+# Creates only the tables that don't exist yet (e.g. forecast_explanations, added in BE-11) so an
+# existing app.db keeps working without a reseed. It never changes or empties an existing table.
+Base.metadata.create_all(engine)
 
 app.add_middleware(
     CORSMiddleware,

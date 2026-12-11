@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 
 from backend.app.codes import CHANNELS
 from backend.app.config import settings
-from backend.app.models import AlertRule, Bank, Event, ForecastPoint, ForecastRun, TransactionHourly as Tx, User
+from backend.app.models import (AlertRule, Bank, Event, ForecastExplanation, ForecastPoint, ForecastRun,
+                                TransactionHourly as Tx, User)
 from backend.app.services import audit
 from backend.app.timeutil import now, parse_iso, to_iso
 
@@ -130,40 +131,91 @@ def ml_model_name(as_of: datetime | None = None) -> str:
     return str(getattr(mp, "MODEL_VERSION", ML_STUB_MODEL))
 
 
-def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> list[dict] | None:
-    """Call ml.predict.forecast once per bank (so each bank only gets the events it may use).
-    Returns None when the ML is not available, so the caller falls back to the baseline."""
+EVENT_TIME_FIELDS = ("created_at", "updated_at", "validated_at")
+
+
+def _scenario_events(db: Session, bank_id: str) -> list[Event]:
+    """Events that only feed the "si approuvé" curve of bank X: its own pending declarations and the
+    calendar's `propose` events. Never another bank's pending event (it is not visible to bank X)."""
+    return list(db.scalars(select(Event).where(or_(
+        and_(Event.source == "calendar", Event.status == "propose"),
+        and_(Event.source == "declared", Event.status == "en_attente", Event.bank_id == bank_id),
+    ))))
+
+
+def _events_frame(events: list[Event], as_of: datetime, live: bool):
+    """Events as the DataFrame ml.predict expects.
+
+    ml.predict is point-in-time: it ignores an event whose created/updated/validated time is after the
+    forecast origin (no peeking at the future in backtests). In the app, a LIVE run (as_of = the AS_OF demo
+    clock) stands for "now", and everything stored in the database is known now - but events created in the
+    app carry the real wall-clock time, which is after the demo clock. So for a live run only, those times are
+    capped at as_of. Replay runs (earlier as_of) keep the real times, so they stay point-in-time."""
+    import pandas as pd
+
+    cap = to_iso(as_of)
+    rows = []
+    for e in events:
+        row = {c.name: getattr(e, c.name) for c in Event.__table__.columns}
+        if live:
+            for field in EVENT_TIME_FIELDS:
+                if row[field] and row[field] > cap:  # same fixed +01:00 format -> string order = time order
+                    row[field] = cap
+        rows.append(row)
+    return pd.DataFrame(rows, columns=[c.name for c in Event.__table__.columns])
+
+
+def _num(value) -> float | None:
+    import pandas as pd
+
+    return None if value is None or pd.isna(value) else float(value)
+
+
+def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> tuple[list[dict], list[dict]] | None:
+    """Call ml.predict.forecast (+ explain when available) once per bank, so each bank only gets the events it
+    may use (CLAUDE.md §7.5, §7.8). Returns (points, explanations), or None when the ML is not available,
+    so the caller falls back to the built-in baseline."""
     if settings.forecast_model == "baseline":
         return None
     try:
         import pandas as pd
-        from ml.predict import forecast
+        import ml.predict as mp
     except ImportError:
         log.info("ml.predict not available yet -> baseline")
         return None
+    live = as_of == parse_iso(settings.as_of)
     try:
         start = _h(as_of, -6 * WEEK)
         banks_df = pd.DataFrame([{c.name: getattr(b, c.name) for c in Bank.__table__.columns} for b in banks])
-        points = []
+        points, explanations = [], []
         for bank in banks:
             hist = pd.read_sql(select(Tx.ts, Tx.bank_id, Tx.channel, Tx.tx_count).where(
                 Tx.bank_id == bank.bank_id, Tx.ts > start, Tx.ts <= to_iso(as_of)), db.connection())
-            events = pd.DataFrame([{c.name: getattr(e, c.name) for c in Event.__table__.columns}
-                                   for e in _counting_events(db, bank.bank_id)])
-            out = forecast(history=hist, events=events, banks=banks_df, as_of=pd.Timestamp(as_of),
-                           bank_ids=[bank.bank_id], scenario_events=None)
+            events = _events_frame(_counting_events(db, bank.bank_id), as_of, live)
+            scenario = _scenario_events(db, bank.bank_id)
+            args = dict(history=hist, events=events, banks=banks_df, as_of=pd.Timestamp(as_of),
+                        bank_ids=[bank.bank_id],
+                        scenario_events=_events_frame(scenario, as_of, live) if scenario else None)
+            out = mp.forecast(**args)
             for r in out.to_dict("records"):
                 points.append({
                     "bank_id": r["bank_id"], "channel": r["channel"], "ts": to_iso(pd.Timestamp(r["ts"]).to_pydatetime()),
                     "lead": int(r["lead"]), "yhat": float(r["yhat"]), "lo": float(r["lo"]), "hi": float(r["hi"]),
-                    "baseline": None if pd.isna(r.get("baseline")) else float(r["baseline"]),
-                    "normal": None if pd.isna(r.get("normal")) else float(r["normal"]),
-                    "is_peak": bool(r.get("is_peak", False)),
-                    "scenario_yhat": None if pd.isna(r.get("scenario_yhat")) else float(r["scenario_yhat"]),
+                    "baseline": _num(r.get("baseline")), "normal": _num(r.get("normal")),
+                    "is_peak": bool(r.get("is_peak", False)), "scenario_yhat": _num(r.get("scenario_yhat")),
                 })
-        return points
+            if hasattr(mp, "explain"):
+                for x in mp.explain(**args):
+                    explanations.append({
+                        "bank_id": bank.bank_id, "event_id": x["event_id"], "title": x["title"], "status": x["status"],
+                        "effect_pct": float(x["effect_pct"]), "effect_lo_pct": _num(x.get("effect_lo_pct")),
+                        "effect_hi_pct": _num(x.get("effect_hi_pct")),
+                        "start": to_iso(pd.Timestamp(x["start"]).to_pydatetime()),
+                        "end": to_iso(pd.Timestamp(x["end"]).to_pydatetime()),
+                    })
+        return points, explanations
     except Exception:  # noqa: BLE001 — the demo must never break because of the model
-        log.exception("ml.predict.forecast failed -> baseline")
+        log.exception("ml.predict failed -> baseline")
         return None
 
 
@@ -195,10 +247,11 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
     banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
     rules = list(db.scalars(select(AlertRule)))
 
-    points = ml_forecast(db, banks, as_of)
-    model = ml_model_name(as_of)
-    if points is None:
-        points, model = baseline_forecast(db, banks, as_of, rules), BASELINE_MODEL
+    result = ml_forecast(db, banks, as_of)
+    if result is None:
+        points, explanations, model = baseline_forecast(db, banks, as_of, rules), [], BASELINE_MODEL
+    else:
+        (points, explanations), model = result, ml_model_name(as_of)
 
     run = ForecastRun(run_id=_next_run_id(db), as_of=to_iso(as_of), created_at=to_iso(now()),
                       created_by=user.user_id, bank_ids=",".join(bank_ids), model_version=model, scenario=False)
@@ -206,10 +259,13 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
     db.flush()
     if points:
         db.execute(insert(ForecastPoint), [{**p, "run_id": run.run_id} for p in points])
+    if explanations:
+        db.execute(insert(ForecastExplanation), [{**x, "run_id": run.run_id} for x in explanations])
     is_now = as_of == parse_iso(settings.as_of)
     run.alerts_created = alerts.generate_for_run(db, run) if is_now else []
     audit.record(db, entity_type="forecast", entity_id=run.run_id, action="FORECAST_RUN", actor_user_id=user.user_id,
                  comment=f"as_of={run.as_of} banks={run.bank_ids} model={model} points={len(points)} "
+                         f"explanations={len(explanations)} "
                          f"alerts={len(run.alerts_created)}")
     db.commit()
     return run
@@ -250,15 +306,36 @@ def observed(db: Session, bank_ids: list[str], channel: str, start: str, end: st
     return dict(db.execute(q).all())
 
 
+def read_explanations(db: Session, runs: dict[str, str]) -> list[dict]:
+    """Stored event effects of these runs (one bank per run). Each item says which bank it belongs to."""
+    if not runs:
+        return []
+    rows = db.scalars(select(ForecastExplanation).where(
+        or_(*[and_(ForecastExplanation.bank_id == b, ForecastExplanation.run_id == r) for b, r in runs.items()])
+    ).order_by(ForecastExplanation.start, ForecastExplanation.bank_id, ForecastExplanation.event_id))
+    return [{
+        "event_id": x.event_id, "bank_id": x.bank_id, "title": x.title, "status": x.status,
+        "effect_pct": round(x.effect_pct, 1),
+        "effect_lo_pct": None if x.effect_lo_pct is None else round(x.effect_lo_pct, 1),
+        "effect_hi_pct": None if x.effect_hi_pct is None else round(x.effect_hi_pct, 1),
+        "start": x.start, "end": x.end, "note": "Effet estimé, pas une certitude",
+    } for x in rows]
+
+
 def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, bank_label: str,
-                as_of: datetime) -> list[dict]:
-    """Sum the stored points over the selected banks/channels, per hour, up to `horizon` hours ahead."""
+                as_of: datetime, scenario: bool = True) -> list[dict]:
+    """Sum the stored points over the selected banks/channels, per hour, up to `horizon` hours ahead.
+    scenario=False leaves out the "si approuvé" curve (scenario_yhat = null)."""
     if not runs:
         return []
     q = (
         select(ForecastPoint.ts, ForecastPoint.lead,
                func.sum(ForecastPoint.yhat), func.sum(ForecastPoint.lo), func.sum(ForecastPoint.hi),
-               func.sum(ForecastPoint.baseline), func.sum(ForecastPoint.normal), func.sum(ForecastPoint.scenario_yhat))
+               func.sum(ForecastPoint.baseline), func.sum(ForecastPoint.normal),
+               # scenario of a total: series without pending events count with their normal forecast;
+               # null when no series of the total has a scenario at all
+               func.iif(func.count(ForecastPoint.scenario_yhat) > 0,
+                        func.sum(func.coalesce(ForecastPoint.scenario_yhat, ForecastPoint.yhat)), None))
         .where(or_(*[and_(ForecastPoint.bank_id == b, ForecastPoint.run_id == r) for b, r in runs.items()]),
                ForecastPoint.lead <= horizon)
         .group_by(ForecastPoint.ts, ForecastPoint.lead)
@@ -281,6 +358,6 @@ def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, b
             "normal": None if normal is None else round(normal, 1),
             "observed": obs.get(ts),
             "is_peak": is_peak(yhat, normal, rule),
-            "scenario_yhat": None if scen is None else round(scen, 1),
+            "scenario_yhat": None if scen is None or not scenario else round(scen, 1),
         })
     return out

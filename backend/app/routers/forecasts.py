@@ -46,7 +46,7 @@ def get_forecast(
     channel: Channel = "ALL",
     horizon: int = Query(168, ge=1, le=168, description="hours ahead"),
     as_of: str | None = Query(None, description="Default: AS_OF demo clock. Earlier = replay (observed filled)"),
-    scenario: bool = Query(False, description="Add the 'if approved' curve (scenario_yhat) — needs the real ML (BE-11)"),
+    scenario: bool = Query(False, description="Add the 'if approved' curve (scenario_yhat): own pending events + proposed calendar events"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ForecastOut:
@@ -61,8 +61,11 @@ def get_forecast(
         model=newest.model_version if newest else fc.BASELINE_MODEL,
         bank_id=label,
         channel=channel,
-        points=fc.read_points(db, runs, channel, horizon, label, origin),
-        explanations=[],  # forecast with vs without each event: needs ml.explain (ML-7 / BE-11)
+        points=fc.read_points(db, runs, channel, horizon, label, origin, scenario=scenario),
+        # forecast with vs without each event, per bank (ml.predict.explain), stored with the run.
+        # Pending / proposed events only appear when the scenario is asked for.
+        explanations=[x for x in fc.read_explanations(db, runs)
+                      if scenario or x["status"] not in ("en_attente", "propose")],
         capacity_tx_per_hour=capacity,
     )
 

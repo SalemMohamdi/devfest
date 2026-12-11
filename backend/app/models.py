@@ -168,6 +168,23 @@ class ForecastPoint(Base):
     scenario_yhat: Mapped[float | None] = mapped_column(Float)
 
 
+class ForecastExplanation(Base):
+    """BE-11: estimated effect of one event on one bank's run = forecast with vs without it (ml.predict.explain).
+    Stored with the run so the numbers on screen always match the run they came from."""
+    __tablename__ = "forecast_explanations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("forecast_runs.run_id"), index=True)
+    bank_id: Mapped[str] = mapped_column(String(10))
+    event_id: Mapped[str] = mapped_column(String(12))
+    title: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(15))
+    effect_pct: Mapped[float] = mapped_column(Float)
+    effect_lo_pct: Mapped[float | None] = mapped_column(Float)
+    effect_hi_pct: Mapped[float | None] = mapped_column(Float)
+    start: Mapped[str] = mapped_column(String(25))
+    end: Mapped[str] = mapped_column(String(25))
+
+
 class Alert(Base):
     __tablename__ = "alerts"
     alert_id: Mapped[str] = mapped_column(String(12), primary_key=True)
