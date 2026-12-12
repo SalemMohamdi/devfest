@@ -1,6 +1,7 @@
 // UpcomingEvents — compact list of the next events that may move volumes. Events overlapping a predicted
 // peak are flagged. The estimated effect comes from the forecast's explanations (never computed here).
 import { Badge, Group, Stack, Text } from "@mantine/core";
+import EmptyState from "./EmptyState.jsx";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
 import { linkedIds, overlaps, signedPct } from "../utils/ops.js";
 
@@ -9,9 +10,7 @@ const NOT_COUNTED = new Set(["en_attente", "propose"]);
 export default function UpcomingEvents({ events, categories = [], explanations = [], peaks = [], showBank = false, max = 6 }) {
   if (!events.length) {
     return (
-      <Text size="sm" c="dimmed">
-        {fr.ui.events.empty}
-      </Text>
+      <EmptyState icon="calendar" text={fr.ui.events.empty} action={{ to: "/declare", label: fr.ui.events.add }} />
     );
   }
   const catName = (code) => categories.find((c) => c.code === code)?.label_fr ?? fr.common.none;

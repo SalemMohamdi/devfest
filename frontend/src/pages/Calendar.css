@@ -1,29 +1,112 @@
-/* Calendar (FE-4): each event status gets its own LOOK, not only a colour (readable in black & white too).
-   confirmé = solid · estimé = solid, lighter · approuvé = solid · proposé = dashed outline
-   en attente = striped outline · rejeté = struck through, faded */
-.fc .ev-propose {
-  background: #fff !important;
-  border-style: dashed !important;
-  border-width: 2px !important;
+/* Calendar (FE-4). Every event is always visible in the grid (no "+ n more", no hover-only content).
+   Each status has its own LOOK, not only a colour, so it stays readable in black & white:
+     confirmé / approuvé = tinted chip + solid accent bar · estimé = paler chip + dotted bar
+     proposé = white chip, dashed outline · en attente = striped chip · rejeté = grey, struck through
+   The chip colours come from --ev-0/1/6/9 (set per status in Calendar.jsx), the rest from theme tokens. */
+
+/* ---------- FullCalendar frame, aligned with the Mantine theme ---------- */
+.tf-cal .fc {
+  --fc-border-color: var(--tf-line);
+  --fc-page-bg-color: var(--tf-surface);
+  --fc-neutral-bg-color: var(--tf-page);
+  --fc-today-bg-color: transparent;
+  --fc-now-indicator-color: var(--tf-brand);
+  --fc-event-border-color: transparent;
+  --fc-event-bg-color: transparent;
+  --fc-button-text-color: var(--tf-ink);
+  --fc-button-bg-color: var(--tf-surface);
+  --fc-button-border-color: var(--tf-line);
+  --fc-button-hover-bg-color: var(--tf-page);
+  --fc-button-hover-border-color: var(--tf-line);
+  --fc-button-active-bg-color: var(--tf-brand);
+  --fc-button-active-border-color: var(--tf-brand);
+  font-size: 13px;
 }
-.fc .ev-en_attente {
-  background-image: repeating-linear-gradient(
-    45deg,
-    rgba(255, 255, 255, 0.55) 0 6px,
-    rgba(255, 255, 255, 0) 6px 12px
-  ) !important;
-  border-width: 2px !important;
+.tf-cal .fc .fc-toolbar.fc-header-toolbar { margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
+.tf-cal .fc .fc-toolbar-title { font-size: 1.15rem; font-weight: 700; text-transform: capitalize; color: var(--tf-ink); }
+.tf-cal .fc .fc-button {
+  font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: var(--tf-radius-sm);
+  box-shadow: none; text-transform: none; transition: background-color var(--tf-motion-fast) ease;
 }
-.fc .ev-rejete {
-  opacity: 0.6;
-  text-decoration: line-through;
+.tf-cal .fc .fc-button:focus-visible { outline: 2px solid var(--tf-brand); outline-offset: 2px; box-shadow: none; }
+.tf-cal .fc .fc-button-primary:not(:disabled).fc-button-active,
+.tf-cal .fc .fc-button-primary:not(:disabled):active { color: #fff; }
+.tf-cal .fc .fc-button-primary:disabled { opacity: 0.45; }
+.tf-cal .fc .fc-button-group > .fc-button:not(:first-child) { margin-left: -1px; }
+
+/* table: rounded outer frame, quieter inner lines */
+.tf-cal .fc .fc-scrollgrid { border-radius: var(--tf-radius-md); overflow: hidden; }
+.tf-cal .fc .fc-col-header-cell { background: var(--tf-page); padding: 6px 0; }
+.tf-cal .fc .fc-col-header-cell-cushion {
+  font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tf-muted);
 }
-.fc .ev-confidentiel .fc-event-title::before {
-  content: "🔒 ";
+.tf-cal .fc a { color: inherit; text-decoration: none; }
+
+/* day cells: number as a small pill, today in brand red, weekend (Fri/Sat in Algeria) lightly tinted */
+.tf-cal .fc .fc-daygrid-day-frame { min-height: 96px; padding: 2px; }
+.tf-cal .fc .fc-daygrid-day-top { flex-direction: row; padding: 4px 4px 2px; }
+.tf-cal .fc .fc-daygrid-day-number {
+  font-size: 12px; font-weight: 600; color: var(--tf-ink); min-width: 24px; height: 24px; padding: 0 6px;
+  display: inline-grid; place-items: center; border-radius: var(--tf-radius-pill);
 }
-.fc .fc-event {
-  cursor: pointer;
+.tf-cal .fc .fc-day-today .fc-daygrid-day-number { background: var(--tf-brand); color: #fff; }
+.tf-cal .fc .fc-day-fri:not(.fc-col-header-cell),
+.tf-cal .fc .fc-day-sat:not(.fc-col-header-cell) { background: color-mix(in srgb, var(--tf-page) 70%, transparent); }
+.tf-cal .fc .fc-day-other .fc-daygrid-day-number { color: var(--tf-muted); opacity: 0.6; }
+.tf-cal .fc .fc-day-past .fc-daygrid-day-number { color: var(--tf-muted); }
+.tf-cal .fc .fc-day-today .fc-daygrid-day-number { color: #fff; opacity: 1; }
+.tf-cal .fc .fc-day-today .fc-daygrid-day-top { opacity: 1; } /* FullCalendar fades other-month days, today included */
+
+/* week view */
+.tf-cal .fc .fc-timegrid-slot { height: 2.2em; }
+.tf-cal .fc .fc-timegrid-slot-label-cushion,
+.tf-cal .fc .fc-timegrid-axis-cushion { font-size: 11px; color: var(--tf-muted); }
+.tf-cal .fc .fc-timegrid-now-indicator-line { border-width: 2px 0 0; }
+.tf-cal .fc .fc-timegrid-event-harness-inset .fc-timegrid-event { box-shadow: 0 0 0 1px var(--tf-surface); }
+
+/* ---------- event chips ---------- */
+.tf-cal .fc .fc-event { cursor: pointer; background: transparent; border: 0; box-shadow: none; }
+.tf-cal .fc .fc-daygrid-block-event { margin: 1px 3px 2px; }
+.tf-cal .fc .fc-event:focus-visible { outline: 2px solid var(--tf-brand); outline-offset: 1px; }
+
+.tf-ev {
+  --ev-bar: var(--ev-6);
+  display: flex; align-items: center; gap: 5px; min-width: 0; height: 100%;
+  padding: 2px 7px 2px 8px; border-radius: 6px;
+  background: var(--ev-1); color: var(--ev-9);
+  box-shadow: inset 3px 0 0 var(--ev-bar);
+  font-size: 12px; line-height: 1.35; font-weight: 550;
+  transition: transform var(--tf-motion-fast) ease, box-shadow var(--tf-motion-fast) ease;
 }
-.fc .fc-daygrid-event {
-  white-space: normal;
+.fc-event:hover .tf-ev { box-shadow: inset 3px 0 0 var(--ev-bar), 0 2px 6px rgba(16, 24, 40, 0.12); }
+.fc-timegrid-event .tf-ev { display: block; overflow: hidden; }
+.fc-timegrid-event .tf-ev > * { margin-right: 4px; }
+.tf-ev-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-timegrid-event .tf-ev-title { white-space: normal; }
+.tf-ev-time { font-variant-numeric: tabular-nums; font-weight: 700; opacity: 0.85; flex: none; }
+.tf-ev-bank {
+  flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; padding: 0 5px; border-radius: 4px;
+  background: rgba(255, 255, 255, 0.7); color: var(--ev-9);
 }
+.tf-ev-lock { flex: none; font-size: 11px; }
+/* one-day events sit in a narrow cell: time / bank on the first line, the title below (2 lines max) */
+.fc-daygrid-event.tf-short .tf-ev { flex-wrap: wrap; row-gap: 1px; }
+.fc-daygrid-event.tf-short .tf-ev-title {
+  order: 3; flex-basis: 100%; white-space: normal; text-overflow: clip;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+
+/* status looks */
+.tf-ev-estime { background: var(--ev-0); --ev-bar: var(--ev-6); box-shadow: inset 3px 0 0 transparent; border-left: 3px dotted var(--ev-6); }
+.fc-event:hover .tf-ev-estime { box-shadow: 0 2px 6px rgba(16, 24, 40, 0.12); }
+.tf-ev-propose { background: var(--tf-surface); box-shadow: inset 0 0 0 1.5px transparent; outline: 1.5px dashed var(--ev-6); outline-offset: -1.5px; }
+.fc-event:hover .tf-ev-propose { box-shadow: 0 2px 6px rgba(16, 24, 40, 0.12); }
+.tf-ev-en_attente {
+  background: repeating-linear-gradient(135deg, var(--ev-1) 0 6px, var(--ev-0) 6px 12px);
+}
+.tf-ev-rejete { background: var(--tf-page); color: var(--tf-muted); --ev-bar: var(--tf-line); text-decoration: line-through; opacity: 0.75; }
+
+/* ---------- legend (same chips as the grid) ---------- */
+.tf-cal-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.tf-cal-legend .tf-ev { height: auto; cursor: help; font-size: 11.5px; }
+.tf-cal-legend-label { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tf-muted); margin-right: 4px; }

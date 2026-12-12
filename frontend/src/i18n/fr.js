@@ -4,7 +4,7 @@
 
 export const fr = {
   app: {
-    name: "Transaction Forecast",
+    name: "PeakCast",
     tagline: "Prévision des volumes de paiement électronique",
     subtitle: "Prévision intelligente des volumes de paiement",
     demoClock: "Horloge de démonstration : l'heure « actuelle » de la plateforme (fin des données disponibles).",
@@ -90,6 +90,25 @@ export const fr = {
     ackTitle: "Prendre en compte l'alerte",
     ackPlaceholder: "Ex. : astreinte e-commerce prévenue, approvisionnement GAB vérifié…",
     count: (n) => `${n} alerte${n > 1 ? "s" : ""}`,
+    // compact card + details drawer
+    vsUsualShort: "vs habituel",
+    capacityShort: (pct) => `${pct} % de la capacité nominale`,
+    estimated: "Estimation",
+    openDetails: (id) => `Ouvrir le détail de l'alerte ${id}`,
+    details: "Détail de l'alerte",
+    scope: "Périmètre",
+    gap: "Écart prévu",
+    linkedNone: "Aucun événement déclaré ou calendaire lié à ce pic.",
+    showInCalendar: "Voir dans le calendrier",
+    showPeriod: "Voir la période dans le calendrier",
+    ackDone: "Alerte prise en compte",
+    ackHint: "Indiquez la vérification effectuée. Ce commentaire est conservé dans le journal d'audit.",
+    // calendar highlight banner
+    highlightEvent: (alertId, eventId) => `Événement ${eventId} mis en évidence depuis l'alerte ${alertId}.`,
+    highlightPeriod: (alertId) => `Période de l'alerte ${alertId} mise en évidence.`,
+    highlightMissing: "Cet événement n'apparaît pas avec les filtres actuels.",
+    clearHighlight: "Effacer la mise en évidence",
+    backToAlerts: "Retour aux alertes",
   },
 
   // Forecast & explainability
@@ -107,6 +126,7 @@ export const fr = {
     txPerHour: "tx/h",
     run: "Générer la prévision",
     running: "Calcul en cours…",
+    autoRefresh: "Mise à jour automatique : la prévision est recalculée dès qu'un événement est déclaré, modifié, approuvé ou rejeté, ou qu'une règle d'alerte change.",
     effect: (pct, lo, hi) => `Effet estimé : ${pct > 0 ? "+" : ""}${pct} % (fourchette ${lo > 0 ? "+" : ""}${lo} % à ${hi > 0 ? "+" : ""}${hi} %)`,
     effectsTitle: "Effet estimé des événements",
     estimateNote: "Estimation, pas une certitude.",
@@ -122,6 +142,8 @@ export const fr = {
     split: { train: "Entraînement", val: "Validation", test: "Test" },
     baselineName: "Référence naïve (même heure, semaine précédente)",
     modelName: "LightGBM",
+    catboostName: "Ensemble CatBoost (CatBoost + LightGBM quantiles, calibré)",
+    catboostNote: "Mesures de l'équipe sur octobre 2026 (modèles entraînés jusqu'au 30/09/2026). Le modèle LightGBM est mesuré sur juillet–octobre : les chiffres sont proches mais pas sur la même période. Pics : règle « prévision ≥ 1,35 × niveau habituel » ; l'application alerte à +30 % (réglable dans Administration).",
     selected: "Modèle retenu",
     mae: "Erreur moyenne (tx/h)",
     wape: "Erreur relative (WAPE)",
@@ -206,6 +228,55 @@ export const fr = {
     resultOrgOnly: "Votre événement est visible uniquement par votre banque.",
     errorEndBeforeStart: "La fin doit être après le début.",
     errorRequired: "Champ obligatoire",
+    subtitleBank: "Signalez un événement de votre banque qui peut faire varier les volumes. Le statut final est décidé par les règles de validation.",
+    subtitleCentral: "Ajoutez un événement au calendrier central, avec son statut et son niveau de confiance.",
+    sections: {
+      what: "L'événement",
+      whatHint: "Ce qui se passe, en quelques mots.",
+      when: "Quand et sur quels canaux",
+      whenHint: "Heure d'Alger (+01:00). Le calcul n'utilise que les canaux cochés.",
+      impact: "Impact attendu",
+      share: "Diffusion",
+      shareHint: "Qui peut voir l'événement, et qui doit le valider.",
+      status: "Statut dans le calendrier",
+      statusHint: "Un événement estimé compte selon son niveau de confiance ; un événement proposé reste un scénario.",
+    },
+    placeholders: {
+      title: "Ex. : Billetterie en ligne — finale de la Coupe d'Algérie",
+      category: "Choisir une catégorie",
+      description: "Contexte utile pour le valideur : public visé, communication prévue…",
+      source: "Ex. : note interne, partenaire, communiqué",
+    },
+    impactShort: {
+      faible: "Variation légère, peu visible sur le total.",
+      moyen: "Variation nette sur les canaux concernés.",
+      eleve: "Forte variation attendue : passe en général par une validation.",
+    },
+    period: "Période",
+    duration: (h) => `Durée : ${h} h${h >= 48 ? ` (${Math.round(h / 24)} jours)` : ""}`,
+    allChannels: "Tous les canaux",
+    clearChannels: "Aucun",
+    scopeHelp: "Ex. : national, Alger, Oran…",
+    summary: "Aperçu de la déclaration",
+    untitled: "Sans titre",
+    noPeriod: "Période à préciser",
+    noChannel: "Aucun canal choisi",
+    serverDecides: "Le statut final (publié, en attente, confidentiel) est fixé par le serveur selon les règles de validation. L'effet sur la prévision reste une estimation.",
+    serverDecided: "Décision appliquée par le serveur selon les règles de validation.",
+    completeFirst: "Complétez les champs obligatoires pour envoyer.",
+    nextTitle: "Et ensuite ?",
+    nextPending: [
+      "Un valideur examine l'événement et peut comparer la prévision avec et sans lui (« Si approuvé »).",
+      "S'il est approuvé, une nouvelle prévision est calculée pour votre banque.",
+      "S'il est rejeté, le motif est indiqué et l'événement n'entre pas dans la prévision.",
+    ],
+    nextPublished: [
+      "L'événement apparaît dans le calendrier selon sa diffusion.",
+      "Il sera pris en compte au prochain calcul de prévision.",
+      "Chaque modification reste tracée dans le journal d'audit.",
+    ],
+    seeInCalendar: "Voir dans le calendrier",
+    declareAnother: "Déclarer un autre événement",
   },
 
   validation: {
@@ -272,7 +343,8 @@ export const fr = {
     removeRule: "Supprimer",
     defaultRule: "Règle par défaut (toutes banques, tous canaux)",
     specificRuleHelp: "La règle la plus précise (banque + canal) s'applique en priorité.",
-    rerunHelp: "Les nouveaux seuils s'appliquent à la prochaine prévision.",
+    rerunHelp: "À l'enregistrement, la prévision et les alertes de toutes les banques sont recalculées automatiquement avec les nouveaux seuils.",
+    savedRerun: "Enregistré. La prévision et les alertes sont en cours de recalcul avec les nouveaux seuils.",
     alertsCreated: (n) => `${n} alerte${n > 1 ? "s" : ""} « Pic de volume attendu » créée${n > 1 ? "s" : ""} par cette prévision.`,
     maxImpactAuto: "Publication sans validation jusqu'à l'impact",
     never: "Jamais (toujours validé)",
@@ -296,7 +368,16 @@ export const fr = {
     },
   },
 
-  filters: { period: "Période", bank: "Banque", channel: "Canal", category: "Catégorie", status: "Statut", priority: "Priorité", all: "Tous", reset: "Réinitialiser" },
+  filters: {
+    period: "Période", bank: "Banque", channel: "Canal", category: "Catégorie", status: "Statut", priority: "Priorité", all: "Tous", reset: "Réinitialiser",
+    title: "Filtres", scope: "Périmètre", source: "Source", activeHint: (n) => `${n} filtre${n > 1 ? "s" : ""} actif${n > 1 ? "s" : ""}`,
+  },
+  calendarCount: (n) => `${n} événement${n > 1 ? "s" : ""} affiché${n > 1 ? "s" : ""}`,
+  pagination: {
+    label: "Pagination",
+    range: (from, to, total) => `${from}–${to} sur ${total}`,
+    controls: { first: "Première page", previous: "Page précédente", next: "Page suivante", last: "Dernière page" },
+  },
 
   nav: {
     dashboard: "Tableau de bord",
@@ -316,6 +397,7 @@ export const fr = {
 
   // Redesigned screens (dashboard, forecasts, banks, wall). Plain words for operations teams.
   ui: {
+    autoRefreshBadge: "Mise à jour automatique",
     range: { "24": "24 heures", "168": "7 jours" },
     rangeLabel: "Période",
     history: "Historique",
@@ -365,12 +447,16 @@ export const fr = {
       title: "Volumes de transactions : observé et prévu",
       peakTip: "Pic de volume attendu",
       peakShort: "Pic",
+      alertsLegend: "Alertes prévues",
+      alertsTip: (n) => `Alerte prévue : ${n} série${n > 1 ? "s" : ""} banque × canal au-dessus du seuil`,
       vsNormal: "vs habituel",
       events: "Événements",
       noData: "Aucune donnée pour cette sélection.",
     },
     model: {
       lightgbm: "Modèle LightGBM",
+      catboost: "Ensemble CatBoost",
+      catboostReplay: "Ensemble CatBoost (rejeu)",
       replay: "Modèle LightGBM (rejeu)",
       baseline: "Référence saisonnière",
       mock: "Données de démonstration",
@@ -392,6 +478,10 @@ export const fr = {
       day: "Jour",
       dayNote: "Vue par jour : volumes additionnés sur 24 h. La fourchette d'incertitude n'est pas additionnable, elle n'est affichée qu'à l'heure.",
       shortTerm: "Prévisions à court terme",
+      origin: "Date de la prévision",
+      originHour: "Heure",
+      originHelp: "Vide = maintenant (31/10/2026 23:00). Une date passée = mode rejeu : la prévision faite à ce moment-là, comparée à ce qui a été observé ensuite.",
+      replayBadge: "Mode rejeu",
       table: "Prévision jour par jour",
       date: "Jour",
       total: "Prévision",
@@ -399,6 +489,7 @@ export const fr = {
       gap: "Écart",
       peakHours: "Heures de pic",
       reliability: "Fiabilité du modèle (test sur juillet → octobre 2026)",
+      reliabilityOn: (start, end) => `Fiabilité du modèle (test du ${start} au ${end})`,
       reliabilityHelp: "Mesurée sur des mois que le modèle n'avait jamais vus, comparée à une référence simple (même heure la semaine précédente).",
       error: "Erreur moyenne (WAPE)",
       errorHelp: "Part du volume mal prévue en moyenne. Plus c'est bas, mieux c'est.",
@@ -429,7 +520,17 @@ export const fr = {
     },
   },
 
-  auth: { login: "Connexion", user: "Identifiant", password: "Mot de passe", demoAccounts: "Comptes de démonstration", error: "Identifiant ou mot de passe incorrect" },
+  auth: {
+    login: "Connexion", user: "Identifiant", password: "Mot de passe", demoAccounts: "Comptes de démonstration", error: "Identifiant ou mot de passe incorrect",
+    panelTitle: "Anticiper les volumes de paiement, banque par banque",
+    panelText: "Prévisions horaires par banque et par canal, toujours accompagnées de leur fourchette d'incertitude.",
+    panelPoints: [
+      "Horizons +1 h, +24 h et +7 jours",
+      "Événements déclarés et validés par des personnes",
+      "Alertes « Pic de volume attendu », prises en compte par un humain",
+    ],
+    panelArt: "Illustration : historique observé, puis prévision avec sa fourchette et un pic de volume attendu.",
+  },
 
   errors: {
     401: "Session expirée, veuillez vous reconnecter.",
@@ -437,9 +538,29 @@ export const fr = {
     404: "Élément introuvable.",
     422: "Données invalides.",
     network: "Serveur injoignable.",
+    pageErrorTitle: "Cette page n'a pas pu s'afficher",
+    pageErrorText: "Une erreur inattendue est survenue. Vos données ne sont pas modifiées.",
+    pageErrorRetry: "Réessayer",
+    pageErrorHome: "Retour au tableau de bord",
   },
+  // Sidebar groups and controls (Layout.jsx)
+  navGroups: { pilotage: "Pilotage", events: "Événements", supervision: "Supervision", admin: "Administration" },
+  sidebar: { shrink: "Réduire le menu", grow: "Agrandir le menu", menu: "Menu principal" },
 
-  common: { yes: "Oui", no: "Non", cancel: "Annuler", close: "Fermer", details: "Détails", history: "Historique", loading: "Chargement…", none: "—" },
+  common: { yes: "Oui", no: "Non", cancel: "Annuler", close: "Fermer", details: "Détails", history: "Historique", loading: "Chargement…", none: "—", noResult: "Aucun résultat" },
+
+  // Header bell pop-up. "Vu" only clears the red dot; acknowledging stays on the Alerts page.
+  notif: {
+    title: "Notifications",
+    subtitle: (n) => (n ? `${n} alerte${n > 1 ? "s" : ""} à prendre en compte` : "Rien à prendre en compte"),
+    ariaUnseen: (n) => `Notifications : ${n} nouvelle${n > 1 ? "s" : ""} alerte${n > 1 ? "s" : ""}`,
+    newCount: (n) => `${n} nouvelle${n > 1 ? "s" : ""}`,
+    fresh: "Nouvelle",
+    empty: "Aucune alerte en attente. Les nouveaux pics de volume attendus apparaîtront ici.",
+    ackHint: "La prise en compte se fait sur la page Alertes.",
+    seeAll: "Voir toutes les alertes",
+    more: (n) => `+ ${n} autre${n > 1 ? "s" : ""} alerte${n > 1 ? "s" : ""}`,
+  },
 };
 
 /** label("eventStatus", "en_attente") -> "En attente de validation". Falls back to the code itself (visible bug, easy to spot). */
@@ -487,7 +608,8 @@ export function num(n) {
 // Badge colors (Mantine color names) for statuses and priorities
 export const colors = {
   eventStatus: { confirme: "green", estime: "yellow", propose: "gray", en_attente: "orange", approuve: "teal", rejete: "red" },
-  priority: { haute: "red", moyenne: "orange", basse: "blue" },
-  alertStatus: { nouvelle: "red", prise_en_compte: "green", remplacee: "gray" },
+  // Alert priorities in the site palette: deep red > brand red > orange (CLAUDE.md §11).
+  priority: { haute: "satimDeep", moyenne: "satim", basse: "orange" },
+  alertStatus: { nouvelle: "satim", prise_en_compte: "green", remplacee: "gray" },
   impact: { faible: "gray", moyen: "yellow", eleve: "red" },
 };

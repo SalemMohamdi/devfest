@@ -4,21 +4,25 @@
 // The client never picks the final status: the server applies the validation rules (services/validation.py)
 // and we show what it decided ("Votre événement est en attente de validation…").
 // Dates: native datetime-local gives "2026-11-05T10:00" (no time zone); we add ":00+01:00" ourselves.
+//
+// Layout: numbered sections on the left, a live summary on the right (sticky on wide screens).
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Alert, Badge, Button, Card, Checkbox, Group, Radio, SegmentedControl, Select, Slider, Stack, Text, Textarea,
-  TextInput,
+  Alert, Badge, Button, Card, Chip, Grid, Group, Radio, Select, Slider, Stack, Text, Textarea, TextInput,
+  ThemeIcon,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
+import Icon from "../components/Icon.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 
 const CHANNELS = ["TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"];
 const IMPACTS = ["faible", "moyen", "eleve"];
 const VISIBILITIES = ["soumis_validation", "publie_immediatement", "organisation_uniquement"];
 const CALENDAR_STATUSES = ["confirme", "estime", "propose"];
+const IMPACT_COLOR = { faible: "gray", moyen: "orange", eleve: "satim" };
 // /meta has no "source" per category: the 7 bank categories are the ones mapped to the declared-uplift table.
 const isDeclaredCategory = (c) => c.effect_group === "declared_uplift";
 
@@ -39,12 +43,35 @@ const EMPTY = {
 
 const toIso = (local) => (local ? `${local.slice(0, 16)}:00+01:00` : ""); // "2026-11-05T10:00" -> "...+01:00"
 
+/** Duration between two datetime-local values, in whole hours (both read as +01:00, never the browser's zone). */
+function durationHours(start, end) {
+  if (!start || !end) return null;
+  const ms = Date.parse(toIso(end)) - Date.parse(toIso(start));
+  return ms > 0 ? Math.round(ms / 3_600_000) : null;
+}
+
 /** The French result sentence for what the server decided. */
 function resultMessage(event) {
   if (event.status === "en_attente") return { color: "orange", text: fr.eventForm.resultPending };
   if (event.visibility === "organisation_uniquement") return { color: "teal", text: fr.eventForm.resultOrgOnly };
   if (event.status === "propose") return { color: "gray", text: fr.eventStatusHelp.propose };
   return { color: "green", text: fr.eventForm.resultPublished };
+}
+
+/** One numbered block of the form. */
+function Section({ n, title, hint, children }) {
+  return (
+    <Card withBorder radius="lg" padding="lg" className="tf-form-section">
+      <Group gap="sm" mb="md" wrap="nowrap" align="flex-start">
+        <span className="tf-step-num">{n}</span>
+        <div>
+          <Text fw={700}>{title}</Text>
+          {hint && <Text size="xs" c="dimmed">{hint}</Text>}
+        </div>
+      </Group>
+      <Stack gap="md">{children}</Stack>
+    </Card>
+  );
 }
 
 export default function DeclareEvent() {
@@ -71,12 +98,23 @@ export default function DeclareEvent() {
         .map((c) => ({ value: c.code, label: c.label_fr })),
     [categories, isCentral],
   );
+  const categoryLabel = categoryOptions.find((c) => c.value === form.category)?.label;
 
   const set = (key) => (value) => {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
   const setText = (key) => (e) => set(key)(e.currentTarget.value);
+  const allChannels = form.channels.length === CHANNELS.length;
+
+  const hours = durationHours(form.start, form.end);
+  const checks = [
+    { ok: form.title.trim().length >= 3, text: fr.eventForm.fields.title },
+    { ok: Boolean(form.category), text: fr.eventForm.fields.category },
+    { ok: Boolean(form.start && form.end && hours), text: fr.eventForm.period },
+    { ok: form.channels.length > 0, text: fr.eventForm.fields.channels },
+  ];
+  const ready = checks.every((c) => c.ok);
 
   const validate = () => {
     const req = fr.eventForm.errorRequired;
@@ -122,188 +160,234 @@ export default function DeclareEvent() {
   // ---------- after submit: what the server decided ----------
   if (created) {
     const msg = resultMessage(created);
+    const pending = created.status === "en_attente";
     return (
       <Stack gap="md" maw={760}>
         <PageHeader title={fr.eventForm.title} />
-        <Alert color={msg.color} title={msg.text}>
-          <Stack gap={6}>
-            <Group gap="xs">
-              <Badge color={colors.eventStatus[created.status] ?? "gray"}>{label("eventStatus", created.status)}</Badge>
-              <Badge variant="outline" color="gray">
-                {label("visibility", created.visibility)}
-              </Badge>
-              <Text size="sm" c="dimmed">
-                {created.event_id}
-              </Text>
+        <Card withBorder radius="lg" padding="xl" className="tf-declare-done">
+          <Stack gap="md">
+            <Group gap="md" wrap="nowrap" align="flex-start">
+              <ThemeIcon size={48} radius="xl" color={msg.color} variant="light">
+                <Icon name={pending ? "clock" : "check"} size={26} />
+              </ThemeIcon>
+              <div>
+                <Text fw={750} fz="lg">{msg.text}</Text>
+                <Text size="sm" c="dimmed" mt={2}>{fr.eventForm.serverDecided}</Text>
+              </div>
             </Group>
-            <Text size="sm" fw={600}>
-              {created.title}
-            </Text>
-            <Text size="sm">{fmtPeriod(created.start, created.end)}</Text>
-            {created.rule_applied && (
-              <Text size="sm" c="dimmed">
-                {created.rule_applied}
-              </Text>
-            )}
+
+            <Card withBorder radius="md" padding="md" bg="var(--tf-page)">
+              <Stack gap={6}>
+                <Group gap="xs">
+                  <Badge color={colors.eventStatus[created.status] ?? "gray"}>{label("eventStatus", created.status)}</Badge>
+                  <Badge variant="outline" color="gray">{label("visibility", created.visibility)}</Badge>
+                  <Text size="xs" c="dimmed" className="tf-num">{created.event_id}</Text>
+                </Group>
+                <Text fw={650}>{created.title}</Text>
+                <Text size="sm">{fmtPeriod(created.start, created.end)}</Text>
+                {created.rule_applied && <Text size="sm" c="dimmed">{created.rule_applied}</Text>}
+              </Stack>
+            </Card>
+
+            <div>
+              <Text size="sm" fw={650} mb={6}>{fr.eventForm.nextTitle}</Text>
+              <Stack gap={4}>
+                {(pending ? fr.eventForm.nextPending : fr.eventForm.nextPublished).map((step) => (
+                  <Group key={step} gap="xs" wrap="nowrap" align="flex-start">
+                    <Icon name="check" size={16} color="var(--mantine-color-gray-5)" />
+                    <Text size="sm" c="dimmed">{step}</Text>
+                  </Group>
+                ))}
+              </Stack>
+            </div>
+
+            <Group>
+              <Button component={Link}
+                      to={`/calendar?focus=${encodeURIComponent(created.event_id)}&date=${encodeURIComponent(created.start)}`}
+                      leftSection={<Icon name="calendar" size={16} />}>
+                {fr.eventForm.seeInCalendar}
+              </Button>
+              <Button variant="light" leftSection={<Icon name="plus" size={16} />}
+                      onClick={() => { setCreated(null); setForm(EMPTY); setErrors({}); }}>
+                {fr.eventForm.declareAnother}
+              </Button>
+            </Group>
           </Stack>
-        </Alert>
-        <Group>
-          <Button component={Link} to="/calendar" variant="light">
-            {fr.nav.calendar}
-          </Button>
-          <Button
-            variant="subtle"
-            onClick={() => {
-              setCreated(null);
-              setForm(EMPTY);
-            }}
-          >
-            {fr.eventForm.title}
-          </Button>
-        </Group>
+        </Card>
       </Stack>
     );
   }
 
   // ---------- the form ----------
   return (
-    <Stack gap="md" maw={760}>
-      <PageHeader title={fr.eventForm.title} />
+    <Stack gap="md">
+      <PageHeader title={fr.eventForm.title} subtitle={isCentral ? fr.eventForm.subtitleCentral : fr.eventForm.subtitleBank} />
       {apiError && <Alert color="red">{apiError}</Alert>}
 
-      <Card withBorder radius="md" padding="lg" component="form" onSubmit={submit} noValidate>
-        <Stack gap="md">
-          <TextInput
-            label={fr.eventForm.fields.title}
-            withAsterisk
-            value={form.title}
-            onChange={setText("title")}
-            error={errors.title}
-            maxLength={200}
-          />
+      <Grid gutter="lg">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <form id="declare-form" onSubmit={submit} noValidate>
+            <Stack gap="md">
+              <Section n={1} title={fr.eventForm.sections.what} hint={fr.eventForm.sections.whatHint}>
+                <TextInput label={fr.eventForm.fields.title} withAsterisk value={form.title} onChange={setText("title")}
+                           error={errors.title} maxLength={200} placeholder={fr.eventForm.placeholders.title} />
+                <Select label={fr.eventForm.fields.category} withAsterisk searchable data={categoryOptions}
+                        value={form.category} onChange={set("category")} error={errors.category}
+                        placeholder={fr.eventForm.placeholders.category} nothingFoundMessage={fr.common.noResult} />
+                <Textarea label={fr.eventForm.fields.description} autosize minRows={2} maxRows={6}
+                          value={form.description} onChange={setText("description")} maxLength={2000}
+                          placeholder={fr.eventForm.placeholders.description} />
+              </Section>
 
-          <Select
-            label={fr.eventForm.fields.category}
-            withAsterisk
-            searchable
-            data={categoryOptions}
-            value={form.category}
-            onChange={set("category")}
-            error={errors.category}
-          />
+              <Section n={2} title={fr.eventForm.sections.when} hint={fr.eventForm.sections.whenHint}>
+                <Group grow align="flex-start">
+                  <TextInput type="datetime-local" label={fr.eventForm.fields.start} withAsterisk value={form.start}
+                             onChange={setText("start")} error={errors.start} />
+                  <TextInput type="datetime-local" label={fr.eventForm.fields.end} withAsterisk value={form.end}
+                             onChange={setText("end")} error={errors.end} />
+                </Group>
+                {hours && <Text size="xs" c="dimmed" mt={-8}>{fr.eventForm.duration(hours)}</Text>}
 
-          <Group grow align="flex-start">
-            <TextInput
-              type="datetime-local"
-              label={fr.eventForm.fields.start}
-              withAsterisk
-              value={form.start}
-              onChange={setText("start")}
-              error={errors.start}
-            />
-            <TextInput
-              type="datetime-local"
-              label={fr.eventForm.fields.end}
-              withAsterisk
-              value={form.end}
-              onChange={setText("end")}
-              error={errors.end}
-            />
-          </Group>
-
-          <Checkbox.Group
-            label={fr.eventForm.fields.channels}
-            withAsterisk
-            value={form.channels}
-            onChange={set("channels")}
-            error={errors.channels}
-          >
-            <Group mt={6}>
-              {CHANNELS.map((c) => (
-                <Checkbox key={c} value={c} label={label("channels", c)} />
-              ))}
-            </Group>
-          </Checkbox.Group>
-
-          <div>
-            <Text size="sm" fw={500} mb={4}>
-              {fr.eventForm.fields.impact}
-            </Text>
-            <SegmentedControl
-              value={form.impact}
-              onChange={set("impact")}
-              data={IMPACTS.map((i) => ({ value: i, label: label("impact", i) }))}
-            />
-            <Text size="xs" c="dimmed" mt={4}>
-              {fr.impactHelp}
-            </Text>
-          </div>
-
-          {isCentral ? (
-            <>
-              <Select
-                label={fr.eventForm.fields.status}
-                allowDeselect={false}
-                value={form.status}
-                onChange={set("status")}
-                data={CALENDAR_STATUSES.map((s) => ({ value: s, label: label("eventStatus", s) }))}
-                description={fr.eventStatusHelp[form.status]}
-              />
-              {form.status === "estime" && (
                 <div>
-                  <Text size="sm" fw={500}>
-                    {fr.eventForm.fields.confidence} : {Math.round(form.confidence * 100)} %
-                  </Text>
-                  <Slider
-                    min={0.1}
-                    max={1}
-                    step={0.05}
-                    value={form.confidence}
-                    onChange={set("confidence")}
-                    label={(v) => `${Math.round(v * 100)} %`}
-                    mt={6}
-                  />
+                  <Group justify="space-between" mb={6}>
+                    <Text size="sm" fw={500}>
+                      {fr.eventForm.fields.channels} <Text span c="red">*</Text>
+                    </Text>
+                    <Button variant="subtle" size="compact-xs"
+                            onClick={() => set("channels")(allChannels ? [] : CHANNELS)}>
+                      {allChannels ? fr.eventForm.clearChannels : fr.eventForm.allChannels}
+                    </Button>
+                  </Group>
+                  <Chip.Group multiple value={form.channels} onChange={set("channels")}>
+                    <Group gap="xs">
+                      {CHANNELS.map((c) => (
+                        <Chip key={c} value={c} color="satim" variant="outline" radius="md">
+                          {label("channels", c)}
+                        </Chip>
+                      ))}
+                    </Group>
+                  </Chip.Group>
+                  {errors.channels && <Text size="xs" c="red" mt={4}>{errors.channels}</Text>}
                 </div>
-              )}
-            </>
-          ) : (
-            <Radio.Group label={fr.eventForm.fields.visibility} value={form.visibility} onChange={set("visibility")}>
-              <Stack gap="sm" mt={6}>
-                {VISIBILITIES.map((v) => (
-                  <Radio
-                    key={v}
-                    value={v}
-                    label={label("visibility", v)}
-                    description={fr.visibilityHelp[v]}
-                  />
-                ))}
-              </Stack>
-            </Radio.Group>
-          )}
 
-          <TextInput label={fr.eventForm.fields.scope} value={form.scope} onChange={setText("scope")} maxLength={120} />
-          <Textarea
-            label={fr.eventForm.fields.description}
-            autosize
-            minRows={2}
-            value={form.description}
-            onChange={setText("description")}
-            maxLength={2000}
-          />
-          <TextInput
-            label={fr.eventForm.fields.source_comment}
-            value={form.source_comment}
-            onChange={setText("source_comment")}
-            maxLength={1000}
-          />
+                <TextInput label={fr.eventForm.fields.scope} value={form.scope} onChange={setText("scope")} maxLength={120}
+                           description={fr.eventForm.scopeHelp} />
+              </Section>
 
-          <Group justify="flex-end">
-            <Button type="submit" loading={saving}>
+              <Section n={3} title={fr.eventForm.sections.impact} hint={fr.impactHelp}>
+                <Radio.Group value={form.impact} onChange={set("impact")} aria-label={fr.eventForm.fields.impact}>
+                  <Grid gutter="sm">
+                    {IMPACTS.map((i) => (
+                      <Grid.Col key={i} span={{ base: 12, sm: 4 }}>
+                        <Radio.Card value={i} radius="md" className="tf-choice" data-tone={IMPACT_COLOR[i]}>
+                          <Group gap="sm" wrap="nowrap" align="flex-start">
+                            <Radio.Indicator color="satim" />
+                            <div>
+                              <Text fw={650} size="sm">{label("impact", i)}</Text>
+                              <Text size="xs" c="dimmed">{fr.eventForm.impactShort[i]}</Text>
+                            </div>
+                          </Group>
+                        </Radio.Card>
+                      </Grid.Col>
+                    ))}
+                  </Grid>
+                </Radio.Group>
+              </Section>
+
+              <Section n={4} title={isCentral ? fr.eventForm.sections.status : fr.eventForm.sections.share}
+                       hint={isCentral ? fr.eventForm.sections.statusHint : fr.eventForm.sections.shareHint}>
+                {isCentral ? (
+                  <>
+                    <Select label={fr.eventForm.fields.status} allowDeselect={false} value={form.status}
+                            onChange={set("status")} description={fr.eventStatusHelp[form.status]}
+                            data={CALENDAR_STATUSES.map((s) => ({ value: s, label: label("eventStatus", s) }))} />
+                    {form.status === "estime" && (
+                      <div>
+                        <Text size="sm" fw={500}>
+                          {fr.eventForm.fields.confidence} : {Math.round(form.confidence * 100)} %
+                        </Text>
+                        <Slider min={0.1} max={1} step={0.05} value={form.confidence} onChange={set("confidence")}
+                                label={(v) => `${Math.round(v * 100)} %`} mt={6} color="satim" />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <Radio.Group value={form.visibility} onChange={set("visibility")} aria-label={fr.eventForm.fields.visibility}>
+                    <Stack gap="sm">
+                      {VISIBILITIES.map((v) => (
+                        <Radio.Card key={v} value={v} radius="md" className="tf-choice">
+                          <Group gap="sm" wrap="nowrap" align="flex-start">
+                            <Radio.Indicator color="satim" />
+                            <div>
+                              <Text fw={650} size="sm">{label("visibility", v)}</Text>
+                              <Text size="xs" c="dimmed">{fr.visibilityHelp[v]}</Text>
+                            </div>
+                          </Group>
+                        </Radio.Card>
+                      ))}
+                    </Stack>
+                  </Radio.Group>
+                )}
+                <TextInput label={fr.eventForm.fields.source_comment} value={form.source_comment}
+                           onChange={setText("source_comment")} maxLength={1000}
+                           placeholder={fr.eventForm.placeholders.source} />
+              </Section>
+            </Stack>
+          </form>
+        </Grid.Col>
+
+        {/* ---------- live summary ---------- */}
+        <Grid.Col span={{ base: 12, lg: 4 }}>
+          <Card withBorder radius="lg" padding="lg" className="tf-declare-summary">
+            <Text size="xs" fw={700} c="dimmed" tt="uppercase" lts=".08em">{fr.eventForm.summary}</Text>
+            <Text fw={750} fz="lg" mt={6} c={form.title.trim() ? undefined : "dimmed"} lineClamp={3}>
+              {form.title.trim() || fr.eventForm.untitled}
+            </Text>
+            {categoryLabel && <Text size="sm" c="dimmed">{categoryLabel}</Text>}
+
+            <Stack gap={8} mt="md">
+              <Group gap="xs" wrap="nowrap">
+                <Icon name="clock" size={16} color="var(--tf-muted)" />
+                <Text size="sm">
+                  {form.start && form.end && hours ? fmtPeriod(toIso(form.start), toIso(form.end)) : fr.eventForm.noPeriod}
+                </Text>
+              </Group>
+              <Group gap={6}>
+                {form.channels.length
+                  ? form.channels.map((c) => <Badge key={c} variant="light" color="gray">{label("channelsShort", c)}</Badge>)
+                  : <Text size="sm" c="dimmed">{fr.eventForm.noChannel}</Text>}
+              </Group>
+              <Group gap={6}>
+                <Badge color={IMPACT_COLOR[form.impact]} variant="light">
+                  {fr.eventForm.fields.impact} : {label("impact", form.impact)}
+                </Badge>
+                {isCentral
+                  ? <Badge color={colors.eventStatus[form.status] ?? "gray"} variant="outline">{label("eventStatus", form.status)}</Badge>
+                  : <Badge color="gray" variant="outline">{label("visibility", form.visibility)}</Badge>}
+              </Group>
+            </Stack>
+
+            <Stack gap={4} mt="lg" className="tf-checklist">
+              {checks.map((c) => (
+                <Group key={c.text} gap={6} wrap="nowrap" data-ok={c.ok || undefined}>
+                  <span className="tf-check-dot" />
+                  <Text size="xs" c={c.ok ? undefined : "dimmed"}>{c.text}</Text>
+                </Group>
+              ))}
+            </Stack>
+
+            <Alert variant="light" color="gray" mt="md" p="xs" icon={<Icon name="info" size={16} />}>
+              <Text size="xs">{fr.eventForm.serverDecides}</Text>
+            </Alert>
+
+            <Button type="submit" form="declare-form" fullWidth mt="md" size="md" loading={saving}
+                    disabled={!ready} rightSection={<Icon name="check" size={16} />}>
               {fr.eventForm.submit}
             </Button>
-          </Group>
-        </Stack>
-      </Card>
+            {!ready && <Text size="xs" c="dimmed" ta="center" mt={6}>{fr.eventForm.completeFirst}</Text>}
+          </Card>
+        </Grid.Col>
+      </Grid>
     </Stack>
   );
 }

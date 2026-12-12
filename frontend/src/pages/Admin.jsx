@@ -54,7 +54,6 @@ function Feedback({ action }) {
 function AlertRulesTab() {
   const [rules, setRules] = useState(null);
   const save = useAction();
-  const rerun = useAction();
 
   useEffect(() => {
     api.getAlertRules().then(setRules).catch((e) => save.run(() => Promise.reject(e)));
@@ -154,22 +153,14 @@ function AlertRulesTab() {
         <Button
           loading={save.busy}
           onClick={async () => {
-            const out = await save.run(() => api.putAlertRules(rules));
+            const out = await save.run(() => api.putAlertRules(rules), fr.admin.savedRerun);
             if (out) setRules(out);
           }}
         >
           {fr.admin.save}
         </Button>
-        <Button
-          variant="light"
-          loading={rerun.busy}
-          onClick={() => rerun.run(() => api.runForecast({}), (out) => fr.admin.alertsCreated(out?.alerts_created ?? 0))}
-        >
-          {fr.forecast.run}
-        </Button>
       </Group>
       <Feedback action={save} />
-      <Feedback action={rerun} />
     </Stack>
   );
 }

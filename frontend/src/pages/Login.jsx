@@ -7,14 +7,15 @@
 // Otherwise the button fills in the id and moves the cursor to the password field.
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert, Badge, Button, Center, Divider, Group, Paper, PasswordInput, SimpleGrid, Stack, Text, TextInput, Title,
+  Alert, Badge, Button, Divider, Group, Paper, PasswordInput, SimpleGrid, Stack, Text, TextInput, Title,
 } from "@mantine/core";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, USE_MOCK } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { fr, label } from "../i18n/fr.js";
 import { MENU } from "../routes.js";
-import { BrandMark } from "../components/Layout.jsx";
+import Icon from "../components/Icon.jsx";
+import { PeakCastLogo } from "../components/Logo.jsx";
 
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || "";
 const ROLE_COLOR = { central_admin: "satim", bank_admin: "gray", bank_user: "gray" };
@@ -30,6 +31,51 @@ function pickDemoAccounts(accounts) {
       .filter(Boolean),
   }));
   return { central, perBank };
+}
+
+/** Left panel (large screens only): what the platform does, on the brand gradient, with a small SVG drawing.
+ *  Decorative motion only (line drawing + one pulsing peak), off for prefers-reduced-motion. No 3D, ~2 KB. */
+function LoginPanel() {
+  return (
+    <aside className="tf-login-panel">
+      <Group gap="sm" wrap="nowrap">
+        <PeakCastLogo height={34} color="#fff" peak="#fff" title={fr.app.name} />
+      </Group>
+
+      <Stack gap="lg">
+        <Title order={1} c="white" fz={30} lh={1.2} maw={420}>
+          {fr.auth.panelTitle}
+        </Title>
+        <Text component="p" m={0} maw={420}>
+          {fr.auth.panelText}
+        </Text>
+        <svg className="tf-login-art" viewBox="0 0 460 170" role="img" aria-label={fr.auth.panelArt}>
+          <path d="M250 96 L280 80 L310 88 L340 52 L370 70 L400 40 L430 64 L460 58 L460 118 L430 120 L400 96 L370 116 L340 104 L310 128 L280 118 L250 120 Z"
+                fill="rgba(255,255,255,0.16)" className="tf-fade" />
+          <line x1="250" y1="10" x2="250" y2="160" stroke="rgba(255,255,255,0.5)" strokeDasharray="4 4" />
+          <path className="tf-draw" d="M0 120 L30 104 L60 116 L90 84 L120 100 L150 76 L180 98 L210 90 L250 108"
+                fill="none" stroke="#fff" strokeWidth="2.5" strokeLinejoin="round" />
+          <path className="tf-fade" d="M250 108 L280 99 L310 108 L340 78 L370 93 L400 68 L430 92 L460 88"
+                fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="2.5" strokeDasharray="7 5" strokeLinejoin="round" />
+          <circle className="tf-pulse" cx="400" cy="68" r="6" fill="#fff" />
+        </svg>
+        <Stack gap={8}>
+          {fr.auth.panelPoints.map((t) => (
+            <Group key={t} gap={10} wrap="nowrap">
+              <Icon name="check" size={16} />
+              <Text size="sm" c="white">
+                {t}
+              </Text>
+            </Group>
+          ))}
+        </Stack>
+      </Stack>
+
+      <Text size="xs" c="white" opacity={0.85}>
+        {fr.app.syntheticData}
+      </Text>
+    </aside>
+  );
 }
 
 function DemoButton({ account, onPick, busy }) {
@@ -105,16 +151,15 @@ export default function Login() {
   };
 
   return (
-    <Center mih="100vh" className="tf-main" p="md" style={{ borderTop: "4px solid var(--mantine-color-satim-6)" }}>
-      <Paper withBorder p="xl" radius="sm" w={560} maw="100%">
+    <div className="tf-login">
+      <LoginPanel />
+      <main className="tf-login-form">
+      <Paper withBorder p="xl" radius="md" w={560} maw="100%" shadow="sm" className="tf-page-enter">
         <Stack>
           <Group gap="sm" wrap="nowrap">
-            <BrandMark size={44} />
             <div>
-              <Title order={3} c="satim.7">
-                {fr.app.name}
-              </Title>
-              <Text size="sm" c="dimmed">
+              <PeakCastLogo height={40} title={fr.app.name} />
+              <Text size="sm" c="dimmed" mt={6}>
                 {fr.app.subtitle}
               </Text>
             </div>
@@ -180,6 +225,7 @@ export default function Login() {
           </Text>
         </Stack>
       </Paper>
-    </Center>
+      </main>
+    </div>
   );
 }

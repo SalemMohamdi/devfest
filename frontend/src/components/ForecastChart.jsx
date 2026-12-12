@@ -1,14 +1,16 @@
 // ForecastChart — the centrepiece: observed history flowing into the forecast, for one series (bank × channel).
 //   - dark line          : observed volume (null = feed gap -> the line breaks, it is never drawn as 0)
-//   - red line + band    : forecast inside its 80 % uncertainty band (an estimate, never a certainty)
+//   - blue line + band   : forecast inside its 80 % uncertainty band (an estimate, never a certainty)
 //   - grey dashed line   : usual level for that hour of the week
 //   - tinted zone        : everything right of "Maintenant" is a prediction
 //   - red dots           : hours flagged "Pic de volume attendu"; the highest one is labelled
+//                          (alertDots: every hour where at least one bank x channel series of the total reaches
+//                           the alert rule, legend "Alertes prévues", as on the Model page's replay chart)
 //   - shaded areas       : events in the window, coloured by status
 // Daily mode sums each day (no band: quantiles cannot be added).
 // Timestamps stay "…+01:00" strings: the x axis is a category axis, never the browser's local time.
 import { useMemo } from "react";
-import { Paper, Stack, Text, useMantineTheme } from "@mantine/core";
+import { Paper, Stack, Text, useComputedColorScheme, useMantineTheme } from "@mantine/core";
 import {
   Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
@@ -37,6 +39,8 @@ function hourlyRows(history, points) {
     r.hi = p.hi;
     r.normal = p.normal;
     r.peak = p.is_peak;
+    r.alerts = p.alert_series ?? (p.is_peak ? 1 : 0);
+    r.alertY = r.alerts > 0 ? p.yhat : null;
     r.scenario = p.scenario_yhat ?? null;
     if (p.observed != null) r.observed = p.observed; // replay mode
   }
@@ -70,7 +74,7 @@ function dailyRows(history, points) {
     .map((d) => ({ ...d, observed: !d.gap && d.obsHours === 24 ? d.obsSum : null, peak: d.peakHours > 0 }));
 }
 
-function ChartTooltip({ active, payload, events, daily }) {
+function ChartTooltip({ active, payload, events, daily, alertDots }) {
   if (!active || !payload?.length) return null;
   const r = payload[0].payload;
   const evs = daily ? [] : events.filter((e) => overlaps(hourOf(e.start), hourOf(e.end), r.ts, r.ts)).slice(0, 3);
@@ -81,11 +85,17 @@ function ChartTooltip({ active, payload, events, daily }) {
         <Text size="xs" fw={600}>
           {daily ? fmtDateTime(r.ts).slice(0, 10) : fmtDateTime(r.ts)}
         </Text>
-        {r.peak && (
-          <Text size="xs" fw={700} c="satim.7">
-            {daily ? `${fr.ui.chart.peakTip} · ${r.peakHours} h` : fr.ui.chart.peakTip}
-          </Text>
-        )}
+        {alertDots && !daily
+          ? r.alerts > 0 && (
+              <Text size="xs" fw={700} c="satim.7">
+                {fr.ui.chart.alertsTip(r.alerts)}
+              </Text>
+            )
+          : r.peak && (
+              <Text size="xs" fw={700} c="satim.7">
+                {daily ? `${fr.ui.chart.peakTip} · ${r.peakHours} h` : fr.ui.chart.peakTip}
+              </Text>
+            )}
         {r.observed != null && (
           <Text size="xs">
             {fr.forecast.observed} : <b>{tx(r.observed)}</b>
@@ -121,8 +131,14 @@ function ChartTooltip({ active, payload, events, daily }) {
   );
 }
 
-export default function ForecastChart({ history, forecast, events = [], hours = 168, daily = false, height = 360 }) {
+export default function ForecastChart({ history, forecast, events = [], hours = 168, daily = false, height = 360,
+                                        alertDots = false }) {
   const theme = useMantineTheme();
+  // Axis, grid and observed-line colors follow the color scheme (the wall screen is dark).
+  const dark = useComputedColorScheme("light") === "dark";
+  const ink = dark ? brand.wallText : brand.ink;
+  const axis = dark ? brand.wallMuted : brand.muted;
+  const grid = dark ? brand.wallLine : brand.line;
   const points = useMemo(() => (forecast?.points ?? []).filter((p) => p.lead <= hours), [forecast, hours]);
   const rows = useMemo(() => (daily ? dailyRows(history, points) : hourlyRows(history, points)), [daily, history, points]);
   const hasScenario = !daily && rows.some((r) => r.scenario != null);
@@ -145,33 +161,40 @@ export default function ForecastChart({ history, forecast, events = [], hours = 
   const tickFmt = daily || !shortRange ? ddmm : (ts) => (ts.slice(11, 13) === "00" ? ddmm(ts) : hhmm(ts));
 
   // The highest flagged peak gets a label, so the next big peak is visible without hovering.
-  const top = rows.filter((r) => r.peak && r.yhat != null).sort((a, b) => b.yhat - a.yhat)[0];
+  const showAlerts = alertDots && !daily;
+  const top = showAlerts ? null : rows.filter((r) => r.peak && r.yhat != null).sort((a, b) => b.yhat - a.yhat)[0];
+  const alertDot = ({ cx, cy, payload, index }) =>
+    payload.alertY == null || cx == null || cy == null ? (
+      <g key={index} />
+    ) : (
+      <circle key={index} cx={cx} cy={cy} r={4} fill={brand.peak} stroke="white" strokeWidth={1.5} />
+    );
 
   const statusColor = (s) => theme.colors[colors.eventStatus[s] ?? "gray"][4];
   const peakDot = ({ cx, cy, payload, index }) =>
     !payload.peak || cx == null || cy == null ? (
       <g key={index} />
     ) : (
-      <circle key={index} cx={cx} cy={cy} r={4} fill={brand.red} stroke="white" strokeWidth={1.5} />
+      <circle key={index} cx={cx} cy={cy} r={4} fill={brand.peak} stroke="white" strokeWidth={1.5} />
     );
 
   return (
     <ResponsiveContainer width="100%" height={height}>
       <ComposedChart data={rows} margin={{ top: 26, right: 16, bottom: 0, left: 4 }}>
-        <CartesianGrid stroke={brand.line} vertical={false} />
+        <CartesianGrid stroke={grid} vertical={false} />
         <XAxis dataKey="ts" ticks={ticks} tickFormatter={tickFmt} interval="preserveStartEnd" minTickGap={16}
-               fontSize={11} stroke={brand.muted} />
-        <YAxis tickFormatter={(v) => tx(v)} width={64} fontSize={11} stroke={brand.muted} />
-        <Tooltip content={<ChartTooltip events={events} daily={daily} />} />
+               fontSize={11} stroke={axis} />
+        <YAxis tickFormatter={(v) => tx(v)} width={64} fontSize={11} stroke={axis} />
+        <Tooltip content={<ChartTooltip events={events} daily={daily} alertDots={alertDots} />} />
         <Legend verticalAlign="bottom" height={28} iconSize={10} wrapperStyle={{ fontSize: 12 }} />
 
         {firstForecast && (
           <ReferenceArea x1={firstForecast} x2={last} fill={brand.forecastZone} stroke="none" ifOverflow="hidden"
-                         label={{ value: fr.ui.forecastZone, position: "insideTopRight", fontSize: 11, fill: brand.red }} />
+                         label={{ value: fr.ui.forecastZone, position: "insideTopRight", fontSize: 11, fill: brand.forecast }} />
         )}
         {firstForecast && first < firstForecast && (
           <ReferenceArea x1={first} x2={firstForecast} fill="transparent" stroke="none" ifOverflow="hidden"
-                         label={{ value: fr.ui.history, position: "insideTopLeft", fontSize: 11, fill: brand.muted }} />
+                         label={{ value: fr.ui.history, position: "insideTopLeft", fontSize: 11, fill: axis }} />
         )}
 
         {!daily &&
@@ -186,8 +209,8 @@ export default function ForecastChart({ history, forecast, events = [], hours = 
           })}
 
         {asOf && asOf >= first && asOf <= last && (
-          <ReferenceLine x={asOf} stroke={brand.ink} strokeDasharray="4 3"
-                         label={{ value: fr.ui.now, position: "top", fontSize: 11, fill: brand.ink }} />
+          <ReferenceLine x={asOf} stroke={ink} strokeDasharray="4 3"
+                         label={{ value: fr.ui.now, position: "top", fontSize: 11, fill: ink }} />
         )}
 
         {!daily && (
@@ -196,19 +219,23 @@ export default function ForecastChart({ history, forecast, events = [], hours = 
         )}
         <Line dataKey="normal" name={fr.forecast.normal} stroke={theme.colors.gray[5]} strokeDasharray="5 4" dot={false}
               strokeWidth={1} isAnimationActive={false} />
-        <Line dataKey="observed" name={fr.forecast.observed} stroke={brand.ink} dot={daily ? { r: 2 } : false}
+        <Line dataKey="observed" name={fr.forecast.observed} stroke={ink} dot={daily ? { r: 2 } : false}
               strokeWidth={1.6} connectNulls={false} isAnimationActive={false} />
         {hasScenario && (
           <Line dataKey="scenario" name={fr.forecast.scenario} stroke={theme.colors.orange[6]} strokeDasharray="6 3"
                 dot={false} strokeWidth={1.5} isAnimationActive={false} />
         )}
-        <Line dataKey="yhat" name={fr.forecast.forecast} stroke={brand.red} dot={peakDot} activeDot={{ r: 4 }}
-              strokeWidth={2} isAnimationActive={false} />
+        <Line dataKey="yhat" name={fr.forecast.forecast} stroke={brand.forecast} dot={showAlerts ? false : peakDot}
+              activeDot={{ r: 4 }} strokeWidth={2} isAnimationActive={false} />
+        {showAlerts && (
+          <Line dataKey="alertY" name={fr.ui.chart.alertsLegend} stroke={brand.peak} strokeOpacity={0} legendType="circle"
+                dot={alertDot} activeDot={false} connectNulls={false} isAnimationActive={false} />
+        )}
 
         {top && (
-          <ReferenceDot x={top.ts} y={top.yhat} r={6} fill={brand.red} stroke="white" strokeWidth={2}
+          <ReferenceDot x={top.ts} y={top.yhat} r={6} fill={brand.peak} stroke="white" strokeWidth={2}
                         label={{ value: `${fr.ui.chart.peakShort} ${signedPct(pctChange(top.yhat, top.normal))}`, position: "top",
-                                 fontSize: 11, fontWeight: 700, fill: brand.red }} />
+                                 fontSize: 11, fontWeight: 700, fill: brand.peak }} />
         )}
       </ComposedChart>
     </ResponsiveContainer>

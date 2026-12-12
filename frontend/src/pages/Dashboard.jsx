@@ -4,9 +4,11 @@
 // Every number comes from the API (history, forecasts, alerts, events). Bank roles only ever get their own
 // bank: the server applies the scope. The central admin can pick a bank or "Tous" (consolidated total).
 import { useEffect, useMemo, useState } from "react";
+import EmptyState from "../components/EmptyState.jsx";
+import FilterBar, { FilterSelect } from "../components/FilterBar.jsx";
 import { Link } from "react-router-dom";
 import {
-  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text, Tooltip,
+  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, SimpleGrid, Stack, Switch, Text, Tooltip,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -80,13 +82,19 @@ export default function Dashboard() {
   const [scenario, setScenario] = useState(false);
   const [category, setCategory] = useState(null); // event category filter (null = all)
   const [metrics, setMetrics] = useState(null);
-  const [running, setRunning] = useState(false);
-  const [runError, setRunError] = useState(null);
 
   const { meta, banks, history, forecast, alerts, events, loading, error, reload } = useOperationalData({
     bankId, channel, hours, scenario,
   });
   const asOf = meta?.as_of;
+
+  // The server recomputes the forecast after every event / rule change. When the user comes back to this
+  // tab (e.g. after approving an event in another tab), fetch it again so the screen is never left stale.
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === "visible" && reload();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [reload]);
 
   // Model quality on the held-out test months (GET /model/metrics). Optional: the line is hidden if missing.
   useEffect(() => {
@@ -123,19 +131,6 @@ export default function Dashboard() {
   );
   const eventsById = useMemo(() => Object.fromEntries((events ?? []).map((e) => [e.event_id, e])), [events]);
 
-  const runForecast = async () => {
-    setRunning(true);
-    setRunError(null);
-    try {
-      await api.runForecast(isCentral && bankId !== "ALL" ? { bank_id: bankId } : {});
-      reload();
-    } catch (err) {
-      setRunError(err.message);
-    } finally {
-      setRunning(false);
-    }
-  };
-
   const scopeLabel = isCentral ? (bankId === "ALL" ? fr.filters.all : bankId) : user.bank_id;
   const first = loading && !forecast;
 
@@ -145,30 +140,27 @@ export default function Dashboard() {
         title={fr.nav.dashboard}
         subtitle={`${fr.filters.bank} : ${scopeLabel} · ${label("channels", channel)}${asOf ? ` · ${fr.app.asOf} ${fmtDateTime(asOf)}` : ""}`}
       >
-        {isCentral && (
-          <Select
-            size="xs" w={150} label={fr.filters.bank} value={bankId} allowDeselect={false}
-            data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]}
-            onChange={setBankId}
-          />
-        )}
-        <Select
-          size="xs" w={170} label={fr.filters.channel} value={channel} allowDeselect={false}
-          data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))}
-          onChange={setChannel}
-        />
-        <Select
-          size="xs" w={190} label={fr.filters.category} value={category} clearable placeholder={fr.filters.all}
-          data={(meta?.categories ?? []).map((c) => ({ value: c.code, label: c.label_fr }))}
-          onChange={setCategory}
-        />
-        <Button size="xs" variant="default" onClick={runForecast} loading={running} disabled={!meta}
-                leftSection={<Icon name="activity" size={14} />}>
-          {fr.forecast.run}
-        </Button>
+        <Tooltip label={fr.forecast.autoRefresh} multiline w={320} withArrow>
+          <Badge variant="light" color="green" leftSection={<Icon name="activity" size={12} />}>
+            {fr.ui.autoRefreshBadge}
+          </Badge>
+        </Tooltip>
       </PageHeader>
 
-      {(error || runError) && <Alert color="red">{error || runError}</Alert>}
+      <FilterBar title={fr.filters.scope}
+                 active={(isCentral && bankId !== "ALL" ? 1 : 0) + (channel !== "ALL" ? 1 : 0) + (category ? 1 : 0)}
+                 onReset={() => { if (isCentral) setBankId("ALL"); setChannel("ALL"); setCategory(null); }}>
+        {isCentral && (
+          <FilterSelect label={fr.filters.bank} value={bankId} clearable={false} allowDeselect={false} onChange={setBankId}
+                        data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]} />
+        )}
+        <FilterSelect label={fr.filters.channel} value={channel} clearable={false} allowDeselect={false} onChange={setChannel}
+                      data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))} />
+        <FilterSelect label={fr.filters.category} value={category} onChange={setCategory}
+                      data={(meta?.categories ?? []).map((c) => ({ value: c.code, label: c.label_fr }))} />
+      </FilterBar>
+
+      {error && <Alert color="red">{error}</Alert>}
 
       {/* ---- the four key figures ---- */}
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
@@ -340,9 +332,7 @@ export default function Dashboard() {
               </Button>
             </Group>
             {toHandle.length === 0 ? (
-              <Text size="sm" c="dimmed">
-                {fr.ui.alertsPanel.empty}
-              </Text>
+              <EmptyState icon="bell" tone="ok" text={fr.ui.alertsPanel.empty} />
             ) : (
               <Stack gap={0}>
                 {toHandle.slice(0, 4).map((a) => (

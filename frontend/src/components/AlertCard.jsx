@@ -1,84 +1,78 @@
-// AlertCard — one "Pic de volume attendu" alert (owner: M4). Reused by M3 on the Dashboard (compact mode).
+// AlertCard — one "Pic de volume attendu" alert as a compact, clickable card (owner: M4).
+// The card answers three questions at a glance: how big (+50 %), where (bank · channel), when (date + hours).
+// Everything else (reason, suggested check, linked events, acknowledgement) lives in AlertDetail, opened on click.
 // Props:
-//   alert   : alert object from GET /api/alerts (ARCHITECTURE.md §7.4)
-//   onAck   : optional (alert) => void. Shows the "Prendre en compte" button when the alert is "nouvelle".
-//   compact : optional boolean. Hides the action/footer for small panels.
-import { Badge, Button, Card, Group, Stack, Text } from "@mantine/core";
-import { colors, fmtDateTime, fmtPeriod, fr, label } from "../i18n/fr.js";
+//   alert    : alert object from GET /api/alerts (ARCHITECTURE.md §7.4)
+//   onOpen   : (alert) => void, called on click / Enter / Space
+//   selected : optional boolean, outlines the card whose details are open
+import { Badge, Group, Text, UnstyledButton } from "@mantine/core";
+import { colors, fr, label } from "../i18n/fr.js";
+import { signedPct } from "../utils/ops.js";
+import Icon from "./Icon.jsx";
 
-export default function AlertCard({ alert, onAck, compact = false }) {
-  const a = alert;
+const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const hh = (iso) => `${iso.slice(11, 13)}h`;
+
+/** "05/11 · 10h–22h" (same day) or "05/11 10h → 06/11 02h". String slicing only: never the browser's timezone. */
+export function shortPeriod(start, end) {
+  if (!end || end === start) return `${ddmm(start)} · ${hh(start)}`; // one-hour alert (+1 h horizon)
+  if (start.slice(0, 10) === end.slice(0, 10)) return `${ddmm(start)} · ${hh(start)}–${hh(end ?? start)}`;
+  return `${ddmm(start)} ${hh(start)} → ${ddmm(end)} ${hh(end)}`;
+}
+
+export default function AlertCard({ alert: a, onOpen, selected = false }) {
+  const color = colors.priority[a.priority];
   const where = a.channel ? label("channelsShort", a.channel) : fr.alert.bankTotal;
-  const faded = a.status === "remplacee";
+  const linked = a.linked_event_ids?.length ?? 0;
 
   return (
-    <Card withBorder radius="md" padding="md" opacity={faded ? 0.6 : 1}
-          style={{ borderLeft: `5px solid var(--mantine-color-${colors.priority[a.priority]}-6)` }}>
-      <Stack gap={6}>
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <div>
-            <Text fw={700}>{fr.alert.title}</Text>
-            <Text size="sm" c="dimmed">
-              {a.bank_id} · {where} · {fmtPeriod(a.start, a.end)}
-            </Text>
-          </div>
-          <Group gap={6} wrap="nowrap">
-            <Badge color={colors.priority[a.priority]} variant="filled">
-              {fr.alert.priority[a.priority]}
-            </Badge>
-            <Badge variant="light" color="gray">
-              {label("horizons", a.horizon)}
-            </Badge>
-            <Badge variant="dot" color={colors.alertStatus[a.status]}>
-              {fr.alert.status[a.status]}
-            </Badge>
-          </Group>
-        </Group>
-
-        <Text size="sm">
-          <b>{fr.alert.reason} :</b> {a.reason}
+    <UnstyledButton className="tf-alert-card" data-priority={a.priority} data-status={a.status}
+                    data-selected={selected || undefined} onClick={() => onOpen?.(a)}
+                    aria-label={fr.alert.openDetails(a.alert_id)} aria-haspopup="dialog"
+                    style={{ "--tf-alert-color": `var(--mantine-color-${color}-6)` }}>
+      <div className="tf-alert-gap">
+        <Text fz={22} fw={750} lh={1} className="tf-num" c={`${color}.7`}>
+          {signedPct(a.pct_vs_normal)}
         </Text>
+        <Text fz={11} c="dimmed" mt={4}>
+          {fr.alert.vsUsualShort}
+        </Text>
+      </div>
 
-        {a.capacity_pct != null && (
-          <Text size="sm" c="orange.8">
-            {fr.alert.capacity(a.capacity_pct)}
-          </Text>
-        )}
+      <div className="tf-alert-body">
+        <Text fw={650} size="sm" truncate>
+          {fr.alert.title}
+        </Text>
+        <Text size="xs" c="dimmed" truncate mt={2}>
+          {a.bank_id} · {where}
+        </Text>
+        <Group gap={6} mt={8} wrap="wrap">
+          <Badge size="sm" variant="light" color="gray" leftSection={<Icon name="clock" size={12} />} className="tf-num">
+            {shortPeriod(a.start, a.end)}
+          </Badge>
+          <Badge size="sm" variant="light" color={color}>
+            {fr.alert.priority[a.priority]}
+          </Badge>
+          <Badge size="sm" variant="dot" color={colors.alertStatus[a.status]}>
+            {fr.alert.status[a.status]}
+          </Badge>
+          <Badge size="sm" variant="outline" color="gray">
+            {label("horizons", a.horizon)}
+          </Badge>
+          {linked > 0 && (
+            <Badge size="sm" variant="light" color="teal" leftSection={<Icon name="calendar" size={12} />}>
+              {linked}
+            </Badge>
+          )}
+          {a.capacity_pct != null && (
+            <Badge size="sm" variant="light" color="orange" className="tf-num">
+              {fr.alert.capacityShort(a.capacity_pct)}
+            </Badge>
+          )}
+        </Group>
+      </div>
 
-        {a.linked_event_ids?.length > 0 && (
-          <Group gap={4}>
-            <Text size="xs" c="dimmed">{fr.alert.linkedEvents} :</Text>
-            {a.linked_event_ids.map((id) => (
-              <Badge key={id} size="xs" variant="outline">{id}</Badge>
-            ))}
-          </Group>
-        )}
-
-        {!compact && (
-          <>
-            <Text size="sm">
-              <b>{fr.alert.suggestedAction} :</b> {a.suggested_action}
-            </Text>
-
-            {a.status === "prise_en_compte" && (
-              <Text size="xs" c="green.8">
-                {fr.alert.ackedBy} {a.ack_by} · {fmtDateTime(a.ack_at)} — « {a.ack_comment} »
-              </Text>
-            )}
-
-            <Group justify="space-between" mt={4}>
-              <Text size="xs" c="dimmed" fs="italic">
-                {fr.alert.humanDecision} {fr.forecast.estimateNote}
-              </Text>
-              {onAck && a.status === "nouvelle" && (
-                <Button size="xs" variant="light" onClick={() => onAck(a)}>
-                  {fr.alert.ack}
-                </Button>
-              )}
-            </Group>
-          </>
-        )}
-      </Stack>
-    </Card>
+      <Icon name="chevronRight" size={18} color="var(--tf-muted)" style={{ alignSelf: "center" }} />
+    </UnstyledButton>
   );
 }

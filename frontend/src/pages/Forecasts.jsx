@@ -4,17 +4,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, Select, SimpleGrid, Stack, Table, Text, Tooltip,
+  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, SimpleGrid, Stack, Table, Text, Tooltip,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
+import FilterBar, { FilterSelect, FilterText } from "../components/FilterBar.jsx";
 import Icon from "../components/Icon.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import useOperationalData from "../hooks/useOperationalData.js";
 import { fmtDateTime, fr, label } from "../i18n/fr.js";
 import { dailyTotals, forecastWindow, modelName, pctChange, signedPct, tx } from "../utils/ops.js";
+import { fromDateInput } from "../utils/time.js";
 import { CHANNELS } from "./Dashboard.jsx";
+
+// Earliest forecast origin offered: the models need several weeks of history before it (data start 01/01/2025).
+const MIN_ORIGIN = "2025-03-01";
+const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0"));
 
 const SHORT = [
   { horizon: "1h", lead: 1 },
@@ -167,8 +173,14 @@ export default function Forecasts() {
   const [daily, setDaily] = useState(false);
   const [metrics, setMetrics] = useState(null);
   const [metricsError, setMetricsError] = useState(null);
+  // Forecast origin: empty = now (demo clock). A past date + hour = replay mode (forecast made at that moment,
+  // compared with what was observed next). Built as "…+01:00" text, never from the browser's clock.
+  const [originDate, setOriginDate] = useState("");
+  const [originHour, setOriginHour] = useState("23");
+  const asOf = originDate ? fromDateInput(originDate, `${originHour}:00`) : null;
 
-  const { banks, history, forecast, events, loading, error } = useOperationalData({ bankId, channel, hours });
+  const { meta, banks, history, forecast, events, loading, error } = useOperationalData({ bankId, channel, hours, asOf });
+  const maxDate = meta?.as_of?.slice(0, 10);
 
   useEffect(() => {
     api.getModelMetrics().then(setMetrics).catch((err) => setMetricsError(err.message));
@@ -188,15 +200,27 @@ export default function Forecasts() {
 
   return (
     <Stack gap="md">
-      <PageHeader title={fr.nav.forecasts} subtitle={P.subtitle}>
+      <PageHeader title={fr.nav.forecasts} subtitle={P.subtitle} />
+
+      <FilterBar title={fr.filters.scope}
+                 active={(isCentral && bankId !== "ALL" ? 1 : 0) + (channel !== "ALL" ? 1 : 0) + (originDate ? 1 : 0)}
+                 onReset={() => { if (isCentral) setBankId("ALL"); setChannel("ALL"); setOriginDate(""); }}
+                 actions={asOf && <Badge color="orange" variant="light">{P.replayBadge}</Badge>}>
         {isCentral && (
-          <Select size="xs" w={150} label={fr.filters.bank} value={bankId} allowDeselect={false}
-                  data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]}
-                  onChange={setBankId} />
+          <FilterSelect label={fr.filters.bank} value={bankId} clearable={false} allowDeselect={false} onChange={setBankId}
+                        data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]} />
         )}
-        <Select size="xs" w={170} label={fr.filters.channel} value={channel} allowDeselect={false}
-                data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))} onChange={setChannel} />
-      </PageHeader>
+        <FilterSelect label={fr.filters.channel} value={channel} clearable={false} allowDeselect={false} onChange={setChannel}
+                      data={CHANNELS.map((c) => ({ value: c, label: label("channels", c) }))} />
+        <FilterText type="date" label={P.origin} value={originDate} min={MIN_ORIGIN} max={maxDate}
+                    title={P.originHelp} onChange={(e) => setOriginDate(e.currentTarget.value)} />
+        <FilterSelect label={P.originHour} value={originHour} clearable={false} allowDeselect={false}
+                      disabled={!originDate} onChange={setOriginHour}
+                      data={HOURS.map((h) => ({ value: h, label: `${h}:00` }))} />
+      </FilterBar>
+      <Text size="xs" c="dimmed" mt={-8}>
+        {P.originHelp}
+      </Text>
 
       {error && <Alert color="red">{error}</Alert>}
 
@@ -226,7 +250,8 @@ export default function Forecasts() {
           </Group>
         </Group>
         {forecast ? (
-          <ForecastChart history={history} forecast={forecast} events={shownEvents} hours={hours} daily={daily} height={380} />
+          <ForecastChart history={history} forecast={forecast} events={shownEvents} hours={hours} daily={daily} height={380}
+                         alertDots={Boolean(asOf)} />
         ) : (
           <Group justify="center" h={380}>
             <Loader />
@@ -283,7 +308,11 @@ export default function Forecasts() {
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 6 }}>
           <Card h="100%">
-            <Text className="tf-card-title">{P.reliability}</Text>
+            <Text className="tf-card-title">
+              {metrics?.split?.test
+                ? P.reliabilityOn(...metrics.split.test.map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`))
+                : P.reliability}
+            </Text>
             <Text size="xs" c="dimmed" mb="xs">
               {P.reliabilityHelp}
             </Text>

@@ -21,6 +21,11 @@ const PATHS = {
   clock: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18",
   info: "M12 11v6M12 7v.5M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18",
   external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+  chevronLeft: "M15 6l-6 6 6 6",
+  filter: "M4 5h16l-6 7.5V18l-4 2v-7.5z",
+  search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-4-4",
+  reset: "M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4",
+  chevronRight: "M9 6l6 6-6 6",
 };
 
 export default function Icon({ name, size = 18, stroke = 1.8, color = "currentColor", style }) {

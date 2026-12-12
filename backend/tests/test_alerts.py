@@ -159,3 +159,35 @@ def test_alert_rules_admin_and_runs_create_alerts():
 def test_replay_run_makes_no_alerts():
     r = client.post("/api/forecasts/run", json={"as_of": "2026-10-10T23:00:00+01:00"}, headers=auth(B01)).json()
     assert r["alerts_created"] == 0
+
+
+# ---------- ML-11 calibrated trigger ----------
+CALIBRATED = [1.10 / 1.30] * 168  # what ml.predict.peak_margins gives for a +10 % trigger
+
+
+def test_calibrated_margin_announces_a_possible_peak_with_low_priority():
+    pts = week({30: 1150.0})
+    for p in pts:
+        if p["channel"] == "TPE" and p["lead"] == 30:
+            p["hi"] = 1480.0
+    assert build_alerts(pts, BANK, [DEFAULT], []) == []  # +15 % is under the plain +30 % rule
+    made = build_alerts(pts, BANK, [DEFAULT], [], CALIBRATED)
+    assert len(made) == 1
+    a = made[0]
+    assert a["title"] == "Pic de volume attendu" and a["priority"] == "basse" and a["channel"] == "TPE"
+    assert "haut de la fourchette 1 480 tx/h (+48 %)" in a["reason"] and "pic possible" in a["reason"]
+
+
+def test_calibrated_margin_keeps_the_usual_text_and_priority_above_the_rule():
+    made = build_alerts(week({30: 1400.0}), BANK, [DEFAULT], [], CALIBRATED)
+    assert len(made) == 1 and made[0]["priority"] == "moyenne" and "pic possible" not in made[0]["reason"]
+
+
+def test_margin_of_one_is_the_plain_rule():
+    assert build_alerts(week({30: 1150.0}), BANK, [DEFAULT], [], [1.0] * 168) == []
+
+
+def test_baseline_runs_never_get_a_margin():
+    from backend.app.services.forecasting import BASELINE_MODEL, peak_margins
+    assert peak_margins(BASELINE_MODEL, "2026-10-31T23:00:00+01:00") == [1.0] * 168
+    assert peak_margins(None, "2026-10-31T23:00:00+01:00") == [1.0] * 168

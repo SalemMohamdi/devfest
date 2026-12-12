@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transaction Forecast · Présentation jury · DevFest Algiers 2026</title>
+<!--
+  Jury deck — self-contained (no CDN, works offline).
+  Keys: → / Espace / PageSuiv = suivant · ← = précédent · Début/Fin · N = notes orateur · F = plein écran
+  Notes are editable in the notes panel (saved in this browser). Print (Ctrl+P) gives one slide per page.
+  Figures come from the jury brief (main @ 3dc6340, preparing-integration @ d256900). Schematic curves carry no values.
+-->
+<style>
+  :root {
+    --red: #c8102e;        /* brand red — forecast, headline figures */
+    --deep: #910a21;       /* deep red — key numbers */
+    --tint: #fdedef;       /* light red surface */
+    --band: rgba(200, 16, 46, 0.14); /* 80 % uncertainty band */
+    --ink: #1f2328;        /* charcoal text, observed volume */
+    --muted: #5f6670;
+    --line: #e7e3e1;
+    --gray: #a3a8ae;       /* baselines */
+    --scen: #2b6cb0;       /* scenario (dashed) */
+    --scen-tint: #e8f0fa;
+    --soft: #faf7f6;
+    --font: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #2a2d31; font-family: var(--font); color: var(--ink); overflow: hidden; }
+
+  /* ---------- stage: fixed 1600×900 canvas scaled to fit ---------- */
+  #stage { position: fixed; left: 0; right: 0; top: 0; height: 100vh; transition: height .25s; }
+  body.notes-on #stage { height: 64vh; }
+  #deck { width: 1600px; height: 900px; position: absolute; left: 50%; top: 50%; background: #fff; transform-origin: center center; transform: translate(-50%, -50%); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .slide { position: absolute; inset: 0; padding: 64px 96px 88px; display: flex; flex-direction: column; opacity: 0; visibility: hidden; transition: opacity .35s ease; overflow: hidden; }
+  .slide.active { opacity: 1; visibility: visible; }
+  @media (prefers-reduced-motion: reduce) { .slide, #stage { transition: none; } }
+
+  /* ---------- typography ---------- */
+  .kicker { font-size: 17px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin-bottom: 14px; }
+  h2 { font-size: 50px; line-height: 1.08; font-weight: 800; letter-spacing: -.02em; margin-bottom: 14px; }
+  .lead { font-size: 24px; line-height: 1.45; color: var(--muted); max-width: 1180px; }
+  .body { flex: 1; display: flex; gap: 48px; margin-top: 34px; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .red { color: var(--red); } .deep { color: var(--deep); } .muted { color: var(--muted); }
+  .small { font-size: 16px; color: var(--muted); line-height: 1.45; }
+  .caption { font-size: 15px; color: var(--muted); letter-spacing: .02em; }
+  .tag { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: 16px; font-weight: 600; background: var(--soft); border: 1px solid var(--line); color: var(--ink); white-space: nowrap; }
+  .tag.red { background: var(--tint); border-color: #f0aab2; color: var(--deep); }
+  .tag.scen { background: var(--scen-tint); border-color: #b9cfea; color: #1d4f86; }
+  .tag.dash { background: #fff; border-style: dashed; }
+  .tags { display: flex; flex-wrap: wrap; gap: 10px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px 26px; }
+  .card.soft { background: var(--soft); }
+  .card h3 { font-size: 22px; font-weight: 750; margin-bottom: 6px; }
+  .card p { font-size: 18px; line-height: 1.45; color: var(--muted); }
+  .label-illu { position: absolute; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+
+  /* footer (filled by JS) */
+  .foot { position: absolute; left: 96px; right: 96px; bottom: 30px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; color: var(--muted); }
+  .wordmark { font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
+  .wordmark b { color: var(--red); }
+  .synth { font-weight: 700; color: var(--deep); background: var(--tint); border-radius: 999px; padding: 5px 12px; }
+  .foot .pg { font-variant-numeric: tabular-nums; }
+
+  /* legend (same on every chart) */
+  .legend { display: flex; flex-wrap: wrap; gap: 22px; font-size: 16px; color: var(--muted); align-items: center; }
+  .legend i { display: inline-block; width: 30px; height: 0; vertical-align: middle; margin-right: 8px; }
+  .lg-obs i { border-top: 3px solid var(--ink); }
+  .lg-fc i { border-top: 3px solid var(--red); }
+  .lg-band i { height: 14px; background: var(--band); border-radius: 3px; }
+  .lg-scen i { border-top: 3px dashed var(--scen); }
+  .lg-base i { border-top: 3px solid var(--gray); }
+  .lg-usual i { border-top: 3px dotted var(--gray); }
+
+  /* tables */
+  table.t { width: 100%; border-collapse: collapse; font-size: 20px; }
+  .t th { text-align: left; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 0 16px 12px; border-bottom: 2px solid var(--ink); }
+  .t td { padding: 16px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.4; }
+  .t td:first-child { font-weight: 700; }
+
+  /* flows */
+  .flow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .flow .step { padding: 12px 18px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); font-size: 19px; font-weight: 650; }
+  .flow .step.on { background: var(--red); color: #fff; border-color: var(--red); }
+  .flow .arr { color: var(--gray); font-size: 22px; font-weight: 700; }
+
+  /* ---------- slide-specific ---------- */
+  /* 1 & 14 cover */
+  .cover { flex-direction: row; align-items: center; gap: 40px; padding-top: 80px; }
+  .cover h1 { font-size: 104px; line-height: .98; font-weight: 850; letter-spacing: -.035em; }
+  .cover h1 span { color: var(--red); }
+  .cover .sub { font-size: 38px; font-weight: 650; margin-top: 26px; }
+  .cover .meta { font-size: 22px; color: var(--muted); margin-top: 22px; }
+  .cover .bar { width: 96px; height: 6px; background: var(--red); border-radius: 3px; margin-bottom: 34px; }
+
+  /* 2 timeline */
+  .tl { position: relative; display: grid; grid-template-columns: 160px repeat(3, 1fr); gap: 22px; align-items: stretch; margin-top: 8px; }
+  .tl::before { content: ""; position: absolute; left: 40px; right: 0; top: 40px; height: 4px; background: linear-gradient(90deg, var(--ink) 0 120px, var(--red) 120px); border-radius: 2px; }
+  .tl .now { padding-top: 64px; font-weight: 750; font-size: 20px; position: relative; }
+  .tl .now::before, .tl .win::before { content: ""; position: absolute; top: 30px; width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 5px solid var(--ink); }
+  .tl .now::before { left: 30px; }
+  .tl .win { position: relative; padding-top: 64px; }
+  .tl .win::before { left: 0; border-color: var(--red); }
+  .tl .win .h { font-size: 44px; font-weight: 850; color: var(--red); letter-spacing: -.02em; }
+  .tl .win .d { font-size: 22px; font-weight: 600; margin-top: 6px; line-height: 1.35; }
+
+  /* 5 big number */
+  .big { font-size: 150px; font-weight: 850; line-height: .95; letter-spacing: -.04em; color: var(--deep); }
+  .bign { font-size: 44px; font-weight: 800; letter-spacing: -.02em; }
+
+  /* 8 paired bars */
+  .pb { display: grid; grid-template-columns: 110px 1fr 200px 190px; gap: 10px 26px; align-items: center; }
+  .pb .hd { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding-bottom: 6px; border-bottom: 2px solid var(--ink); }
+  .pb .hz { font-size: 30px; font-weight: 850; }
+  .pb .bars { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; }
+  .pb .b { height: 30px; border-radius: 0 6px 6px 0; position: relative; }
+  .pb .b span { position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); font-size: 20px; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pb .b.base { background: var(--gray); } .pb .b.base span { color: var(--muted); }
+  .pb .b.lgb { background: var(--red); } .pb .b.lgb span { color: var(--deep); }
+  .pb .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pb .v small { font-size: 18px; color: var(--muted); font-weight: 600; }
+  .pb .row-sep { grid-column: 1 / -1; border-bottom: 1px solid var(--line); }
+  .chrono { display: flex; gap: 0; margin-top: 4px; }
+  .chrono div { flex: 1; padding: 10px 14px; font-size: 16px; font-weight: 650; border-top: 5px solid var(--gray); color: var(--muted); }
+  .chrono div.test { border-color: var(--red); color: var(--deep); }
+
+  /* 9 dot plots */
+  .dp { display: grid; grid-template-columns: 190px 120px 1fr 1fr; gap: 0 34px; align-items: center; }
+  .dp .hd { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+  .dp .cell { height: 100px; display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+  .dp .hz { font-size: 24px; font-weight: 800; }
+  .dp .thr { font-size: 24px; font-weight: 800; color: var(--red); }
+  .track { position: relative; width: 100%; height: 4px; background: var(--line); border-radius: 2px; }
+  .track .seg { position: absolute; top: 0; height: 4px; background: #f0aab2; }
+  .track .dot { position: absolute; top: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; transform: translateY(-50%); }
+  .track .dot.before { background: #fff; border: 4px solid var(--gray); }
+  .track .dot.after { background: var(--red); }
+  .track .dot b { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .track .dot.before b { color: var(--muted); font-weight: 600; bottom: auto; top: 20px; }
+  .track .dot.after b { color: var(--deep); font-weight: 800; }
+  .axis { display: flex; justify-content: space-between; font-size: 13px; color: var(--gray); margin-top: 8px; }
+
+  /* 10 architecture */
+  .arch { display: grid; grid-template-columns: repeat(4, 1fr); gap: 46px; position: relative; }
+  .arch .blk { border: 2px solid var(--ink); border-radius: 16px; padding: 22px; background: #fff; position: relative; min-height: 150px; }
+  .arch .blk:not(:last-child)::after { content: "→"; position: absolute; right: -38px; top: 50%; transform: translateY(-50%); font-size: 30px; color: var(--gray); font-weight: 800; }
+  .arch .blk h3 { font-size: 24px; font-weight: 800; margin-bottom: 8px; }
+  .arch .blk p { font-size: 17px; color: var(--muted); line-height: 1.4; }
+  .arch .blk.core { border-color: var(--red); background: var(--tint); }
+  .arch .blk.core h3 { color: var(--deep); }
+
+  /* 11 scopes */
+  .scope { position: relative; }
+  .scope .central { border: 2px solid var(--ink); border-radius: 16px; padding: 18px 22px; text-align: center; font-weight: 750; font-size: 21px; background: var(--soft); }
+  .scope .banks { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 46px; position: relative; }
+  .scope .banks::before { content: ""; position: absolute; left: 25%; right: 25%; top: -46px; height: 46px; border: 2px solid var(--gray); border-bottom: 0; border-radius: 12px 12px 0 0; }
+  .scope .bank { border: 2px dashed var(--red); border-radius: 16px; padding: 18px; background: #fff; }
+  .scope .bank h3 { font-size: 24px; font-weight: 850; color: var(--deep); }
+  .scope .bank p { font-size: 17px; color: var(--muted); margin-top: 4px; }
+  .proof { display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 650; }
+  .proof code { font-family: inherit; font-size: 26px; font-weight: 850; color: #fff; background: var(--ink); border-radius: 10px; padding: 4px 14px; }
+
+  /* 12 separate prototype */
+  .proto { border: 3px dashed var(--scen); border-radius: 22px; padding: 30px 34px; position: relative; background: #fbfdff; }
+  .proto .ptitle { position: absolute; top: -20px; left: 30px; background: #fff; padding: 4px 14px; font-weight: 800; font-size: 19px; color: #1d4f86; border: 2px solid #b9cfea; border-radius: 999px; }
+  .lane { display: grid; grid-template-columns: 260px 40px 1fr 40px 1fr; align-items: center; gap: 10px; padding: 16px 0; border-bottom: 1px solid #e3ebf5; }
+  .lane:last-child { border-bottom: 0; }
+  .lane .n { font-size: 21px; font-weight: 800; }
+  .lane .a { color: var(--gray); font-size: 26px; text-align: center; font-weight: 800; }
+  .lane .box { font-size: 19px; font-weight: 600; padding: 10px 14px; border-radius: 10px; background: #fff; border: 1px solid #cfdcec; }
+  .lane .box.gate { border: 2px solid var(--ink); background: var(--soft); }
+
+  /* 13 demo strip */
+  .strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin-top: 10px; }
+  .strip div { position: relative; padding: 70px 10px 0; text-align: center; font-size: 26px; font-weight: 800; }
+  .strip div::before { content: attr(data-n); position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 48px; height: 48px; border-radius: 50%; background: var(--red); color: #fff; font-size: 22px; display: grid; place-items: center; z-index: 1; }
+  .strip div::after { content: ""; position: absolute; top: 22px; left: 0; right: 0; height: 4px; background: #f0aab2; }
+  .strip div:first-child::after { left: 50%; } .strip div:last-child::after { right: 50%; }
+  .strip div small { display: block; font-size: 17px; color: var(--muted); font-weight: 500; margin-top: 8px; line-height: 1.35; }
+
+  /* ---------- notes panel ---------- */
+  #notes { position: fixed; left: 0; right: 0; bottom: 0; height: 36vh; background: #fff; border-top: 4px solid var(--red); display: none; flex-direction: column; z-index: 20; }
+  body.notes-on #notes { display: flex; }
+  #notes header { display: flex; align-items: center; gap: 16px; padding: 10px 24px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  #notes header b { color: var(--ink); font-size: 15px; }
+  #notes header button { margin-left: auto; font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--soft); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  #notesBody { flex: 1; overflow: auto; padding: 14px 24px 20px; font-size: 17px; line-height: 1.55; outline: none; }
+  #notesBody p { margin-bottom: 8px; } #notesBody ol, #notesBody ul { margin: 0 0 8px 22px; }
+  #notesBody .tr { margin-top: 10px; padding: 8px 12px; background: var(--tint); border-left: 4px solid var(--red); border-radius: 4px; }
+  #notesBody .qa { color: var(--muted); font-size: 15px; }
+  aside.notes { display: none; }
+
+  /* ---------- nav ---------- */
+  #nav { position: fixed; right: 18px; bottom: 14px; z-index: 30; display: flex; gap: 8px; align-items: center; color: #cfd3d8; font-size: 13px; }
+  body.notes-on #nav { bottom: calc(36vh + 10px); }
+  #nav button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 16px; cursor: pointer; }
+  #nav button:hover, #nav button:focus-visible { background: rgba(255,255,255,.28); outline: none; }
+  #progress { position: fixed; left: 0; top: 0; height: 4px; background: var(--red); z-index: 30; transition: width .3s; }
+
+  /* ---------- print: one slide per page ---------- */
+  @page { size: 1600px 900px; margin: 0; }
+  @media print {
+    html, body { background: #fff; overflow: visible; height: auto; }
+    #stage { position: static; height: auto; display: block; }
+    #deck { position: static; transform: none !important; box-shadow: none; width: auto; height: auto; }
+    .slide { position: relative; width: 1600px; height: 900px; opacity: 1; visibility: visible; page-break-after: always; break-after: page; }
+    #notes, #nav, #progress { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="stage"><div id="deck">
+
+<!-- ============================ 1 ============================ -->
+<section class="slide cover" data-title="Transaction Forecast" data-synth="1" data-time="0:20">
+  <div class="col" style="flex: 1.05">
+    <div class="bar"></div>
+    <h1>Transaction<br><span>Forecast</span></h1>
+    <div class="sub">Anticiper les pics de paiement</div>
+    <div class="meta">Challenge SATIM · DevFest Algiers 2026 · FinTech</div>
+  </div>
+  <div style="flex: 1; position: relative">
+    <svg viewBox="0 0 720 420" width="100%" role="img" aria-label="Motif illustratif : une courbe horaire passe de l'historique observé à une prévision avec fourchette">
+      <line x1="390" y1="40" x2="390" y2="360" stroke="#a3a8ae" stroke-width="2" stroke-dasharray="6 6"/>
+      <text x="398" y="56" font-size="16" fill="#5f6670" font-family="inherit">maintenant</text>
+      <path d="M390 250 C430 245 440 150 480 145 S530 245 570 240 S620 115 660 110 S700 175 712 185" fill="none" stroke="rgba(200,16,46,.14)" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M20 270 C60 270 70 185 110 185 S160 268 200 262 S250 165 290 170 S350 255 390 250" fill="none" stroke="#1f2328" stroke-width="4" stroke-linecap="round"/>
+      <path d="M390 250 C430 245 440 150 480 145 S530 245 570 240 S620 115 660 110 S700 175 712 185" fill="none" stroke="#c8102e" stroke-width="4.5" stroke-linecap="round"/>
+      <line x1="20" y1="372" x2="712" y2="372" stroke="#e7e3e1" stroke-width="2"/>
+    </svg>
+    <div class="legend" style="margin-top: 6px"><span class="lg-obs"><i></i>Volume observé</span><span class="lg-fc"><i></i>Prévision</span><span class="lg-band"><i></i>Fourchette à 80&nbsp;%</span></div>
+    <span class="label-illu" style="top: 0; right: 0">Courbes illustratives</span>
+  </div>
+  <aside class="notes">
+    <p>« Une banque annonce une billetterie en ligne. Quelles heures faut-il surveiller, et qui valide la prise en compte de cet événement ? »</p>
+    <p>Dans quelques minutes, vous verrez ce parcours en direct. La plateforme donne à la banque une prévision, au valideur une estimation à évaluer, et à l'opérateur une vérification à envisager. Toutes les données sont synthétiques.</p>
+    <p class="tr">Transition : « Pour répondre à cette question, il faut comprendre ce qui fait varier les paiements. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section class="slide" data-title="Un pic se prépare avant l'heure" data-time="0:25">
+  <div class="kicker">Le problème</div>
+  <h2>Un pic se prépare avant l'heure</h2>
+  <p class="lead">Chaque horizon correspond à une décision différente. Plus l'alerte arrive tôt, plus la marge d'action est grande.</p>
+  <div class="col" style="margin-top: 10px; gap: 56px; flex: 1; justify-content: center">
+    <div class="tl">
+      <div class="now">Maintenant</div>
+      <div class="win"><div class="h">+1 h</div><div class="d">Vérifier le canal et l'astreinte</div></div>
+      <div class="win"><div class="h">+24 h</div><div class="d">Préparer les équipes et les contrôles</div></div>
+      <div class="win"><div class="h">+7 jours</div><div class="d">Planifier les périodes à surveiller</div></div>
+    </div>
+    <div style="display: flex; gap: 40px; align-items: flex-start">
+      <div class="col" style="flex: 1.25; gap: 12px">
+        <div class="caption" style="text-transform: uppercase; font-weight: 700; letter-spacing: .1em">Ce qui fait varier les paiements</div>
+        <div class="tags"><span class="tag red">Paie</span><span class="tag red">Ramadan</span><span class="tag red">Aïd</span><span class="tag red">Billetterie</span><span class="tag red">Campagnes</span></div>
+      </div>
+      <div class="card soft" style="flex: 1"><h3>SATIM · vision consolidée</h3><p>Le réseau entier, toutes banques confondues.</p></div>
+      <div class="card soft" style="flex: 1"><h3>Banque · surveillance par canal</h3><p>TPE, GAB, e-commerce, mobile, guichet.</p></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Le volume de paiements varie selon l'heure, le jour de la semaine, les fêtes, les périodes de paie et les campagnes locales.</p>
+    <p>Une ouverture de billetterie peut concentrer la demande sur l'e-commerce. Un pic sur les GAB peut justifier une vérification des espèces. Une hausse au guichet peut éclairer l'organisation des agences.</p>
+    <p>L'équipe centrale de SATIM consulte la vue consolidée ; les équipes bancaires se concentrent sur les canaux qu'elles opèrent. La plateforme recommande des vérifications : ce sont les personnes qui décident d'agir.</p>
+    <p class="tr">Transition : « Ces décisions sont réunies dans un même espace de pilotage. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section class="slide" data-title="Le poste de pilotage des paiements" data-time="0:25">
+  <div class="kicker">Le produit</div>
+  <h2>Le poste de pilotage des paiements</h2>
+  <div class="body">
+    <div class="col" style="flex: 1.25; position: relative">
+      <svg viewBox="0 0 760 400" width="100%" role="img" aria-label="Schéma : historique observé, prévision, fourchette à 80 %, niveau habituel et fenêtre d'événement">
+        <rect x="520" y="30" width="110" height="330" fill="#fdedef"/>
+        <text x="575" y="52" text-anchor="middle" font-size="15" font-weight="700" fill="#910a21" font-family="inherit">Événement</text>
+        <line x1="360" y1="30" x2="360" y2="360" stroke="#a3a8ae" stroke-width="2" stroke-dasharray="6 6"/>
+        <path d="M20 250 C60 250 70 190 110 190 S160 255 200 250 S250 190 290 192 S340 250 380 245 S430 190 470 192 S520 250 560 245 S610 190 650 192 S700 245 740 240" fill="none" stroke="#a3a8ae" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round"/>
+        <path d="M360 238 C400 232 410 170 450 168 S500 236 540 200 S580 95 600 100 S650 232 690 228 S725 200 740 196" fill="none" stroke="rgba(200,16,46,.14)" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M20 262 C60 262 70 180 110 182 S160 262 200 256 S250 178 290 184 S330 242 360 238" fill="none" stroke="#1f2328" stroke-width="4" stroke-linecap="round"/>
+        <path d="M360 238 C400 232 410 170 450 168 S500 236 540 200 S580 95 600 100 S650 232 690 228 S725 200 740 196" fill="none" stroke="#c8102e" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="20" y1="362" x2="740" y2="362" stroke="#e7e3e1" stroke-width="2"/>
+        <g font-family="inherit">
+          <rect x="612" y="64" width="146" height="54" rx="10" fill="#fff" stroke="#c8102e" stroke-width="2"/>
+          <text x="685" y="86" text-anchor="middle" font-size="14" font-weight="800" fill="#910a21">Pic de volume</text>
+          <text x="685" y="106" text-anchor="middle" font-size="14" font-weight="800" fill="#910a21">attendu</text>
+        </g>
+      </svg>
+      <div class="legend"><span class="lg-obs"><i></i>Observé</span><span class="lg-fc"><i></i>Prévision</span><span class="lg-band"><i></i>Fourchette à 80&nbsp;%</span><span class="lg-usual"><i></i>Niveau habituel</span></div>
+      <span class="label-illu" style="top: -6px; left: 0">Schéma de fonctionnement · Courbes illustratives</span>
+    </div>
+    <div class="col" style="flex: 1; gap: 16px; justify-content: center">
+      <div class="card"><h3><span class="red">Observer</span> · Historique et prévision sur le même axe</h3></div>
+      <div class="card"><h3><span class="red">Comprendre</span> · Fourchette, événements, niveau habituel</h3></div>
+      <div class="card"><h3><span class="red">Agir</span> · Alertes priorisées et vérifications suggérées</h3></div>
+      <div class="tags" style="margin-top: 8px"><span class="tag">Tableau de bord</span><span class="tag">Prévisions</span><span class="tag">Calendrier</span><span class="tag">Alertes</span></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>On peut afficher 24 heures ou 7 jours et filtrer par canal. L'administrateur central peut aussi choisir une banque ou la vue consolidée.</p>
+    <p>La page Prévisions ajoute les vues horaire et journalière, et des cartes pour les échéances exactes +1 h, +24 h et +168 h. Le Calendrier permet de filtrer et d'ouvrir le détail des événements. Banques montre la capacité nominale, les dates de lancement des canaux et les alertes ouvertes du périmètre.</p>
+    <p>Qualité du modèle présente les scores, la comparaison par canal, l'importance des variables et le rejeu historique. Le Mur d'exploitation, en lecture seule, offre une vue grand écran rafraîchie toutes les cinq minutes sur les données de démonstration.</p>
+    <p class="tr">Transition : « Un événement devient utile à la prévision quand son périmètre et son statut sont maîtrisés. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section class="slide" data-title="Le calendrier devient un signal gouverné" data-time="0:35">
+  <div class="kicker">Gestion des événements</div>
+  <h2>Le calendrier devient un signal gouverné</h2>
+  <div class="body" style="gap: 56px">
+    <div class="col" style="flex: 1.15; gap: 26px">
+      <table class="t">
+        <thead><tr><th>Source</th><th>Entre dans la prévision</th><th>Visible dans « Si approuvé »</th></tr></thead>
+        <tbody>
+          <tr><td>Calendrier central</td><td>Confirmé · Estimé, pondéré par la confiance</td><td>Proposé</td></tr>
+          <tr><td>Déclaration bancaire</td><td>Approuvé · banque et canaux concernés</td><td>En attente</td></tr>
+        </tbody>
+      </table>
+      <div class="col" style="gap: 12px">
+        <div class="caption" style="text-transform: uppercase; font-weight: 700; letter-spacing: .1em">Visibilité demandée</div>
+        <div class="tags"><span class="tag">Publication immédiate</span><span class="tag">Soumis à validation</span><span class="tag">Ma banque uniquement</span></div>
+        <div class="tags" style="margin-top: 6px"><span class="tag dash" style="text-decoration: line-through; color: var(--muted)">Événement rejeté</span><span class="tag dash">exclu des calculs</span></div>
+      </div>
+    </div>
+    <div class="col" style="flex: 1; justify-content: center; position: relative">
+      <svg viewBox="0 0 640 420" width="100%" role="img" aria-label="Schéma : deux sources d'événements, une validation humaine, une prévision de référence et un scénario">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5f6670"/></marker>
+        <marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2b6cb0"/></marker></defs>
+        <g font-family="inherit">
+          <rect x="10" y="40" width="200" height="74" rx="12" fill="#faf7f6" stroke="#1f2328" stroke-width="2"/>
+          <text x="110" y="84" text-anchor="middle" font-size="19" font-weight="750" fill="#1f2328">Calendrier central</text>
+          <rect x="10" y="280" width="200" height="74" rx="12" fill="#faf7f6" stroke="#1f2328" stroke-width="2"/>
+          <text x="110" y="314" text-anchor="middle" font-size="19" font-weight="750" fill="#1f2328">Déclaration</text>
+          <text x="110" y="338" text-anchor="middle" font-size="19" font-weight="750" fill="#1f2328">bancaire</text>
+          <rect x="250" y="286" width="140" height="62" rx="31" fill="#1f2328"/>
+          <text x="320" y="312" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">Validation</text>
+          <text x="320" y="333" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">humaine</text>
+          <rect x="440" y="40" width="190" height="90" rx="12" fill="#fdedef" stroke="#c8102e" stroke-width="2.5"/>
+          <text x="535" y="80" text-anchor="middle" font-size="19" font-weight="800" fill="#910a21">Prévision</text>
+          <text x="535" y="104" text-anchor="middle" font-size="19" font-weight="800" fill="#910a21">de référence</text>
+          <rect x="440" y="250" width="190" height="90" rx="12" fill="#e8f0fa" stroke="#2b6cb0" stroke-width="2.5" stroke-dasharray="8 6"/>
+          <text x="535" y="290" text-anchor="middle" font-size="19" font-weight="800" fill="#1d4f86">Scénario</text>
+          <text x="535" y="314" text-anchor="middle" font-size="19" font-weight="800" fill="#1d4f86">« Si approuvé »</text>
+          <path d="M210 77 L432 82" stroke="#5f6670" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+          <text x="320" y="68" text-anchor="middle" font-size="14" fill="#5f6670">confirmé · estimé</text>
+          <path d="M210 98 C320 130 340 230 432 280" stroke="#2b6cb0" stroke-width="2.5" stroke-dasharray="7 6" fill="none" marker-end="url(#ahs)"/>
+          <text x="300" y="190" font-size="14" fill="#1d4f86">proposé</text>
+          <path d="M210 317 L246 317" stroke="#5f6670" stroke-width="2.5" fill="none"/>
+          <path d="M390 300 C420 240 420 170 434 128" stroke="#5f6670" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+          <text x="420" y="214" text-anchor="end" font-size="14" fill="#5f6670">approuvé</text>
+          <path d="M390 330 L432 316" stroke="#2b6cb0" stroke-width="2.5" stroke-dasharray="7 6" fill="none" marker-end="url(#ahs)"/>
+          <text x="404" y="372" font-size="14" fill="#1d4f86">en attente</text>
+        </g>
+      </svg>
+      <span class="label-illu" style="top: -10px; right: 0">Schéma de fonctionnement</span>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Les données synthétiques fournies contiennent 106 événements de calendrier et 50 déclarations bancaires.</p>
+    <p>Le formulaire saisit le titre, la catégorie, les dates, les canaux, l'impact attendu, la description et la visibilité. C'est le serveur qui fixe le statut d'une déclaration, à partir du rôle, de la visibilité demandée et de l'impact. Avec les règles par défaut, une billetterie à impact élevé demandée en publication immédiate part en validation centrale.</p>
+    <p>L'administrateur de la banque déclarante gère sa propre file interne. Un rejet exige un commentaire. L'approbation d'une déclaration en attente relance une prévision pour cette banque. Un événement partagé approuvé peut apparaître dans le calendrier des autres banques, mais son effet modélisé ne s'applique qu'à la banque déclarante.</p>
+    <p class="tr">Transition : « Le valideur peut d'abord chiffrer ce que l'approbation changerait. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section class="slide" data-title="Tester l'effet avant de décider" data-synth="1" data-time="0:35">
+  <div class="kicker">Scénario « Si approuvé »</div>
+  <h2>Tester l'effet avant de décider</h2>
+  <div class="body" style="align-items: center; gap: 70px">
+    <div class="col" style="flex: 1; gap: 14px">
+      <div class="big num">+51,2&nbsp;%</div>
+      <div style="font-size: 30px; font-weight: 750">d'effet estimé</div>
+      <div class="bign num" style="margin-top: 22px">10&#8239;341 <span class="muted" style="font-weight: 600">→</span> <span class="deep">15&#8239;634</span></div>
+      <div style="font-size: 22px; font-weight: 600">transactions prévues</div>
+      <div class="small" style="font-size: 20px; margin-top: 10px">BNK_01 · E-commerce · 6 novembre 2026, 10 h–22 h</div>
+      <div class="tags" style="margin-top: 14px"><span class="tag red">Effet estimé, pas une certitude</span></div>
+    </div>
+    <div class="col" style="flex: 1; gap: 8px">
+      <svg viewBox="0 0 560 440" width="100%" role="img" aria-label="Barres : prévision de référence 10 341 transactions, si approuvé 15 634 transactions, sur la fenêtre 10 h–22 h">
+        <defs><pattern id="hatch" width="10" height="10" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#e8f0fa"/><line x1="0" y1="0" x2="0" y2="10" stroke="#b9cfea" stroke-width="5"/></pattern></defs>
+        <g font-family="inherit">
+          <line x1="40" y1="380" x2="540" y2="380" stroke="#1f2328" stroke-width="2"/>
+          <text x="30" y="385" text-anchor="end" font-size="15" fill="#5f6670">0</text>
+          <rect x="100" y="181.6" width="150" height="198.4" rx="6" fill="#c8102e"/>
+          <text x="175" y="166" text-anchor="middle" font-size="30" font-weight="800" fill="#910a21">10&#8239;341</text>
+          <rect x="320" y="80" width="150" height="300" rx="6" fill="url(#hatch)" stroke="#2b6cb0" stroke-width="3" stroke-dasharray="10 7"/>
+          <text x="395" y="64" text-anchor="middle" font-size="30" font-weight="800" fill="#1d4f86">15&#8239;634</text>
+          <text x="175" y="412" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Prévision de référence</text>
+          <text x="395" y="412" text-anchor="middle" font-size="18" font-weight="700" fill="#1d4f86">Si approuvé</text>
+        </g>
+      </svg>
+      <div class="caption" style="text-align: center">Total prévu sur la fenêtre · transactions cumulées 10 h–22 h · échelle commençant à zéro</div>
+      <div class="legend" style="justify-content: center"><span class="lg-fc"><i></i>Prévision</span><span class="lg-scen"><i></i>Scénario</span></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Dans le rejeu de l'API sur une base neuve, la prévision de référence est restée à 10 341,4 tant que la déclaration était en attente. Le scénario a atteint 15 633,8, et la prévision après approbation a ensuite atteint la même valeur.</p>
+    <p>L'explication recalcule la prévision avec et sans l'événement, sur les heures et canaux concernés. Le facteur historique livré pour la billetterie est ×1,512, sur la base de quatre événements, avec des quartiles historiques d'environ ×1,43 à ×1,76.</p>
+    <p>L'effet peut aussi être négatif : la maintenance planifiée est d'environ ×0,34, sur cinq événements. Ce sont des associations observées sur de petits échantillons, pas des causes. Quand plusieurs déclarations se chevauchent, on garde par heure le facteur applicable le plus fort, sans les multiplier.</p>
+    <p class="tr">Transition : « Ce résultat dépend de notre capacité à distinguer un vrai signal d'un problème de données. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 6 ============================ -->
+<section class="slide" data-title="Des données horaires, avec de vrais cas limites" data-synth="1" data-time="0:25">
+  <div class="kicker">Les données</div>
+  <h2>Des données horaires, avec de vrais cas limites</h2>
+  <div class="body" style="gap: 60px">
+    <div class="col" style="flex: 1; gap: 16px">
+      <div class="card soft"><h3>5 banques × 5 canaux · <span class="red">25 séries horaires</span></h3></div>
+      <div class="card soft"><h3 class="num">392&#8239;548 lignes brutes → <span class="red">392&#8239;352 clés uniques</span></h3><p>196 doublons exacts retirés</p></div>
+      <div class="card soft"><h3 class="num"><span class="red">1&#8239;353 lignes sans mesure</span> conservées comme manquantes</h3><p>Jamais remplacées par zéro · les vrais zéros du guichet restent des zéros</p></div>
+      <div class="card soft"><h3>Janvier 2025 – octobre 2026 · Heure d'Alger</h3></div>
+    </div>
+    <div class="col" style="flex: 1; gap: 6px">
+      <div style="font-size: 22px; font-weight: 750">Ramadan : la même journée, un autre profil</div>
+      <svg viewBox="0 0 600 380" width="100%" role="img" aria-label="Barres : à 12 h, 1 035 hors Ramadan et 765 pendant le Ramadan ; à 21 h, 957 hors Ramadan et 1 742 pendant le Ramadan">
+        <g font-family="inherit">
+          <line x1="30" y1="310" x2="590" y2="310" stroke="#1f2328" stroke-width="2"/>
+          <text x="22" y="315" text-anchor="end" font-size="14" fill="#5f6670">0</text>
+          <rect x="70" y="179.3" width="90" height="130.7" rx="5" fill="#a3a8ae"/>
+          <text x="115" y="168" text-anchor="middle" font-size="24" font-weight="750" fill="#5f6670">1&#8239;035</text>
+          <rect x="170" y="213.4" width="90" height="96.6" rx="5" fill="#c8102e"/>
+          <text x="215" y="202" text-anchor="middle" font-size="24" font-weight="800" fill="#910a21">765</text>
+          <rect x="340" y="189.1" width="90" height="120.9" rx="5" fill="#a3a8ae"/>
+          <text x="385" y="178" text-anchor="middle" font-size="24" font-weight="750" fill="#5f6670">957</text>
+          <rect x="440" y="90" width="90" height="220" rx="5" fill="#c8102e"/>
+          <text x="485" y="79" text-anchor="middle" font-size="24" font-weight="800" fill="#910a21">1&#8239;742</text>
+          <text x="165" y="342" text-anchor="middle" font-size="22" font-weight="800" fill="#1f2328">12 h</text>
+          <text x="435" y="342" text-anchor="middle" font-size="22" font-weight="800" fill="#1f2328">21 h</text>
+        </g>
+      </svg>
+      <div class="legend"><span><i style="height: 14px; background: #a3a8ae; border-radius: 3px"></i>Hors Ramadan</span><span><i style="height: 14px; background: #c8102e; border-radius: 3px"></i>Pendant le Ramadan</span></div>
+      <div class="caption">Moyenne observée par heure-série · comparaison descriptive</div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Le jeu couvre 16 056 horodatages horaires. La cible est le nombre total de transactions par banque, canal et heure, sur cinq canaux : TPE, GAB, e-commerce, mobile et guichet.</p>
+    <p>Le nettoyage a retiré 196 doublons exacts et gardé 390 999 cibles observées. Les trous de flux restent vides (null), à la différence des heures de guichet légitimement à zéro.</p>
+    <p>Le mobile de BNK_02 a démarré le 15 mai 2025, l'e-commerce de BNK_05 le 1er septembre 2025. Respecter ces dates évite que le modèle prenne l'absence avant lancement pour une faible demande. Les 82 épisodes étiquetés couvrent des pics d'événement, des pics inexpliqués, des baisses et des maintenances.</p>
+    <p>Le contraste du Ramadan montre que l'effet d'un événement dépend de l'heure : moins de volume à midi, beaucoup plus le soir.</p>
+    <p class="tr">Transition : « Ces profils changent selon la banque, le canal et l'horizon. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 7 ============================ -->
+<section class="slide" data-title="Un modèle adapté à chaque horizon" data-time="0:30">
+  <div class="kicker">La méthode</div>
+  <h2>Un modèle adapté à chaque horizon</h2>
+  <div class="col" style="margin-top: 10px; gap: 40px; flex: 1; justify-content: center">
+    <div style="display: grid; grid-template-columns: 300px 1fr 300px; gap: 34px; align-items: center">
+      <div class="card soft" style="padding: 20px 22px">
+        <div class="caption" style="text-transform: uppercase; font-weight: 700; letter-spacing: .1em; margin-bottom: 8px">Entrées connues à l'origine</div>
+        <div style="font-size: 20px; font-weight: 700; line-height: 1.5">Historique connu<br>+ calendrier daté<br>+ profil banque/canal</div>
+      </div>
+      <div class="col" style="gap: 12px">
+        <div class="flow" style="flex-wrap: nowrap"><span class="arr">→</span><span class="step on" style="flex: 1">LightGBM direct · +1 h</span><span class="tag">retards ≥ 1 h</span></div>
+        <div class="flow" style="flex-wrap: nowrap"><span class="arr">→</span><span class="step on" style="flex: 1">LightGBM direct · +24 h</span><span class="tag">retards ≥ 24 h</span></div>
+        <div class="flow" style="flex-wrap: nowrap"><span class="arr">→</span><span class="step on" style="flex: 1">LightGBM direct · +168 h</span><span class="tag">retards ≥ 168 h</span></div>
+      </div>
+      <div class="col" style="gap: 12px">
+        <div class="card" style="border-color: #b9cfea; background: var(--scen-tint); padding: 16px 20px"><div style="font-size: 18px; font-weight: 750; color: #1d4f86">Ajustement des déclarations approuvées</div></div>
+        <div style="text-align: center; color: var(--gray); font-size: 24px; font-weight: 800; line-height: 1">↓</div>
+        <div class="card" style="border-color: var(--red); background: var(--tint); padding: 16px 20px"><div style="font-size: 18px; font-weight: 800; color: var(--deep)">Prévision et fourchette à 80&nbsp;%</div></div>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 8px">
+      <div class="card"><h3><span class="lg-base legend" style="display: inline-flex"><i></i></span>Référence saisonnière</h3><p>Même heure la semaine précédente. C'est la prévision à battre.</p></div>
+      <div class="card"><h3><span class="lg-usual legend" style="display: inline-flex"><i></i></span>Niveau habituel</h3><p>Moyenne du même créneau sur quatre semaines. Il sert à normaliser, ce n'est pas une prévision.</p></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Trois modèles directs servent l'échéance 1, les échéances 2 à 24, et les échéances 25 à 168. Ils apprennent l'écart, en logarithme, par rapport au niveau saisonnier récent sur quatre semaines, puis reviennent à un volume positif. Le modèle apprend ainsi des relations non linéaires autour d'un niveau qui suit la série, ce qui compte quand les canaux croissent à des vitesses différentes.</p>
+    <p>Entrées : heure et jour, week-end algérien, période de paie, retards historiques, statistiques glissantes décalées, tendances récentes, identité banque/canal, ancienneté du canal, et pour les événements la catégorie, le moment, l'impact et la confiance. L'exposition régionale au calendrier utilise les métadonnées de la banque comme approximation, car les transactions n'ont pas de champ régional.</p>
+    <p>Le protocole de test reconstruit l'état des événements à partir du journal d'audit à chaque origine, et exclut les volumes futurs ainsi que les composantes contemporaines de la cible comme les acceptations et refus. La fourchette utilise les quantiles empiriques 10 % et 90 % des résidus de juin, par moteur, tranche d'horizon et canal, élargie pour les événements estimés. Le moteur choisit LightGBM ou la référence saisonnière horizon par horizon ; l'effet des déclarations est un ajustement séparé, estimé sur l'historique.</p>
+    <p class="tr">Transition : « Voici ce que cette architecture apporte face à la référence hebdomadaire. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 8 ============================ -->
+<section class="slide" data-title="Moins d'erreur aux trois horizons" data-synth="1" data-time="0:35">
+  <div class="kicker">Qualité des prévisions</div>
+  <h2>Moins d'erreur aux trois horizons</h2>
+  <div class="col" style="margin-top: 26px; gap: 18px; flex: 1">
+    <div class="pb">
+      <div class="hd">Horizon</div><div class="hd">WAPE · référence → LightGBM</div><div class="hd">MAE, tx/h</div><div class="hd">Couverture 80&nbsp;%</div>
+      <div class="hz">+1 h</div>
+      <div class="bars"><div class="b base" style="width: 74.2%"><span>27,81&nbsp;%</span></div><div class="b lgb" style="width: 46.9%"><span>17,60&nbsp;%</span></div></div>
+      <div class="v"><small>262 →</small> <span class="deep">166</span></div><div class="v">83,01&nbsp;%</div>
+      <div class="row-sep"></div>
+      <div class="hz">+24 h</div>
+      <div class="bars"><div class="b base" style="width: 76.2%"><span>28,59&nbsp;%</span></div><div class="b lgb" style="width: 49.8%"><span>18,68&nbsp;%</span></div></div>
+      <div class="v"><small>273 →</small> <span class="deep">179</span></div><div class="v">81,81&nbsp;%</div>
+      <div class="row-sep"></div>
+      <div class="hz">+168 h</div>
+      <div class="bars"><div class="b base" style="width: 76.4%"><span>28,66&nbsp;%</span></div><div class="b lgb" style="width: 52.7%"><span>19,75&nbsp;%</span></div></div>
+      <div class="v"><small>271 →</small> <span class="deep">186</span></div><div class="v">81,87&nbsp;%</div>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 30px">
+      <div class="legend"><span class="lg-base"><i></i>Référence saisonnière</span><span class="lg-fc"><i></i>LightGBM</span><span class="small">WAPE : plus bas = meilleur · échelle 0–37,5&nbsp;%</span></div>
+    </div>
+    <div class="chrono"><div>Entraînement jusqu'en avril</div><div>Réglage en mai</div><div>Calibration en juin</div><div class="test">Rejeu de juillet à octobre</div></div>
+    <div class="caption">Rejeu rétrospectif · juil.–oct. 2026 · 164 origines · données synthétiques</div>
+  </div>
+  <aside class="notes">
+    <p>Le WAPE, c'est l'erreur absolue totale divisée par le volume observé total. Il supporte les heures à zéro sans diviser par chaque observation.</p>
+    <p>Les deux moteurs sont notés à l'échéance terminale, sur les mêmes cibles observées : 4 090, 4 085 et 4 075 points. Les deux reçoivent le même ajustement historique des déclarations. LightGBM a un WAPE plus bas aux trois horizons et a été retenu.</p>
+    <p>Honnêteté : la période juillet–octobre a été consultée pendant les itérations et la sélection. Ces scores décrivent les modèles de rejeu ; les modèles livrés ont été réentraînés jusqu'au 31 octobre et n'ont pas de score indépendant dans le dépôt. Novembre est réservé au jury. Sur les heures corrigées par un événement déclaré, la couverture observée était plus basse, environ 64 à 74 %.</p>
+    <p class="tr">Transition : « Une meilleure prévision du volume ne suffit pas à elle seule pour repérer les pics. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 9 ============================ -->
+<section class="slide" data-title="Des alertes réglées pour repérer davantage de pics" data-synth="1" data-time="0:35">
+  <div class="kicker">Alertes</div>
+  <h2>Des alertes réglées pour repérer davantage de pics</h2>
+  <div class="body" style="gap: 46px; margin-top: 26px">
+    <div class="col" style="flex: 1.75; gap: 8px">
+      <div class="dp">
+        <div class="hd">Tranche</div><div class="hd">Seuil d'annonce</div><div class="hd">Rappel · avant → après</div><div class="hd">Précision · avant → après</div>
+        <div class="cell hz">+1 h</div><div class="cell thr">+10&nbsp;%</div>
+        <div class="cell"><div class="track"><div class="seg" style="left: 27.1%; width: 57.6%"></div><div class="dot before" style="left: 27.1%"><b>19,0&nbsp;%</b></div><div class="dot after" style="left: 84.7%"><b>59,3&nbsp;%</b></div></div></div>
+        <div class="cell"><div class="track"><div class="seg" style="left: 51.1%; width: 24.2%"></div><div class="dot after" style="left: 51.1%"><b>35,8&nbsp;%</b></div><div class="dot before" style="left: 75.3%"><b>52,7&nbsp;%</b></div></div></div>
+        <div class="cell hz">+2 à +24 h</div><div class="cell thr">+15&nbsp;%</div>
+        <div class="cell"><div class="track"><div class="seg" style="left: 21.1%; width: 38.8%"></div><div class="dot before" style="left: 21.1%"><b>14,8&nbsp;%</b></div><div class="dot after" style="left: 59.9%"><b>41,9&nbsp;%</b></div></div></div>
+        <div class="cell"><div class="track"><div class="seg" style="left: 58.6%; width: 21.8%"></div><div class="dot after" style="left: 58.6%"><b>41,0&nbsp;%</b></div><div class="dot before" style="left: 80.4%"><b>56,3&nbsp;%</b></div></div></div>
+        <div class="cell hz">+25 à +168 h</div><div class="cell thr">+10&nbsp;%</div>
+        <div class="cell"><div class="track"><div class="seg" style="left: 12.1%; width: 42.3%"></div><div class="dot before" style="left: 12.1%"><b>8,5&nbsp;%</b></div><div class="dot after" style="left: 54.4%"><b>38,1&nbsp;%</b></div></div></div>
+        <div class="cell"><div class="track"><div class="seg" style="left: 55.3%; width: 30.8%"></div><div class="dot after" style="left: 55.3%"><b>38,7&nbsp;%</b></div><div class="dot before" style="left: 86.1%"><b>60,3&nbsp;%</b></div></div></div>
+        <div></div><div></div><div class="axis"><span>0&nbsp;%</span><span>35&nbsp;%</span><span>70&nbsp;%</span></div><div class="axis"><span>0&nbsp;%</span><span>35&nbsp;%</span><span>70&nbsp;%</span></div>
+      </div>
+      <div class="legend" style="margin-top: 6px"><span><i style="width: 16px; height: 16px; border-radius: 50%; border: 4px solid var(--gray); background: #fff"></i>Avant (seuil +30&nbsp;%)</span><span><i style="width: 16px; height: 16px; border-radius: 50%; background: var(--red)"></i>Après calibration (juin)</span><span class="small">Rejeu juil.–oct. 2026 · scores par heure</span></div>
+      <div class="tags" style="margin-top: 10px"><span class="tag red">Plus de pics repérés, davantage de vérifications</span></div>
+    </div>
+    <div class="col" style="flex: 1; gap: 16px">
+      <div class="card" style="border-left: 6px solid var(--red); padding: 18px 22px">
+        <div style="font-size: 22px; font-weight: 800">Pic de volume attendu</div>
+        <div class="small" style="margin-top: 6px; font-size: 17px">priorité · raison · action suggérée</div>
+      </div>
+      <div style="position: relative">
+        <svg viewBox="0 0 420 220" width="100%" role="img" aria-label="Illustration : le haut de la fourchette dépasse le seuil, ce qui signale un pic possible">
+          <g font-family="inherit">
+            <line x1="10" y1="80" x2="410" y2="80" stroke="#910a21" stroke-width="2" stroke-dasharray="6 5"/>
+            <text x="14" y="70" font-size="14" fill="#910a21" font-weight="700">seuil de pic</text>
+            <path d="M20 160 C80 155 110 120 170 118 S260 150 300 120 S370 100 400 110" fill="none" stroke="rgba(200,16,46,.14)" stroke-width="80" stroke-linecap="round"/>
+            <path d="M20 160 C80 155 110 120 170 118 S260 150 300 120 S370 100 400 110" fill="none" stroke="#c8102e" stroke-width="4" stroke-linecap="round"/>
+            <rect x="268" y="18" width="128" height="34" rx="17" fill="#1f2328"/>
+            <text x="332" y="41" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">Pic possible</text>
+          </g>
+        </svg>
+        <span class="label-illu" style="bottom: 4px; left: 0">Courbes illustratives</span>
+      </div>
+      <p class="small">Une alerte de priorité basse dit « pic possible » : la prévision centrale reste sous le seuil, le haut de la fourchette le dépasse.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Dans ce banc d'essai, un vrai pic, c'est au moins +30 % par rapport au niveau habituel et au moins 100 tx/h. Le calibrage de juin a choisi le seuil d'annonce par F1, avec une précision d'au moins 40 % en juin et un seuil minimal de +10 %. En test, la précision peut passer sous la cible du calibrage. Le plancher produit de +10 % a été fixé après examen de l'historique.</p>
+    <p>F1 : 27,9 % → 44,6 %, 23,4 % → 41,4 % et 14,9 % → 38,4 %. Ce sont des scores par heure sur les tranches indiquées.</p>
+    <p class="qa">Si le jury demande la comparaison avec la référence (résultats séparés, à l'échéance terminale, règle d'origine +30 %) : rappel référence → LightGBM 13,9 % → 19,0 %, 11,9 % → 15,1 %, 15,4 % → 8,7 %. Fausses alertes parmi les pics annoncés : 81,3 % → 47,3 %, 83,4 % → 38,5 %, 77,8 % → 35,3 %. Ne pas mélanger avec les scores calibrés ni avec le nombre de cartes d'alerte.</p>
+    <p>Dans l'application, l'administrateur règle les seuils relatifs et absolus, le volume minimal et un seuil de capacité nominale sur le total banque. Des creux de deux heures au plus peuvent être regroupés dans la même alerte. Chaque alerte donne une raison et une vérification suggérée par canal. Dans l'historique synthétique, l'heure-banque complète la plus haute atteignait environ 93,7 % de la capacité nominale : la comparaison à la capacité est un indicateur pour vérifier.</p>
+    <p class="tr">Transition : « Ces règles font partie du même service que la prévision et la validation. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 10 ============================ -->
+<section class="slide" data-title="Une architecture reproductible" data-time="0:15">
+  <div class="kicker">Faisabilité</div>
+  <h2>Une architecture reproductible</h2>
+  <div class="col" style="margin-top: 10px; gap: 40px; flex: 1; justify-content: center">
+    <div class="arch">
+      <div class="blk"><h3>CSV synthétiques</h3><p>Pack de données du challenge, lu sans modification</p></div>
+      <div class="blk"><h3>SQLite</h3><p>Base locale amorcée par script</p></div>
+      <div class="blk core"><h3>FastAPI + moteur LightGBM</h3><p>API authentifiée, prévisions, règles, audit</p></div>
+      <div class="blk"><h3>Interface React</h3><p>Mantine · Recharts · FullCalendar</p></div>
+    </div>
+    <div class="card soft" style="padding: 20px 26px">
+      <div class="caption" style="text-transform: uppercase; font-weight: 700; letter-spacing: .1em; margin-bottom: 12px">Ce qu'une validation déclenche</div>
+      <div class="flow"><span class="step">Événement</span><span class="arr">→</span><span class="step" style="border: 2px dashed var(--scen); background: var(--scen-tint)">Scénario</span><span class="arr">→</span><span class="step" style="background: var(--ink); color: #fff; border-color: var(--ink)">Approbation</span><span class="arr">→</span><span class="step on">Nouveau calcul</span><span class="arr">→</span><span class="step">Alerte et audit</span></div>
+    </div>
+    <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap">
+      <span class="tag red">Modèles versionnés</span><span class="tag red">Rejeu historique</span><span class="tag red">Repli saisonnier</span>
+      <span class="small" style="margin-left: auto">Build frontend réussi · 254 tests automatisés réussis sur une base SQLite neuve</span>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Des scripts d'amorçage chargent les données dans SQLite. SQLAlchemy gère le schéma et l'accès aux données. FastAPI et Pydantic exposent des points d'accès JSON authentifiés : historique, événements, prévisions, alertes, administration, audit et métriques du modèle.</p>
+    <p>Python, pandas et LightGBM calculent les prévisions dans le processus de l'API. Chaque calcul enregistre l'identité du modèle, les points et les explications d'événements. Les artefacts versionnés permettent un démarrage local sans réentraînement. Le backend distingue les modèles finaux et les modèles de rejeu entraînés jusqu'au 30 avril, vérifie les empreintes des fichiers, et peut revenir à la référence saisonnière.</p>
+    <p>React et Vite portent l'interface, avec Mantine pour les composants, Recharts pour les graphiques et FullCalendar pour le calendrier. Le prototype crée les tables via l'ORM sur une base locale amorcée. Le build frontend passe et 254 tests automatisés passent sur une base SQLite neuve et isolée.</p>
+    <p class="tr">Transition : « La même API détermine aussi le périmètre de chaque utilisateur. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 11 ============================ -->
+<section class="slide" data-title="Une vue centrale, des données cloisonnées" data-time="0:25">
+  <div class="kicker">Sécurité et accès</div>
+  <h2>Une vue centrale, des données cloisonnées</h2>
+  <div class="body" style="gap: 56px">
+    <div class="col" style="flex: 1.1; gap: 26px">
+      <table class="t" style="font-size: 19px">
+        <thead><tr><th>Rôle</th><th>Périmètre et responsabilité</th></tr></thead>
+        <tbody>
+          <tr><td>Administrateur central</td><td>Vue consolidée, validation, administration et audit</td></tr>
+          <tr><td>Administrateur banque</td><td>Sa banque, validation interne et audit de son périmètre</td></tr>
+          <tr><td>Utilisateur banque</td><td>Sa banque, déclarations et prise en compte des alertes</td></tr>
+        </tbody>
+      </table>
+      <div class="col" style="gap: 14px">
+        <div class="proof"><code>403</code> Prévision d'une autre banque</div>
+        <div class="proof"><code>404</code> Événement hors visibilité</div>
+      </div>
+    </div>
+    <div class="col" style="flex: 1; gap: 26px">
+      <div class="scope">
+        <div class="central">Vue centrale autorisée · SATIM</div>
+        <div class="banks">
+          <div class="bank"><h3>BNK_01</h3><p>Ses séries, ses déclarations, ses alertes</p></div>
+          <div class="bank"><h3>BNK_02</h3><p>Ses séries, ses déclarations, ses alertes</p></div>
+        </div>
+      </div>
+      <div class="card soft" style="padding: 18px 22px">
+        <div class="caption" style="text-transform: uppercase; font-weight: 700; letter-spacing: .1em; margin-bottom: 10px">Journal d'audit · ajout seulement</div>
+        <div class="flow"><span class="step">Création</span><span class="arr">→</span><span class="step">Approbation</span><span class="arr">→</span><span class="step on">Alerte prise en compte</span></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <p>Les mots de passe sont hachés avec bcrypt et les sessions utilisent des jetons JWT signés. Le serveur recharge le compte actif et applique le rôle et le périmètre de banque à chaque requête : rien ne repose sur le masquage côté interface.</p>
+    <p>Les tests l'ont confirmé : BNK_02 reçoit 403 en demandant la prévision de BNK_01, et 404 en ouvrant la déclaration en attente de BNK_01. Après une approbation partagée, BNK_02 voit l'événement dans le calendrier, mais sa prévision reste identique. Un événement réellement privé de BNK_02 reste inaccessible à BNK_01.</p>
+    <p>Le journal d'audit est en ajout seulement via l'API : acteurs, horodatages, changements, décisions et prises en compte d'alertes. L'administration centrale gère l'activation des comptes, les catégories, les règles de validation et les seuils d'alerte.</p>
+    <p class="tr">Transition : « En parallèle de ce parcours intégré, l'équipe a exploré une autre approche pour l'IA et les prévisions probabilistes. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 12 ============================ -->
+<section class="slide" data-title="Gemini et prévision probabiliste en prototype séparé" data-time="0:20">
+  <div class="kicker">IA et technologies Google</div>
+  <h2>Gemini et prévision probabiliste en prototype séparé</h2>
+  <div class="col" style="margin-top: 20px; gap: 30px; flex: 1; justify-content: center">
+    <div class="proto">
+      <span class="ptitle">Prototype séparé · branche d'intégration · Streamlit / PostgreSQL</span>
+      <div class="lane"><div class="n">Texte libre</div><div class="a">→</div><div class="box">Gemini → brouillon structuré</div><div class="a">→</div><div class="box gate">Relecture et validation humaines</div></div>
+      <div class="lane"><div class="n">Questions métier</div><div class="a">→</div><div class="box">Gemini choisit un rapport prédéfini</div><div class="a">→</div><div class="box">Données lues en lecture seule</div></div>
+      <div class="lane"><div class="n">Prévision probabiliste</div><div class="a">→</div><div class="box">CatBoost + LightGBM</div><div class="a">→</div><div class="box">Quantiles calibrés et rejeu d'anomalies</div></div>
+    </div>
+    <div class="tags"><span class="tag scen">Gemini vérifié avec des réponses simulées</span><span class="tag scen">PostgreSQL vérifié localement</span><span class="tag">La démo en direct reste sur l'application principale</span></div>
+  </div>
+  <aside class="notes">
+    <p>La branche non fusionnée utilise Gemini via le SDK google-genai de Google, avec Gemini 2.5 Flash par défaut. Dans le prototype Streamlit, un texte en français, en anglais ou en darija remplit un brouillon validé par un schéma. Pour les questions sur les pics, les alertes ou la qualité du modèle, Gemini choisit un rapport prédéfini, et c'est le code de l'application qui lit les données du périmètre, en lecture seule. Ce sont les utilisateurs qui soumettent et approuvent.</p>
+    <p>Les notebooks vérifient les réponses simulées et les contrôles d'accès ; Gemini en direct demande des identifiants. La branche utilise un sélecteur d'identité synthétique et la sécurité au niveau des lignes de PostgreSQL, en mode forcé. L'exécution documentée était sur PostgreSQL local ; Neon est prévu par configuration.</p>
+    <p>La même branche implémente un ensemble pondéré CatBoost MultiQuantile + LightGBM quantile, une régression quantile conformalisée, et l'attribution TreeSHAP. Elle a aussi un rejeu des écarts observés et un calcul de novembre de 54 000 estimations (c'est un nombre de prédictions, pas une précision). Son backtest glissant d'octobre, sur 17 915 heures banque-canal observées par horizon, mesure un WAPE de 17,82 %, 18,26 % et 18,51 %, avec une couverture P10–P90 de 80,04 %, 80,64 % et 81,32 %. Protocole différent de la diapo 8 : ne pas comparer directement.</p>
+    <p class="qa">Si on demande les outils d'IA : le README de cette branche déclare OpenAI Codex comme aide au développement. Gemini, lui, est une fonctionnalité du produit. Ce sont deux usages distincts.</p>
+    <p class="tr">Transition : « Revenons à l'application intégrée pour suivre une déclaration de bout en bout. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 13 ============================ -->
+<section class="slide" data-title="Démo · Une billetterie, une alerte, une décision" data-time="2:30">
+  <div class="kicker">Démonstration en direct · ~2 min 30</div>
+  <h2>Une billetterie, une alerte, une décision</h2>
+  <div class="col" style="margin-top: 10px; gap: 70px; flex: 1; justify-content: center">
+    <div class="strip">
+      <div data-n="1">Déclarer<small>Utilisateur BNK_01</small></div>
+      <div data-n="2">Simuler<small>« Si approuvé »</small></div>
+      <div data-n="3">Valider<small>Administrateur central</small></div>
+      <div data-n="4">Prévoir<small>Nouveau calcul BNK_01</small></div>
+      <div data-n="5">Prendre en compte<small>Alerte et audit</small></div>
+    </div>
+    <div style="display: flex; gap: 26px; justify-content: center">
+      <div class="card soft" style="text-align: center; flex: 1"><h3>BNK_01 · Billetterie en ligne · E-commerce</h3><p>6 novembre 2026, 10 h–22 h</p></div>
+      <div class="card" style="text-align: center; flex: 1; border-color: var(--red); background: var(--tint)"><h3 class="deep">+51,2&nbsp;% estimé · 1 alerte liée à l'événement</h3><p>Effet estimé, pas une certitude</p></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <ol>
+      <li><b>Préparation.</b> Base amorcée, vraie API, LightGBM. Horloge de démo : 31 octobre 2026, 23 h, heure d'Alger. Ouvrir à l'avance quatre sessions : utilisateur BNK_01, utilisateur BNK_02, administrateur central SATIM, administrateur BNK_01.</li>
+      <li><b>Utilisateur BNK_01.</b> Tableau de bord sur E-commerce. Dans « Déclarer un événement », soumettre « Billetterie en ligne » le 6 novembre, 10 h–22 h, impact Élevé, en demandant « Publié immédiatement ». Montrer la réponse du serveur : « En attente de validation » et « Soumis à validation ».</li>
+      <li>Retour au tableau de bord : cliquer « Générer la prévision », puis activer « Si approuvé ». La référence reste vers 10 341 ; le scénario monte vers 15 634 transactions sur la fenêtre.</li>
+      <li><b>Utilisateur BNK_02.</b> Montrer la vue séparée. Montrer ou décrire le 403 sur la prévision de BNK_01 et le 404 sur l'événement en attente. Ne jamais montrer de jeton de session.</li>
+      <li><b>Administrateur central.</b> Ouvrir Validation, regarder l'effet estimé, approuver. Revenir en utilisateur BNK_01 : prévision mise à jour et « Effet estimé des événements ». Ouvrir Alertes, choisir l'alerte E-commerce liée, « Prendre en compte » avec un court commentaire. Le rejeu sur base neuve a produit une alerte E-commerce liée, de 10 h à 22 h, priorité basse. Le +51,2 % est l'effet modélisé de l'événement ; la priorité de l'alerte suit d'autres règles (volume par rapport au niveau habituel, délai, capacité nominale le cas échéant).</li>
+      <li><b>Administrateur BNK_01.</b> Montrer l'historique de l'événement et l'audit de son périmètre. Finir dans Qualité du modèle avec l'origine de rejeu du 24 octobre 2026, 23 h : volume observé face aux sept jours de prévisions historiques. Le rejeu prouve la qualité sur octobre ; la billetterie de novembre montre le parcours d'événement.</li>
+    </ol>
+    <p class="qa">Plan B si l'application ne répond pas : dérouler les cinq étapes avec cette diapo, les barres vérifiées de la diapo 5 et les réponses 403/404 de la diapo 11.</p>
+    <p class="tr">Transition : « On vient de voir le parcours complet, du signal bancaire jusqu'à la vérification consignée. »</p>
+  </aside>
+</section>
+
+<!-- ============================ 14 ============================ -->
+<section class="slide cover" data-title="Plus de temps pour agir" data-time="0:20">
+  <div class="col" style="flex: 1.15; gap: 0">
+    <div class="bar"></div>
+    <div class="kicker">Plus de temps pour agir</div>
+    <div style="font-size: 50px; font-weight: 800; line-height: 1.12; letter-spacing: -.02em">Un signal bancaire devient une prévision <span class="red">traçable</span> et une vérification <span class="red">concrète</span>.</div>
+    <div class="tags" style="margin-top: 34px"><span class="tag red" style="font-size: 20px">Déclarer</span><span class="tag red" style="font-size: 20px">Anticiper</span><span class="tag red" style="font-size: 20px">Vérifier</span></div>
+    <div class="card soft" style="margin-top: 34px">
+      <h3>Pour un pilote</h3>
+      <p>· Mesurer sur la période indépendante du jury<br>· Relier les alertes à des métriques techniques autorisées<br>· Industrialiser l'ingestion et mesurer la qualité des alertes</p>
+    </div>
+  </div>
+  <div style="flex: .85; position: relative">
+    <svg viewBox="0 0 720 420" width="100%" role="img" aria-label="Motif illustratif repris de la couverture">
+      <line x1="390" y1="40" x2="390" y2="360" stroke="#a3a8ae" stroke-width="2" stroke-dasharray="6 6"/>
+      <path d="M390 250 C430 245 440 150 480 145 S530 245 570 240 S620 115 660 110 S700 175 712 185" fill="none" stroke="rgba(200,16,46,.14)" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M20 270 C60 270 70 185 110 185 S160 268 200 262 S250 165 290 170 S350 255 390 250" fill="none" stroke="#1f2328" stroke-width="4" stroke-linecap="round"/>
+      <path d="M390 250 C430 245 440 150 480 145 S530 245 570 240 S620 115 660 110 S700 175 712 185" fill="none" stroke="#c8102e" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="390" cy="250" r="9" fill="#1f2328"/><circle cx="480" cy="145" r="9" fill="#c8102e"/><circle cx="660" cy="110" r="9" fill="#910a21"/>
+      <g font-family="inherit" font-size="17" font-weight="800"><text x="390" y="290" text-anchor="middle" fill="#1f2328">Déclarer</text><text x="480" y="122" text-anchor="middle" fill="#c8102e">Anticiper</text><text x="660" y="88" text-anchor="middle" fill="#910a21">Vérifier</text></g>
+      <line x1="20" y1="372" x2="712" y2="372" stroke="#e7e3e1" stroke-width="2"/>
+    </svg>
+    <span class="label-illu" style="top: 0; right: 0">Courbes illustratives</span>
+  </div>
+  <aside class="notes">
+    <p>SATIM peut coordonner avec une vue consolidée. Une banque peut préparer ses équipes, sa surveillance et ses vérifications de capacité, canal par canal.</p>
+    <p>Un pilote pourrait mesurer le délai d'anticipation, les pics manqués, la charge d'alertes et le suivi des décisions. Pour un déploiement plus large : une base relationnelle gérée, des calculs de prévision en tâche de fond, une ingestion planifiée, et une surveillance de la dérive et des fourchettes. Le déploiement sur Google Cloud et l'intégration du flux Gemini prototypé à part sont des étapes futures.</p>
+    <p>Conclure : « Sur le prochain pic de paiement, nos équipes savent plus tôt quoi vérifier, où, et pourquoi. »</p>
+    <p class="tr">Fin : finir sur cette phrase, puis passer aux questions du jury.</p>
+  </aside>
+</section>
+
+<!-- ============================ Annexe A ============================ -->
+<section class="slide" data-title="Annexe · Couverture des critères" data-annex="A">
+  <div class="kicker">Annexe A · pour les questions</div>
+  <h2>Couverture des critères du jury</h2>
+  <table class="t" style="margin-top: 26px; font-size: 18px">
+    <thead><tr><th>Critère SATIM</th><th>Poids</th><th>Diapos</th><th>Éléments à mettre en avant</th></tr></thead>
+    <tbody>
+      <tr><td>Qualité des prévisions</td><td>20&nbsp;%</td><td>6–9</td><td>Comparaison à la référence sur les mêmes cibles, chronologie, couverture, compromis des pics</td></tr>
+      <tr><td>Gestion des événements</td><td>15&nbsp;%</td><td>4–5, 13</td><td>Statuts, visibilité, scénario « Si approuvé », recalcul après approbation</td></tr>
+      <tr><td>Utilité du tableau de bord</td><td>15&nbsp;%</td><td>3, 9, 13</td><td>Vues par périmètre, séries, calendrier, vérifications suggérées, rejeu observé</td></tr>
+      <tr><td>Innovation et explicabilité</td><td>15&nbsp;%</td><td>5, 7, 9, 12</td><td>Effets estimés, exposition régionale approchée, incertitude, détection calibrée, TreeSHAP (prototype séparé)</td></tr>
+      <tr><td>Faisabilité, démo et pitch</td><td>15&nbsp;%</td><td>10, 13, 14</td><td>Démo reproductible, modèles versionnés, repli, build, tests, piste de pilote</td></tr>
+      <tr><td>Sécurité et accès</td><td>10&nbsp;%</td><td>4, 11, 13</td><td>Trois rôles, isolation à deux banques, réponses serveur, décisions auditées</td></tr>
+      <tr><td>IA et technologies Google</td><td>10&nbsp;%</td><td>12</td><td>Gemini implémenté sur la branche séparée, vérifié par réponses simulées, contrôle humain</td></tr>
+    </tbody>
+  </table>
+  <aside class="notes">
+    <p>Diapo de secours, à ne pas présenter. Pondérations : cahier des charges du challenge SATIM Transaction Forecast, pages 9–10.</p>
+  </aside>
+</section>
+
+<!-- ============================ Annexe B ============================ -->
+<section class="slide" data-title="Annexe · Détails techniques" data-annex="B">
+  <div class="kicker">Annexe B · pour les questions</div>
+  <h2>Détails techniques à garder sous la main</h2>
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 26px">
+    <div class="card"><h3>Développement du modèle</h3><p>Variantes comparées : LightGBM normalisé L1/L2, régularisation, tendance, Poisson sur volume brut, Optuna, pertes asymétriques, Huber, Tweedie, pondération des pics, quantiles hauts, ablation du calendrier. Modèles finaux : ×1,25 (+1 h), ×1,5 (+24 h) de poids de sous-prévision, L1 (+168 h) ; 380&#8239;248 lignes par horizon.</p></div>
+    <div class="card"><h3>Apport du calendrier (mai, L1 fixe)</h3><p>WAPE 20,50 → 19,28&nbsp;% · 26,96 → 22,84&nbsp;% · 30,99 → 29,52&nbsp;% selon l'horizon. Poisson brut à +1 h : 18,71&nbsp;% contre 18,98&nbsp;% pour la recette normalisée dans cette comparaison.</p></div>
+    <div class="card"><h3>Explicabilité et limites</h3><p>Importance globale par gain sur la page qualité ; effet d'un événement = comparaison avec et sans. Les retards récents pèsent à court terme ; l'identité banque/canal, la semaine de l'année et les événements pèsent à long terme. Capacité exprimée en part de la capacité nominale synthétique.</p></div>
+    <div class="card"><h3>Branche séparée · autre protocole</h3><p>Rejeu d'octobre à historique figé : WAPE 22,46 · 19,77 · 19,23&nbsp;% contre 28,72&nbsp;% pour la référence hebdomadaire figée ; glissant : 17,82 · 18,26 · 18,51&nbsp;%. Son banc d'anomalies observées a une autre classe positive : ne pas comparer.</p></div>
+  </div>
+  <aside class="notes">
+    <p>Statut pour les questions : prévision, scénario, calendrier, approbations, alertes, isolation, audit, rejeu qualité et mur d'exploitation sont sur la branche principale. Gemini, l'ensemble probabiliste, la sécurité au niveau des lignes PostgreSQL et le flux d'écarts observés sont sur le prototype séparé ; restent à faire : authentification de production pour Streamlit, vérification Gemini en direct, intégration dans la branche principale et hébergement.</p>
+    <p class="qa">Sources : ml/artifacts/metrics.json, peak_thresholds.json, quantiles.json, uplift.json (section release) ; data/raw/data_dictionary.md, scripts EDA, clean_report.json, docs/model_card.md ; rejeu API sur base neuve et docs/bugs.md ; branche d256900 : reports/observed_anomaly/forecast_metrics.csv, APPROACH.md, notebooks 3–7.</p>
+  </aside>
+</section>
+
+</div></div>
+
+<div id="notes" aria-label="Notes de l'orateur">
+  <header><b id="nTitle"></b><span id="nTime"></span><span>· Les notes sont modifiables (enregistrées dans ce navigateur)</span><button id="nReset" type="button">Rétablir les notes d'origine</button></header>
+  <div id="notesBody" contenteditable="true" spellcheck="true"></div>
+</div>
+<nav id="nav" aria-label="Navigation">
+  <button type="button" id="prev" aria-label="Diapo précédente">←</button>
+  <span id="count" aria-live="polite"></span>
+  <button type="button" id="next" aria-label="Diapo suivante">→</button>
+  <button type="button" id="tNotes" aria-label="Afficher les notes (N)" title="Notes (N)">N</button>
+</nav>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const main = slides.filter(s => !s.dataset.annex).length;
+  const deck = document.getElementById('deck'), stage = document.getElementById('stage');
+  const body = document.getElementById('notesBody');
+  let cur = 0;
+
+  // footer on every slide
+  slides.forEach((s, i) => {
+    const f = document.createElement('div');
+    f.className = 'foot';
+    const pg = s.dataset.annex ? `Annexe ${s.dataset.annex}` : `${i + 1} / ${main}`;
+    f.innerHTML = `<span class="wordmark">Transaction <b>Forecast</b></span>` +
+      (s.dataset.synth ? `<span class="synth">Données 100&nbsp;% synthétiques</span>` : `<span></span>`) +
+      `<span class="pg">${pg}</span>`;
+    s.appendChild(f);
+  });
+
+  function fit() {
+    const r = stage.getBoundingClientRect();
+    const k = Math.min(r.width / 1600, r.height / 900) * 0.98;
+    deck.style.transform = `translate(-50%, -50%) scale(${k})`;
+  }
+  const key = i => `tf-jury-notes-${i}`;
+  // localStorage can be blocked (sandboxed or data: pages): never let that break the notes
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+  function loadNotes() {
+    const s = slides[cur], orig = s.querySelector('aside.notes');
+    body.innerHTML = store.get(key(cur)) ?? (orig ? orig.innerHTML : '');
+    document.getElementById('nTitle').textContent = s.dataset.title || '';
+    document.getElementById('nTime').textContent = s.dataset.time ? `· durée visée ${s.dataset.time}` : '';
+  }
+  function show(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, j) => s.classList.toggle('active', j === cur));
+    const s = slides[cur];
+    document.getElementById('count').textContent = s.dataset.annex ? `Annexe ${s.dataset.annex}` : `${cur + 1} / ${main}`;
+    document.getElementById('progress').style.width = `${Math.min(1, (cur + 1) / main) * 100}%`;
+    try { history.replaceState(null, '', `#${cur + 1}`); } catch {}
+    loadNotes();
+  }
+  body.addEventListener('input', () => store.set(key(cur), body.innerHTML));
+  document.getElementById('nReset').onclick = () => { store.del(key(cur)); loadNotes(); };
+  const toggleNotes = () => { document.body.classList.toggle('notes-on'); setTimeout(fit, 260); };
+  document.getElementById('prev').onclick = () => show(cur - 1);
+  document.getElementById('next').onclick = () => show(cur + 1);
+  document.getElementById('tNotes').onclick = toggleNotes;
+  stage.addEventListener('click', () => show(cur + 1));
+  document.addEventListener('keydown', e => {
+    if (document.activeElement === body) return;           // typing in notes
+    if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+    else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(cur - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(main - 1);
+    else if (e.key.toLowerCase() === 'n') toggleNotes();
+    else if (e.key.toLowerCase() === 'f') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  });
+  window.addEventListener('resize', fit);
+  fit();
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+})();
+</script>
+</body>
+</html>

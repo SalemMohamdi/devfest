@@ -54,13 +54,35 @@ def peak_rule(rules: list[AlertRule], bank_id: str | None, channel: str | None) 
     return AlertRule(pct_increase=30.0, min_volume=100.0, abs_threshold=None, capacity_pct=85.0)
 
 
-def is_peak(yhat: float | None, normal: float | None, rule: AlertRule) -> bool:
-    """ARCHITECTURE.md §3.8: yhat >= N*(1+pct) and yhat >= min_volume, or yhat >= abs_threshold."""
+def is_peak(yhat: float | None, normal: float | None, rule: AlertRule, margin: float = 1.0) -> bool:
+    """ARCHITECTURE.md §3.8: yhat >= N*(1+pct)*margin and yhat >= min_volume, or yhat >= abs_threshold.
+
+    margin < 1 only on hours forecast by LightGBM: the model stays below the truth on peak hours, so ML-11
+    calibrated on June the forecast level that best announces a real +30 % peak (see `peak_margins`)."""
     if yhat is None:
         return False
     if rule.abs_threshold is not None and yhat >= rule.abs_threshold:
         return True
-    return normal is not None and yhat >= normal * (1 + rule.pct_increase / 100) and yhat >= rule.min_volume
+    return (normal is not None and yhat >= normal * (1 + rule.pct_increase / 100) * margin
+            and yhat >= rule.min_volume)
+
+
+def peak_margins(model_version: str | None, as_of: str | datetime) -> list[float]:
+    """One factor per lead (index = lead - 1) for `is_peak`, from `ml.predict.peak_margins` (ML-11).
+    1.0 everywhere for baseline runs, or when the ML package or its calibration file is not there."""
+    ones = [1.0] * HORIZON
+    if not model_version or model_version in (BASELINE_MODEL, ML_STUB_MODEL):
+        return ones
+    try:
+        import pandas as pd
+        import ml.predict as mp
+        if not hasattr(mp, "peak_margins"):
+            return ones
+        margins = [float(m) for m in mp.peak_margins(pd.Timestamp(as_of))]
+    except Exception:  # never break a forecast or an alert run because of the calibration file
+        log.warning("peak margins unavailable, using the plain alert rule", exc_info=True)
+        return ones
+    return margins if len(margins) == HORIZON and all(0 < m <= 1 for m in margins) else ones
 
 
 # ---------------------------------------------------------------- baseline model
@@ -346,6 +368,8 @@ def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, b
 
     rules = list(db.scalars(select(AlertRule)))
     rule = peak_rule(rules, None if bank_label == "ALL" else bank_label, None if channel == "ALL" else channel)
+    labels = set(db.scalars(select(ForecastRun.model_version).where(ForecastRun.run_id.in_(list(runs.values())))))
+    margins = peak_margins(labels.pop(), as_of) if len(labels) == 1 else [1.0] * HORIZON
 
     replay = as_of < parse_iso(settings.as_of)
     obs = observed(db, list(runs), channel, _h(as_of, 1), _h(as_of, horizon)) if replay else {}
@@ -357,7 +381,7 @@ def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, b
             "baseline": None if baseline is None else round(baseline, 1),
             "normal": None if normal is None else round(normal, 1),
             "observed": obs.get(ts),
-            "is_peak": is_peak(yhat, normal, rule),
+            "is_peak": is_peak(yhat, normal, rule, margins[lead - 1]),
             "scenario_yhat": None if scen is None or not scenario else round(scen, 1),
         })
     return out

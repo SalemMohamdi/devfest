@@ -5,7 +5,8 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from ml.config import ARTIFACTS, CHANNELS, FORECAST_DECIMALS, HORIZONS, KEY, ML4_REPORTS, MODELS, PEAK_MIN_VOLUME, PEAK_PCT, TZ
+from ml.config import (ARTIFACTS, CHANNELS, FORECAST_DECIMALS, HORIZONS, KEY, ML4_REPORTS, MODELS, PEAK_MIN_VOLUME,
+                       PEAK_PCT, PEAK_THRESHOLD_FILE, TZ)
 from ml.bands import band_metadata, bounds, load_bands
 from ml.clean import sha256
 from ml.events import EVENT_COLUMNS, EventHistory, build_event_matrix
@@ -259,6 +260,46 @@ def model_label(as_of):
     return name
 
 
+@lru_cache(maxsize=4)
+def _read_triggers(path, signature):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def peak_triggers():
+    """{horizon: forecast increase that announces a peak}, calibrated on June by `python -m ml.peak_threshold`.
+
+    Empty when the file is missing, invalid, or calibrated against other bands: then the plain +30 % rule applies.
+    The definition of a REAL peak never changes (observed >= normal x 1.30 and >= 100 tx/h)."""
+    try:
+        data = _read_triggers(PEAK_THRESHOLD_FILE, PEAK_THRESHOLD_FILE.stat().st_mtime_ns)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+    if data.get("quantiles_sha256") != json_fingerprint(band_metadata()):
+        return {}
+    triggers = {}
+    for horizon in HORIZONS:
+        value = data.get("triggers", {}).get(str(horizon))
+        if isinstance(value, (int, float)) and 0 < value <= PEAK_PCT:
+            triggers[horizon] = float(value)
+    return triggers
+
+
+def peak_margins(as_of):
+    """List of 168 factors (lead 1..168) for the backend peak rules: yhat >= N x (1 + pct) x margin.
+
+    margin = (1 + calibrated trigger) / (1 + 30 %) where a LightGBM booster serves that lead, 1.0 elsewhere
+    (baseline, missing booster or no calibration). With the default +30 % rule this gives exactly the calibrated
+    trigger; a stricter admin rule (e.g. +50 %) is lowered in the same proportion."""
+    _, models, _, _ = _artifacts_with_source(_hour(as_of, "as_of"))
+    triggers = peak_triggers()
+    margins = [1.0] * max(HORIZONS)
+    for first, last, horizon in MODELS.values():
+        if horizon in models and horizon in triggers:
+            for lead in range(first, last + 1):
+                margins[lead - 1] = (1 + triggers[horizon]) / (1 + PEAK_PCT)
+    return margins
+
+
 def _scoped_events(events, origin, scope):
     if isinstance(events, EventHistory):
         snapshot = events.snapshot(origin)
@@ -329,7 +370,15 @@ def forecast(history, events, banks, as_of, bank_ids, scenario_events=None):
             load_bands(origin, "optimized_lightgbm"), uncertainty[optimized]
         )
     points["lo"], points["hi"] = np.round(lo, FORECAST_DECIMALS), np.round(hi, FORECAST_DECIMALS)
-    points["is_peak"] = points.normal.gt(0) & points.yhat.ge(points.normal * (1 + PEAK_PCT)) & points.yhat.ge(PEAK_MIN_VOLUME)
+    # Peak announced: forecast >= normal x (1 + trigger). The trigger is the calibrated one (ML-11) on the hours a
+    # LightGBM booster actually forecast, +30 % elsewhere.
+    trigger = np.full(len(points), PEAK_PCT)
+    for first, last, horizon in MODELS.values():
+        calibrated = peak_triggers().get(horizon)
+        if calibrated is not None:
+            trigger[optimized & points.lead.between(first, last).to_numpy()] = calibrated
+    points["is_peak"] = (points.normal.gt(0) & points.yhat.ge(points.normal * (1 + trigger))
+                         & points.yhat.ge(PEAK_MIN_VOLUME))
     if not proposals.empty:
         scenario = pd.concat([official, proposals], ignore_index=True)
         alternative, _, _ = _predict_points(points, history, scenario, banks, origin, models, table, scenario=True)

@@ -14,6 +14,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
 import { featureLabel, fr, label } from "../i18n/fr.js";
 import PageHeader from "../components/PageHeader.jsx";
+import { modelName } from "../utils/ops.js";
 
 // Replay origin: one week before the demo clock, so the 168 forecast hours all have observed values.
 const REPLAY_AS_OF = "2026-10-24T23:00:00+01:00";
@@ -94,6 +95,9 @@ export default function ModelQuality() {
 
   const split = metrics.split ?? {};
   const maxGain = features[0]?.gain || 1;
+  // Which model these figures describe (FORECAST_MODEL on the server): M1's LightGBM or the CatBoost ensemble.
+  const isCatboost = metrics.stage === "catboost_ensemble";
+  const modelLabel = isCatboost ? fr.model.catboostName : fr.model.modelName;
 
   return (
     <Stack gap="md">
@@ -101,7 +105,7 @@ export default function ModelQuality() {
         <div>
           <PageHeader title={fr.model.title} />
           <Text c="dimmed" size="sm">
-            {fr.model.baselineName} → {fr.model.modelName}
+            {fr.model.baselineName} → {modelLabel}
           </Text>
         </div>
         {metrics._mock && <Badge color="orange">MOCK</Badge>}
@@ -112,7 +116,7 @@ export default function ModelQuality() {
           {fr.model.protocol}
         </Text>
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          {["train", "val", "test"].map((k) => (
+          {["train", "val", "test"].filter((k) => split[k]).map((k) => (
             <div key={k}>
               <Text size="xs" c="dimmed">
                 {fr.model.split[k]}
@@ -123,6 +127,11 @@ export default function ModelQuality() {
             </div>
           ))}
         </SimpleGrid>
+        {isCatboost && (
+          <Text size="xs" c="dimmed" mt="xs">
+            {fr.model.catboostNote}
+          </Text>
+        )}
       </Card>
 
       <Card withBorder radius="md" padding="md">
@@ -153,8 +162,8 @@ export default function ModelQuality() {
                   </Table.Td>
                   <Table.Td>{pct(h.coverage_80)}</Table.Td>
                   <Table.Td>
-                    <Badge variant="light" color={h.selected === "lightgbm" ? "satim" : "gray"}>
-                      {h.selected === "lightgbm" ? fr.model.modelName : h.selected ? fr.model.baselineName : fr.common.none}
+                    <Badge variant="light" color={h.selected && h.selected !== "baseline" ? "satim" : "gray"}>
+                      {!h.selected ? fr.common.none : h.selected === "baseline" ? fr.model.baselineName : isCatboost ? fr.ui.model.catboost : fr.model.modelName}
                     </Badge>
                   </Table.Td>
                 </Table.Tr>
@@ -173,6 +182,7 @@ export default function ModelQuality() {
         />
       </Group>
 
+      {(channels.length > 0 || features.length > 0) && (
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
         <Card withBorder radius="md" padding="md">
           <Text fw={600} mb="xs">
@@ -186,7 +196,7 @@ export default function ModelQuality() {
               <Tooltip formatter={(v) => `${v.toFixed(1).replace(".", ",")} %`} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Bar dataKey="baseline" name={fr.model.baselineName} fill={theme.colors.gray[5]} />
-              <Bar dataKey="model" name={fr.model.modelName} fill={theme.colors.satim[6]} />
+              <Bar dataKey="model" name={modelLabel} fill={theme.colors.satim[6]} />
             </BarChart>
           </ResponsiveContainer>
         </Card>
@@ -219,20 +229,21 @@ export default function ModelQuality() {
           </Stack>
         </Card>
       </SimpleGrid>
+      )}
 
       <Card withBorder radius="md" padding="md">
         <Group justify="space-between" mb="xs">
           <Text fw={600}>{fr.forecast.replay}</Text>
           {replay?.model && (
             <Badge variant="light" color="gray">
-              {replay.model}
+              {modelName(replay.model)}
             </Badge>
           )}
         </Group>
         {replayError ? (
           <Alert color="yellow">{replayError}</Alert>
         ) : replay ? (
-          <ForecastChart history={null} forecast={replay} height={320} />
+          <ForecastChart history={null} forecast={replay} height={320} alertDots />
         ) : (
           <Loader m="md" />
         )}

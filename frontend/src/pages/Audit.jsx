@@ -2,9 +2,13 @@
 // Uses from api/client.js (M3): api.getAudit(params)  -> GET /api/audit?entity_id&actor&action&start&end
 // Access: central admin (all) and bank admin (own bank's entities). Others get 403 from the server.
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Group, Loader, Pagination, Select, Stack, Table, Text, TextInput } from "@mantine/core";
+import { Alert, Button, Center, Loader, Stack, Table, Text } from "@mantine/core";
 import { api } from "../api/client.js";
 import { fmtDateTime, fr } from "../i18n/fr.js";
+import EmptyState from "../components/EmptyState.jsx";
+import FilterBar, { FilterSelect, FilterText, countActive } from "../components/FilterBar.jsx";
+import Icon from "../components/Icon.jsx";
+import ListPagination from "../components/ListPagination.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 
 const PAGE_SIZE = 25;
@@ -55,6 +59,7 @@ export default function AuditPage() {
 
   const pageRows = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const set = (k) => (v) => setFilters((f) => ({ ...f, [k]: v?.currentTarget ? v.currentTarget.value : v }));
+  const applyOnEnter = (e) => e.key === "Enter" && setApplied(filters);
   const filterEntity = (id) => { const f = { ...EMPTY, entity_id: id }; setFilters(f); setApplied(f); };
 
   return (
@@ -63,24 +68,25 @@ export default function AuditPage() {
         <PageHeader title={fr.audit.title} subtitle={fr.audit.appendOnly} />
       </div>
 
-      <Group align="flex-end" gap="sm">
-        <TextInput label={fr.audit.columns.entity_id} placeholder="DEC_0051" w={140}
-                   value={filters.entity_id} onChange={set("entity_id")} />
-        <TextInput label={fr.audit.columns.actor_user_id} placeholder="USR_ADM_00" w={150}
-                   value={filters.actor} onChange={set("actor")} />
-        <Select label={fr.audit.columns.action} placeholder={fr.filters.all} clearable w={220}
-                data={Object.entries(fr.audit.actions).map(([value, label]) => ({ value, label }))}
-                value={filters.action} onChange={set("action")} />
-        <TextInput type="date" label={fr.audit.from} w={150} value={filters.start} onChange={set("start")} />
-        <TextInput type="date" label={fr.audit.to} w={150} value={filters.end} onChange={set("end")} />
-        <Button onClick={() => setApplied(filters)}>{fr.audit.apply}</Button>
-        <Button variant="subtle" onClick={() => { setFilters(EMPTY); setApplied(EMPTY); }}>{fr.filters.reset}</Button>
-        <Text size="sm" c="dimmed" ml="auto">{fr.audit.count(shown.length)}</Text>
-      </Group>
+      {/* Text and date fields are applied with "Filtrer" (or Enter); the action list applies at once. */}
+      <FilterBar active={countActive(applied)} onReset={() => { setFilters(EMPTY); setApplied(EMPTY); }}
+                 summary={fr.audit.count(shown.length)}
+                 actions={<Button size="xs" onClick={() => setApplied(filters)} leftSection={<Icon name="search" size={14} />}>
+                   {fr.audit.apply}
+                 </Button>}>
+        <FilterText label={fr.audit.columns.entity_id} placeholder="DEC_0051" value={filters.entity_id}
+                    onChange={set("entity_id")} onKeyDown={applyOnEnter} />
+        <FilterText label={fr.audit.columns.actor_user_id} placeholder="USR_ADM_00" value={filters.actor}
+                    onChange={set("actor")} onKeyDown={applyOnEnter} />
+        <FilterSelect label={fr.audit.columns.action} data={Object.entries(fr.audit.actions).map(([value, label]) => ({ value, label }))}
+                      value={filters.action} onChange={(v) => { const f = { ...filters, action: v }; setFilters(f); setApplied(f); }} />
+        <FilterText type="date" label={fr.audit.from} value={filters.start} onChange={set("start")} onKeyDown={applyOnEnter} />
+        <FilterText type="date" label={fr.audit.to} value={filters.end} onChange={set("end")} onKeyDown={applyOnEnter} />
+      </FilterBar>
 
       {error && <Alert color="red">{error}</Alert>}
 
-      {loading ? <Loader /> : shown.length === 0 ? <Text c="dimmed">{fr.audit.empty}</Text> : (
+      {loading ? <Center py="xl"><Loader /></Center> : shown.length === 0 ? <EmptyState icon="list" text={fr.audit.empty} /> : (
         <>
           <Table.ScrollContainer minWidth={900}>
             <Table striped highlightOnHover verticalSpacing="xs" fz="sm">
@@ -119,9 +125,7 @@ export default function AuditPage() {
               </Table.Tbody>
             </Table>
           </Table.ScrollContainer>
-          {shown.length > PAGE_SIZE && (
-            <Pagination total={Math.ceil(shown.length / PAGE_SIZE)} value={page} onChange={setPage} />
-          )}
+          <ListPagination total={shown.length} page={page} pageSize={PAGE_SIZE} onChange={setPage} />
         </>
       )}
     </Stack>

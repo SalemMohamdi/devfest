@@ -16,7 +16,8 @@
       "normal": 4373,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T01:00:00+01:00",
@@ -28,7 +29,8 @@
       "normal": 2950,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T02:00:00+01:00",
@@ -40,7 +42,8 @@
       "normal": 1714,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T03:00:00+01:00",
@@ -52,7 +55,8 @@
       "normal": 1648,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T04:00:00+01:00",
@@ -64,7 +68,8 @@
       "normal": 1515,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T05:00:00+01:00",
@@ -76,7 +81,8 @@
       "normal": 1747,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T06:00:00+01:00",
@@ -88,7 +94,8 @@
       "normal": 2338,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T07:00:00+01:00",
@@ -100,7 +107,8 @@
       "normal": 3425,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T08:00:00+01:00",
@@ -112,7 +120,8 @@
       "normal": 4115,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T09:00:00+01:00",
@@ -124,7 +133,8 @@
       "normal": 4627,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T10:00:00+01:00",
@@ -136,7 +146,8 @@
       "normal": 5092,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T11:00:00+01:00",
@@ -148,7 +159,8 @@
       "normal": 4847,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T12:00:00+01:00",
@@ -160,7 +172,8 @@
       "normal": 4494,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T13:00:00+01:00",
@@ -172,7 +185,8 @@
       "normal": 5207,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T14:00:00+01:00",
@@ -184,7 +198,8 @@
       "normal": 5200,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T15:00:00+01:00",
@@ -196,7 +211,8 @@
       "normal": 5672,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T16:00:00+01:00",
@@ -208,7 +224,8 @@
       "normal": 6152,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T17:00:00+01:00",
@@ -220,7 +237,8 @@
       "normal": 6453,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T18:00:00+01:00",
@@ -232,7 +250,8 @@
       "normal": 6712,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T19:00:00+01:00",
@@ -244,7 +263,8 @@
       "normal": 7424,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T20:00:00+01:00",
@@ -256,7 +276,8 @@
       "normal": 7034,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T21:00:00+01:00",
@@ -268,7 +289,8 @@
       "normal": 6700,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T22:00:00+01:00",
@@ -280,7 +302,8 @@
       "normal": 5915,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-01T23:00:00+01:00",
@@ -292,7 +315,8 @@
       "normal": 4357,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T00:00:00+01:00",
@@ -304,7 +328,8 @@
       "normal": 4020,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T01:00:00+01:00",
@@ -316,7 +341,8 @@
       "normal": 2855,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T02:00:00+01:00",
@@ -328,7 +354,8 @@
       "normal": 1507,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T03:00:00+01:00",
@@ -340,7 +367,8 @@
       "normal": 1536,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T04:00:00+01:00",
@@ -352,7 +380,8 @@
       "normal": 1774,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T05:00:00+01:00",
@@ -364,7 +393,8 @@
       "normal": 1804,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T06:00:00+01:00",
@@ -376,7 +406,8 @@
       "normal": 2208,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T07:00:00+01:00",
@@ -388,7 +419,8 @@
       "normal": 3140,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T08:00:00+01:00",
@@ -400,7 +432,8 @@
       "normal": 4450,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T09:00:00+01:00",
@@ -412,7 +445,8 @@
       "normal": 5331,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T10:00:00+01:00",
@@ -424,7 +458,8 @@
       "normal": 5363,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T11:00:00+01:00",
@@ -436,7 +471,8 @@
       "normal": 5074,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T12:00:00+01:00",
@@ -448,7 +484,8 @@
       "normal": 4922,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T13:00:00+01:00",
@@ -460,7 +497,8 @@
       "normal": 5547,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T14:00:00+01:00",
@@ -472,7 +510,8 @@
       "normal": 4932,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T15:00:00+01:00",
@@ -484,7 +523,8 @@
       "normal": 5594,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T16:00:00+01:00",
@@ -496,7 +536,8 @@
       "normal": 5874,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T17:00:00+01:00",
@@ -508,7 +549,8 @@
       "normal": 6762,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T18:00:00+01:00",
@@ -520,7 +562,8 @@
       "normal": 6868,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T19:00:00+01:00",
@@ -532,7 +575,8 @@
       "normal": 7435,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T20:00:00+01:00",
@@ -544,7 +588,8 @@
       "normal": 7990,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T21:00:00+01:00",
@@ -556,7 +601,8 @@
       "normal": 6464,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T22:00:00+01:00",
@@ -568,7 +614,8 @@
       "normal": 6952,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-02T23:00:00+01:00",
@@ -580,7 +627,8 @@
       "normal": 4490,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T00:00:00+01:00",
@@ -592,7 +640,8 @@
       "normal": 3880,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T01:00:00+01:00",
@@ -604,7 +653,8 @@
       "normal": 2679,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T02:00:00+01:00",
@@ -616,7 +666,8 @@
       "normal": 1846,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T03:00:00+01:00",
@@ -628,7 +679,8 @@
       "normal": 1744,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T04:00:00+01:00",
@@ -640,7 +692,8 @@
       "normal": 1620,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T05:00:00+01:00",
@@ -652,7 +705,8 @@
       "normal": 1950,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T06:00:00+01:00",
@@ -664,7 +718,8 @@
       "normal": 2537,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T07:00:00+01:00",
@@ -676,7 +731,8 @@
       "normal": 3832,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T08:00:00+01:00",
@@ -688,7 +744,8 @@
       "normal": 4648,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T09:00:00+01:00",
@@ -700,7 +757,8 @@
       "normal": 4730,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T10:00:00+01:00",
@@ -712,7 +770,8 @@
       "normal": 5328,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T11:00:00+01:00",
@@ -724,7 +783,8 @@
       "normal": 5618,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T12:00:00+01:00",
@@ -736,7 +796,8 @@
       "normal": 5413,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T13:00:00+01:00",
@@ -748,7 +809,8 @@
       "normal": 5039,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T14:00:00+01:00",
@@ -760,7 +822,8 @@
       "normal": 5364,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T15:00:00+01:00",
@@ -772,7 +835,8 @@
       "normal": 5182,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T16:00:00+01:00",
@@ -784,7 +848,8 @@
       "normal": 5753,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T17:00:00+01:00",
@@ -796,7 +861,8 @@
       "normal": 6508,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T18:00:00+01:00",
@@ -808,7 +874,8 @@
       "normal": 6957,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T19:00:00+01:00",
@@ -820,7 +887,8 @@
       "normal": 7643,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T20:00:00+01:00",
@@ -832,7 +900,8 @@
       "normal": 8078,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T21:00:00+01:00",
@@ -844,7 +913,8 @@
       "normal": 7406,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T22:00:00+01:00",
@@ -856,7 +926,8 @@
       "normal": 6410,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-03T23:00:00+01:00",
@@ -868,7 +939,8 @@
       "normal": 4312,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T00:00:00+01:00",
@@ -880,7 +952,8 @@
       "normal": 4154,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T01:00:00+01:00",
@@ -892,7 +965,8 @@
       "normal": 2504,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T02:00:00+01:00",
@@ -904,7 +978,8 @@
       "normal": 1677,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T03:00:00+01:00",
@@ -916,7 +991,8 @@
       "normal": 1598,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T04:00:00+01:00",
@@ -928,7 +1004,8 @@
       "normal": 1614,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T05:00:00+01:00",
@@ -940,7 +1017,8 @@
       "normal": 1975,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T06:00:00+01:00",
@@ -952,7 +1030,8 @@
       "normal": 2654,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T07:00:00+01:00",
@@ -964,7 +1043,8 @@
       "normal": 3504,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T08:00:00+01:00",
@@ -976,7 +1056,8 @@
       "normal": 4110,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T09:00:00+01:00",
@@ -988,7 +1069,8 @@
       "normal": 4778,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T10:00:00+01:00",
@@ -1000,7 +1082,8 @@
       "normal": 5248,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T11:00:00+01:00",
@@ -1012,7 +1095,8 @@
       "normal": 4818,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T12:00:00+01:00",
@@ -1024,7 +1108,8 @@
       "normal": 5123,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T13:00:00+01:00",
@@ -1036,7 +1121,8 @@
       "normal": 4630,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T14:00:00+01:00",
@@ -1048,7 +1134,8 @@
       "normal": 5312,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T15:00:00+01:00",
@@ -1060,7 +1147,8 @@
       "normal": 5933,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T16:00:00+01:00",
@@ -1072,7 +1160,8 @@
       "normal": 6210,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T17:00:00+01:00",
@@ -1084,7 +1173,8 @@
       "normal": 6238,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T18:00:00+01:00",
@@ -1096,7 +1186,8 @@
       "normal": 7250,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T19:00:00+01:00",
@@ -1108,7 +1199,8 @@
       "normal": 6760,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T20:00:00+01:00",
@@ -1120,7 +1212,8 @@
       "normal": 7875,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T21:00:00+01:00",
@@ -1132,7 +1225,8 @@
       "normal": 7380,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T22:00:00+01:00",
@@ -1144,7 +1238,8 @@
       "normal": 6054,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-04T23:00:00+01:00",
@@ -1156,7 +1251,8 @@
       "normal": 5021,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T00:00:00+01:00",
@@ -1168,7 +1264,8 @@
       "normal": 3613,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T01:00:00+01:00",
@@ -1180,7 +1277,8 @@
       "normal": 2574,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T02:00:00+01:00",
@@ -1192,7 +1290,8 @@
       "normal": 1962,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T03:00:00+01:00",
@@ -1204,7 +1303,8 @@
       "normal": 1742,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T04:00:00+01:00",
@@ -1216,7 +1316,8 @@
       "normal": 1494,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T05:00:00+01:00",
@@ -1228,7 +1329,8 @@
       "normal": 1801,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T06:00:00+01:00",
@@ -1240,7 +1342,8 @@
       "normal": 2601,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T07:00:00+01:00",
@@ -1252,7 +1355,8 @@
       "normal": 3110,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T08:00:00+01:00",
@@ -1264,7 +1368,8 @@
       "normal": 4534,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T09:00:00+01:00",
@@ -1276,7 +1381,8 @@
       "normal": 5034,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T10:00:00+01:00",
@@ -1288,7 +1394,8 @@
       "normal": 4841,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T11:00:00+01:00",
@@ -1300,7 +1407,8 @@
       "normal": 5701,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T12:00:00+01:00",
@@ -1312,7 +1420,8 @@
       "normal": 5373,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T13:00:00+01:00",
@@ -1324,7 +1433,8 @@
       "normal": 4822,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T14:00:00+01:00",
@@ -1336,7 +1446,8 @@
       "normal": 6024,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T15:00:00+01:00",
@@ -1348,7 +1459,8 @@
       "normal": 6180,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T16:00:00+01:00",
@@ -1360,7 +1472,8 @@
       "normal": 6802,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T17:00:00+01:00",
@@ -1372,7 +1485,8 @@
       "normal": 7630,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T18:00:00+01:00",
@@ -1384,7 +1498,8 @@
       "normal": 7802,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T19:00:00+01:00",
@@ -1396,7 +1511,8 @@
       "normal": 7301,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T20:00:00+01:00",
@@ -1408,7 +1524,8 @@
       "normal": 7006,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T21:00:00+01:00",
@@ -1420,7 +1537,8 @@
       "normal": 6961,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T22:00:00+01:00",
@@ -1432,7 +1550,8 @@
       "normal": 6240,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-05T23:00:00+01:00",
@@ -1444,7 +1563,8 @@
       "normal": 4627,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T00:00:00+01:00",
@@ -1456,7 +1576,8 @@
       "normal": 3755,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T01:00:00+01:00",
@@ -1468,7 +1589,8 @@
       "normal": 2440,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T02:00:00+01:00",
@@ -1480,7 +1602,8 @@
       "normal": 1779,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T03:00:00+01:00",
@@ -1492,7 +1615,8 @@
       "normal": 1734,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T04:00:00+01:00",
@@ -1504,7 +1628,8 @@
       "normal": 1642,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T05:00:00+01:00",
@@ -1516,7 +1641,8 @@
       "normal": 1779,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T06:00:00+01:00",
@@ -1528,7 +1654,8 @@
       "normal": 2622,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T07:00:00+01:00",
@@ -1540,7 +1667,8 @@
       "normal": 1350,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T08:00:00+01:00",
@@ -1552,7 +1680,8 @@
       "normal": 1715,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T09:00:00+01:00",
@@ -1564,7 +1693,8 @@
       "normal": 1974,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T10:00:00+01:00",
@@ -1576,7 +1706,8 @@
       "normal": 2140,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T11:00:00+01:00",
@@ -1588,7 +1719,8 @@
       "normal": 2070,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T12:00:00+01:00",
@@ -1600,7 +1732,8 @@
       "normal": 1242,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T13:00:00+01:00",
@@ -1612,7 +1745,8 @@
       "normal": 1355,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T14:00:00+01:00",
@@ -1624,7 +1758,8 @@
       "normal": 1436,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T15:00:00+01:00",
@@ -1636,7 +1771,8 @@
       "normal": 4520,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T16:00:00+01:00",
@@ -1648,7 +1784,8 @@
       "normal": 4669,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T17:00:00+01:00",
@@ -1660,7 +1797,8 @@
       "normal": 4820,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T18:00:00+01:00",
@@ -1672,7 +1810,8 @@
       "normal": 9017,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T19:00:00+01:00",
@@ -1684,7 +1823,8 @@
       "normal": 8988,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T20:00:00+01:00",
@@ -1696,7 +1836,8 @@
       "normal": 9788,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T21:00:00+01:00",
@@ -1708,7 +1849,8 @@
       "normal": 9195,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T22:00:00+01:00",
@@ -1720,7 +1862,8 @@
       "normal": 8008,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-06T23:00:00+01:00",
@@ -1732,7 +1875,8 @@
       "normal": 6458,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T00:00:00+01:00",
@@ -1744,7 +1888,8 @@
       "normal": 3816,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T01:00:00+01:00",
@@ -1756,7 +1901,8 @@
       "normal": 2671,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T02:00:00+01:00",
@@ -1768,7 +1914,8 @@
       "normal": 1869,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T03:00:00+01:00",
@@ -1780,7 +1927,8 @@
       "normal": 1828,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T04:00:00+01:00",
@@ -1792,7 +1940,8 @@
       "normal": 1560,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T05:00:00+01:00",
@@ -1804,7 +1953,8 @@
       "normal": 1795,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T06:00:00+01:00",
@@ -1816,7 +1966,8 @@
       "normal": 2640,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T07:00:00+01:00",
@@ -1828,7 +1979,8 @@
       "normal": 3580,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T08:00:00+01:00",
@@ -1840,7 +1992,8 @@
       "normal": 3838,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T09:00:00+01:00",
@@ -1852,7 +2005,8 @@
       "normal": 4543,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T10:00:00+01:00",
@@ -1864,7 +2018,8 @@
       "normal": 5910,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T11:00:00+01:00",
@@ -1876,7 +2031,8 @@
       "normal": 5254,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T12:00:00+01:00",
@@ -1888,7 +2044,8 @@
       "normal": 5308,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T13:00:00+01:00",
@@ -1900,7 +2057,8 @@
       "normal": 4740,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T14:00:00+01:00",
@@ -1912,7 +2070,8 @@
       "normal": 6407,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T15:00:00+01:00",
@@ -1924,7 +2083,8 @@
       "normal": 6004,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T16:00:00+01:00",
@@ -1936,7 +2096,8 @@
       "normal": 6898,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T17:00:00+01:00",
@@ -1948,7 +2109,8 @@
       "normal": 7116,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T18:00:00+01:00",
@@ -1960,7 +2122,8 @@
       "normal": 8827,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T19:00:00+01:00",
@@ -1972,7 +2135,8 @@
       "normal": 9342,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T20:00:00+01:00",
@@ -1984,7 +2148,8 @@
       "normal": 9728,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T21:00:00+01:00",
@@ -1996,7 +2161,8 @@
       "normal": 9298,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T22:00:00+01:00",
@@ -2008,7 +2174,8 @@
       "normal": 7738,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     },
     {
       "ts": "2026-11-07T23:00:00+01:00",
@@ -2020,7 +2187,8 @@
       "normal": 7605,
       "observed": null,
       "is_peak": false,
-      "scenario_yhat": null
+      "scenario_yhat": null,
+      "alert_series": 0
     }
   ],
   "explanations": [],
