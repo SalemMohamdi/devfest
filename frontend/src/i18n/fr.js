@@ -297,6 +297,29 @@ export const fr = {
     empty: "Aucun événement en attente.",
   },
 
+  whatIf: {
+    title: "Et si…",
+    back: "Retour aux détails",
+    choice: "Scénario",
+    action: {
+      remove: "Retirer l’événement",
+      move: "Déplacer l’événement",
+      impact: "Changer l’impact",
+      confirm: "Confirmer l’événement",
+    },
+    curve: { remove: "Sans l’événement", move: "Date simulée", impact: "Impact simulé", confirm: "Si confirmé" },
+    newStart: "Nouveau début (heure d’Alger)",
+    keepDuration: "Durée conservée",
+    newImpact: "Nouvel impact",
+    compare: "Comparer les prévisions",
+    readOnly: "Simulation en lecture seule",
+    shiftedPeriod: "Période simulée",
+    volume: "Transactions sur les heures affectées",
+    peak: "Pic horaire sur ces heures",
+    noChange: "Aucun écart estimé sur les 7 prochains jours.",
+    unavailable: "Ce scénario n’est plus disponible pour cet événement.",
+  },
+
   audit: {
     title: "Journal d'audit",
     columns: { action_timestamp: "Date", actor_user_id: "Acteur", action: "Action", entity_id: "Élément", field_changed: "Champ", old_value: "Ancienne valeur", new_value: "Nouvelle valeur", comment: "Commentaire" },

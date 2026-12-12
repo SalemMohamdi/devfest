@@ -21,6 +21,12 @@ const hourOf = (iso) => `${iso.slice(0, 13)}:00:00+01:00`; // floor to the hour,
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const hhmm = (iso) => `${iso.slice(11, 13)}h`;
 
+function visiblePeriod(start, end, first, last) {
+  const x1 = hourOf(start) < first ? first : hourOf(start);
+  const x2 = hourOf(end) > last ? last : hourOf(end);
+  return x1 <= x2 ? [x1, x2] : null;
+}
+
 /** Merge history + forecast points into one row per hour. */
 function hourlyRows(history, points) {
   const rows = new Map();
@@ -126,6 +132,7 @@ function ChartTooltip({ active, payload, events, daily, comparison, forecastLabe
 
 export default function ForecastChart({
   history, forecast, events = [], hours = 168, daily = false, height = 360, comparison = false,
+  comparisonLabel, comparisonPeriod,
 }) {
   const theme = useMantineTheme();
   // Axis, grid and observed-line colors follow the color scheme (the wall screen is dark).
@@ -137,7 +144,7 @@ export default function ForecastChart({
   const rows = useMemo(() => (daily ? dailyRows(history, points) : hourlyRows(history, points)), [daily, history, points]);
   const hasScenario = !daily && rows.some((r) => r.scenario != null);
   const forecastLabel = comparison ? fr.validation.preview.current : fr.forecast.forecast;
-  const scenarioLabel = comparison ? fr.validation.preview.approved : fr.forecast.scenario;
+  const scenarioLabel = comparison ? (comparisonLabel ?? fr.validation.preview.approved) : fr.forecast.scenario;
   const scenarioLine = hasScenario && (
     <Line dataKey="scenario" name={scenarioLabel} stroke={theme.colors.orange[6]} strokeDasharray="6 3"
           dot={false} strokeWidth={comparison ? 2.5 : 1.5} isAnimationActive={false} />
@@ -152,6 +159,7 @@ export default function ForecastChart({
   }
   const first = rows[0].ts;
   const last = rows[rows.length - 1].ts;
+  const shifted = comparisonPeriod && visiblePeriod(...comparisonPeriod, first, last);
   const firstForecast = rows.find((r) => r.yhat != null)?.ts;
   const asOf = forecast?.as_of ? (daily ? null : hourOf(forecast.as_of)) : null;
   const shortRange = !daily && hours <= 24;
@@ -204,9 +212,9 @@ export default function ForecastChart({
 
         {!daily &&
           events.map((e) => {
-            const x1 = hourOf(e.start) < first ? first : hourOf(e.start);
-            const x2 = hourOf(e.end) > last ? last : hourOf(e.end);
-            if (!(x1 <= x2 && x1 <= last && x2 >= first)) return null;
+            const period = visiblePeriod(e.start, e.end, first, last);
+            if (!period) return null;
+            const [x1, x2] = period;
             if (comparison && x1 === x2) {
               return <ReferenceLine key={e.event_id} x={x1} stroke={statusColor(e.status)} strokeDasharray="3 3" />;
             }
@@ -215,6 +223,13 @@ export default function ForecastChart({
                              stroke="none" ifOverflow="hidden" />
             );
           })}
+
+        {!daily && shifted && (
+          shifted[0] === shifted[1]
+            ? <ReferenceLine x={shifted[0]} stroke={theme.colors.orange[6]} strokeDasharray="4 3" />
+            : <ReferenceArea x1={shifted[0]} x2={shifted[1]} fill={theme.colors.orange[5]} fillOpacity={0.1}
+                             stroke={theme.colors.orange[5]} strokeDasharray="4 3" ifOverflow="hidden" />
+        )}
 
         {asOf && asOf >= first && asOf <= last && (
           <ReferenceLine x={asOf} stroke={ink} strokeDasharray="4 3"

@@ -7,6 +7,7 @@
 - Approving re-runs the forecast of the event's bank.
 """
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -15,8 +16,9 @@ from sqlalchemy.orm import Session
 from backend.app.codes import CHANNELS, IMPACT_ORDER
 from backend.app.db import get_db
 from backend.app.models import AuditLog, Event, EventCategory, User
-from backend.app.schemas import ApprovalPreviewOut, ApproveIn, AuditOut, EventIn, EventOut, EventPatch, RejectIn
-from backend.app.scope import can_see_event
+from backend.app.schemas import (ApprovalPreviewOut, ApproveIn, AuditOut, CalendarWhatIfOut, EventIn,
+                                 EventOut, EventPatch, RejectIn)
+from backend.app.scope import can_see_event, resolve_bank_ids
 from backend.app.security import get_current_user
 from backend.app.services import audit, forecasting, validation
 from backend.app.timeutil import now, parse_iso, to_iso
@@ -261,6 +263,52 @@ def approval_preview(event_id: str, db: Session = Depends(get_db),
                      user: User = Depends(get_current_user)) -> ApprovalPreviewOut:
     """Forecast with and without approval of this pending declaration."""
     return ApprovalPreviewOut(**forecasting.preview_approval(db, _validate(db, user, event_id)))
+
+
+@router.get("/{event_id}/what-if", response_model=CalendarWhatIfOut)
+def calendar_what_if(
+    event_id: str, action: Literal["remove", "move", "impact", "confirm"],
+    bank_id: str | None = None, start: str | None = None, impact: str | None = None,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> CalendarWhatIfOut:
+    """Compare the live forecast with one hypothetical change to a visible event."""
+    event = get_visible_event(db, user, event_id)
+    shared = event.source == "calendar"
+    active = event.status in ("confirme", "estime") if shared else event.status == "approuve"
+    allowed = shared and event.status in ("estime", "propose") if action == "confirm" else (
+        active and (shared or action != "impact")
+    )
+    if not allowed:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="This scenario is unavailable for the event")
+
+    if shared:
+        if bank_id == "ALL":
+            raise _bad("Select one bank for the comparison")
+        _, bank_ids = resolve_bank_ids(user, bank_id)
+        selected_bank = bank_ids[0]
+    else:
+        selected_bank, _ = resolve_bank_ids(user, event.bank_id)
+        if bank_id is not None and bank_id != selected_bank:
+            raise _bad("Use the declaring bank for the comparison")
+
+    changes = None
+    if action == "move":
+        if not start:
+            raise _bad("Choose a new start time")
+        new_start = _iso(start, "start")
+        duration = parse_iso(event.end) - parse_iso(event.start)
+        try:
+            new_end = to_iso(parse_iso(new_start) + duration)
+        except OverflowError:
+            raise _bad("The moved event ends outside supported dates") from None
+        changes = {"start": new_start, "end": new_end}
+    elif action == "impact":
+        _check_impact(impact)
+        changes = {"impact": impact}
+    elif action == "confirm":
+        changes = {"status": "confirme", "confidence": 1.0}
+
+    return CalendarWhatIfOut(**forecasting.compare_calendar_event(db, event, selected_bank, changes))
 
 
 def _decide(db: Session, user: User, e: Event, new_status: str, action: str, comment: str | None) -> None:

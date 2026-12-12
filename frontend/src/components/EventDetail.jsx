@@ -1,12 +1,13 @@
 // EventDetail — side drawer with one event (GET /events/{id}) and its history (GET /events/{id}/history).
 // The server answers 404 for an event the user may not see: we just show the error, never guess.
 // Props: eventId (null = closed), onClose, categories (from /meta, for the French category name).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Alert, Badge, Divider, Drawer, Group, Loader, SimpleGrid, Stack, Text, Timeline, Title, Tooltip,
+  Alert, Badge, Button, Divider, Drawer, Group, Loader, SimpleGrid, Stack, Text, Timeline, Title, Tooltip,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { colors, fmtDateTime, fmtPeriod, fr, label } from "../i18n/fr.js";
+import Icon from "./Icon.jsx";
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
@@ -39,13 +40,19 @@ function Field({ name, children }) {
   );
 }
 
-export default function EventDetail({ eventId, onClose, categories = [] }) {
+export default function EventDetail({ eventId, onClose, categories = [], renderWhatIf }) {
   const [event, setEvent] = useState(null);
   const [history, setHistory] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [whatIfOpen, setWhatIfOpen] = useState(false);
+  const whatIfButton = useRef(null);
+  const backButton = useRef(null);
+  const restoreFocus = useRef(false);
 
   useEffect(() => {
+    setWhatIfOpen(false);
+    restoreFocus.current = false;
     if (!eventId) return;
     let cancelled = false;
     setLoading(true);
@@ -65,21 +72,43 @@ export default function EventDetail({ eventId, onClose, categories = [] }) {
     };
   }, [eventId]);
 
+  useEffect(() => {
+    if (whatIfOpen) backButton.current?.focus();
+    else if (restoreFocus.current) {
+      whatIfButton.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [whatIfOpen]);
+
   const categoryName = (code) => categories.find((c) => c.code === code)?.label_fr ?? code;
-  const e = event;
+  const e = event?.event_id === eventId ? event : null;
+  const whatIf = e && renderWhatIf?.(e);
+  const showWhatIf = whatIfOpen && whatIf;
 
   return (
     <Drawer
       opened={Boolean(eventId)}
       onClose={onClose}
       position="right"
-      size="lg"
-      title={<Text fw={600}>{fr.common.details}</Text>}
+      size={showWhatIf ? "xl" : "lg"}
+      title={<Text fw={600}>{showWhatIf ? fr.whatIf.title : fr.common.details}</Text>}
     >
       {loading && <Loader m="md" />}
       {error && <Alert color="red">{error}</Alert>}
 
-      {e && (
+      {showWhatIf ? (
+        <Stack gap="md">
+          <Button ref={backButton} variant="subtle" size="xs" w="fit-content"
+                  leftSection={<Icon name="chevronLeft" size={14} />}
+                  onClick={() => {
+                    restoreFocus.current = true;
+                    setWhatIfOpen(false);
+                  }}>
+            {fr.whatIf.back}
+          </Button>
+          {whatIf}
+        </Stack>
+      ) : e && (
         <Stack gap="md">
           <div>
             <Group gap="xs" mb={4}>
@@ -103,6 +132,13 @@ export default function EventDetail({ eventId, onClose, categories = [] }) {
               {fmtPeriod(e.start, e.end)}
             </Text>
           </div>
+
+          {whatIf && (
+            <Button ref={whatIfButton} variant="light" size="xs" w="fit-content"
+                    leftSection={<Icon name="chart" size={16} />} onClick={() => setWhatIfOpen(true)}>
+              {fr.whatIf.title}
+            </Button>
+          )}
 
           {fr.eventStatusHelp[e.status] && (
             <Alert variant="light" color={colors.eventStatus[e.status] ?? "gray"} p="xs">

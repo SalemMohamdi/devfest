@@ -77,6 +77,15 @@ def declare(title: str, **overrides) -> str:
     return r.json()["event_id"]
 
 
+def saved_state():
+    with SessionLocal() as db:
+        counts = tuple(db.scalar(select(func.count()).select_from(table)) for table in (
+            AuditLog, ForecastExplanation, ForecastPoint, ForecastRun,
+        ))
+        alerts = db.execute(select(Alert.alert_id, Alert.status).order_by(Alert.alert_id)).all()
+    return counts, alerts
+
+
 def test_declare_scenario_approve_then_explained():
     run(CENTRAL, "BNK_01")
     run(CENTRAL, "BNK_02")  # fresh runs with today's model, so "before" and "after" come from the same engine
@@ -162,14 +171,6 @@ def test_approval_preview_matches_approval_with_overlapping_events():
     event_id = declare("Billetterie à simuler", start=start, end=end)
     event_path = f"/api/events/{event_id}"
 
-    def saved_state():
-        with SessionLocal() as db:
-            counts = tuple(db.scalar(select(func.count()).select_from(table)) for table in (
-                AuditLog, ForecastExplanation, ForecastPoint, ForecastRun,
-            ))
-            alerts = db.execute(select(Alert.alert_id, Alert.status).order_by(Alert.alert_id)).all()
-        return counts, alerts
-
     state = saved_state()
     event = client.get(event_path, headers=headers).json()
     response = client.get(f"{event_path}/approval-preview", headers=headers)
@@ -219,3 +220,53 @@ def test_preview_includes_phase_effects_when_event_dates_are_outside_horizon(
     after = forecast(B01)
     assert [(p["ts"], p["scenario_yhat"]) for p in points] == [(p["ts"], p["yhat"]) for p in after["points"]]
     assert event_id in [effect["event_id"] for effect in after["explanations"]]
+
+
+def test_calendar_what_if_removes_and_moves_only_the_selected_approved_event(monkeypatch):
+    # Check the served volumes across three runs without recomputing the separate per-event explanations.
+    monkeypatch.setattr(mp, "explain", lambda **kwargs: [])
+    start, end = _free_window()
+    headers = auth(CENTRAL)
+    run(CENTRAL, "BNK_01")
+    without = forecast(B01)["points"]
+    event_id = declare("Billetterie à déplacer", start=start, end=end)
+    path = f"/api/events/{event_id}"
+    assert client.post(f"{path}/approve", headers=headers).status_code == 200
+    current = forecast(B01)["points"]
+    assert any(p["yhat"] != q["yhat"] for p, q in zip(current, without, strict=True))
+    event = client.get(path, headers=headers).json()
+    state = saved_state()
+
+    removed = client.get(f"{path}/what-if", params={"action": "remove"}, headers=auth(B01))
+    assert removed.status_code == 200, removed.text
+    removed = removed.json()
+    assert removed["bank_id"] == "BNK_01"
+    assert removed["channels"] == ["ECOMMERCE"]
+    assert removed["scenario_period"] is None
+    assert [(p["ts"], p["yhat"]) for p in removed["points"]] == [(p["ts"], p["yhat"]) for p in current]
+    assert [(p["ts"], p["scenario_yhat"]) for p in removed["points"]] == [(p["ts"], p["yhat"]) for p in without]
+
+    new_start, new_end = _free_window()
+    moved = client.get(f"{path}/what-if", params={"action": "move", "start": new_start}, headers=headers)
+    assert moved.status_code == 200, moved.text
+    moved = moved.json()
+    assert moved["scenario_period"] == [new_start, new_end]
+    assert saved_state() == state
+    assert client.get(path, headers=headers).json() == event
+
+    assert client.patch(path, json={"start": new_start, "end": new_end}, headers=headers).status_code == 200
+    run(CENTRAL, "BNK_01")
+    after = forecast(B01)["points"]
+    assert [(p["ts"], p["scenario_yhat"]) for p in moved["points"]] == [(p["ts"], p["yhat"]) for p in after]
+
+
+@pytest.mark.parametrize("event_id,params", [
+    ("CAL_0010", {"action": "impact", "impact": "eleve"}),
+    ("CAL_0073", {"action": "confirm"}),
+])
+def test_shared_calendar_what_if_uses_the_event_features(event_id, params):
+    res = client.get(f"/api/events/{event_id}/what-if", params={"bank_id": "BNK_01", **params}, headers=auth(CENTRAL))
+    assert res.status_code == 200, res.text
+    result = res.json()
+    assert len(result["points"]) == 168 and not result["fallback"]
+    assert any(p["scenario_yhat"] != p["yhat"] for p in result["points"])

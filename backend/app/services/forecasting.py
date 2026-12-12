@@ -195,11 +195,12 @@ def _num(value) -> float | None:
 
 def ml_forecast(
     db: Session, banks: list[Bank], as_of: datetime, *, preview_event: Event | None = None,
+    preview_changes: dict | None = None,
 ) -> tuple[list[dict], list[dict]] | None:
     """Call ml.predict.forecast (+ explain when available) once per bank, so each bank only gets the events it
     may use (CLAUDE.md §7.5, §7.8). Returns (points, explanations), or None when the ML is not available,
-    so the caller falls back to the built-in baseline. An approval preview compares the official
-    forecast with a copy where only preview_event is approved, and skips general scenarios and explanations."""
+    so the caller falls back to the built-in baseline. Event previews compare the current event with
+    an in-memory replacement (or removal). They skip general scenarios and explanations."""
     if settings.forecast_model == "baseline":
         return None
     try:
@@ -219,18 +220,20 @@ def ml_forecast(
             events = _events_frame(_counting_events(db, bank.bank_id), as_of, live)
             scenario = _scenario_events(db, bank.bank_id) if preview_event is None else []
             if preview_event is not None:
-                # The pending snapshot is the one the validator asked about, even if someone approves concurrently.
-                events = events.loc[events.event_id.ne(preview_event.event_id)]
+                # Use the same snapshot of the selected event for both curves.
+                other_events = events.loc[events.event_id.ne(preview_event.event_id)]
+                selected = _events_frame([preview_event], as_of, live)
+                events = pd.concat([other_events, selected], ignore_index=True).sort_values("event_id")
+                alternative = other_events
+                if preview_changes is not None:
+                    variant = selected.assign(updated_at=to_iso(as_of), **preview_changes)
+                    alternative = pd.concat([other_events, variant], ignore_index=True).sort_values("event_id")
             args = dict(history=hist, events=events, banks=banks_df, as_of=pd.Timestamp(as_of),
                         bank_ids=[bank.bank_id],
                         scenario_events=_events_frame(scenario, as_of, live) if scenario else None)
             out = mp.forecast(**args)
             if preview_event is not None:
-                approved = _events_frame([preview_event], as_of, live).assign(
-                    status="approuve", validated_at=to_iso(as_of), updated_at=to_iso(as_of),
-                )
-                with_event = pd.concat([events, approved], ignore_index=True).sort_values("event_id")
-                after = mp.forecast(**{**args, "events": with_event})
+                after = mp.forecast(**{**args, "events": alternative})
                 keys = ["channel", "lead"]
                 out["scenario_yhat"] = after.set_index(keys).yhat.reindex(out.set_index(keys).index).to_numpy()
             for r in out.to_dict("records"):
@@ -253,6 +256,24 @@ def ml_forecast(
     except Exception:  # noqa: BLE001 — the demo must never break because of the model
         log.exception("ml.predict failed -> baseline")
         return None
+
+
+def _comparison_totals(
+    points: list[dict], requested_channels: list[str], window: tuple[str, str] | None = None,
+) -> tuple[list[str], list[dict]]:
+    covered = {p["channel"] for p in points if window is None or window[0] <= p["ts"] <= window[1]}
+    channels = [channel for channel in requested_channels if channel in covered]
+    totals = {}
+    for point in points:
+        if point["channel"] in channels:
+            key = (point["lead"], point["ts"])
+            total = totals.setdefault(key, [0.0, 0.0])
+            total[0] += point["yhat"]
+            total[1] += point["yhat"] if point["scenario_yhat"] is None else point["scenario_yhat"]
+    return channels, [
+        {"ts": ts, "lead": lead, "yhat": round(current, 1), "scenario_yhat": round(scenario, 1)}
+        for (lead, ts), (current, scenario) in sorted(totals.items())
+    ]
 
 
 def preview_approval(db: Session, event: Event) -> dict:
@@ -280,7 +301,10 @@ def preview_approval(db: Session, event: Event) -> dict:
         return preview
 
     bank = db.get(Bank, event.bank_id)
-    result = ml_forecast(db, [bank], as_of, preview_event=event)
+    result = ml_forecast(
+        db, [bank], as_of, preview_event=event,
+        preview_changes={"status": "approuve", "validated_at": to_iso(as_of)},
+    )
     preview["fallback"] = result is None
     if result is None:
         if preview["window"] is None:
@@ -289,19 +313,7 @@ def preview_approval(db: Session, event: Event) -> dict:
         points = baseline_forecast(db, [bank], as_of, [])
     else:
         points = result[0]
-    covered = {p["channel"] for p in points if first <= p["ts"] <= last}
-    channels = [channel for channel in event.channel_list if channel in covered]
-    totals = {}
-    for point in points:
-        if point["channel"] in channels:
-            key = (point["lead"], point["ts"])
-            total = totals.setdefault(key, [0.0, 0.0])
-            total[0] += point["yhat"]
-            total[1] += point["yhat"] if point["scenario_yhat"] is None else point["scenario_yhat"]
-    comparison = [
-        {"ts": ts, "lead": lead, "yhat": round(current, 1), "scenario_yhat": round(approved, 1)}
-        for (lead, ts), (current, approved) in sorted(totals.items())
-    ]
+    channels, comparison = _comparison_totals(points, event.channel_list, (first, last))
     phases = {"before": [], "during": [], "after": []}
     for point in comparison:
         ts = point["ts"]
@@ -315,6 +327,21 @@ def preview_approval(db: Session, event: Event) -> dict:
         preview["channels"] = channels
         preview["points"] = comparison
     return preview
+
+
+def compare_calendar_event(db: Session, event: Event, bank_id: str, changes: dict | None) -> dict:
+    """Compare an existing event and a single hypothetical change over the live forecast horizon."""
+    as_of = check_as_of(None)
+    bank = db.get(Bank, bank_id)
+    result = ml_forecast(db, [bank], as_of, preview_event=event, preview_changes=changes)
+    points = result[0] if result is not None else baseline_forecast(db, [bank], as_of, [])
+    channels, comparison = _comparison_totals(points, event.channel_list)
+    return {
+        "as_of": to_iso(as_of), "bank_id": bank_id, "channels": channels, "fallback": result is None,
+        "points": comparison,
+        "scenario_period": (changes.get("start", event.start), changes.get("end", event.end))
+        if changes is not None else None,
+    }
 
 
 # ---------------------------------------------------------------- runs

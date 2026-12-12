@@ -430,12 +430,15 @@ The live, exact version is FastAPI's **`/docs`** (Swagger). This section is the 
 | POST | `/events` | any | `{title, category, start, end, scope, channels[], impact, description, source_comment, visibility, confidence?, status?}`. `bank_id` comes from the user; `status` is only for the central admin (calendar) | `event` with the status decided by the rules + `{"rule_applied": "..."}` |
 | PATCH | `/events/{id}` | owner before validation, central admin | partial fields | `event` (each changed field → audit row) |
 | GET | `/events/{id}/approval-preview` | validator (see §5.1) | – | `{as_of, bank_id, channels, window, phases, fallback, points:[{ts, lead, yhat, scenario_yhat}]}` |
+| GET | `/events/{id}/what-if` | users with access to the event and the bank forecast | `?action=remove\|move\|impact\|confirm&bank_id&start&impact` | `{as_of, bank_id, channels, scenario_period, fallback, points:[{ts, lead, yhat, scenario_yhat}]}` |
 | POST | `/events/{id}/approve` | validator (see §5.1) | `{comment?}` | `event` (+ forecast re-run for that bank) |
 | POST | `/events/{id}/reject` | validator | `{comment}` (required) | `event` |
 | GET | `/events/pending` | validators | – | `[event]` the user is allowed to validate |
 | GET | `/events/{id}/history` | anyone who sees the event | – | `[audit_entry]` |
 
 The approval preview computes both curves at the demo clock using the same history and approved events. The second curve treats the selected declaration as approved at its declared impact. Volumes are summed across the event's channels with forecast coverage. `window` is the inclusive pair of scheduled event hours within the 168-hour horizon, or `null` outside it. `phases` provides inclusive hour pairs for `before`, `during` and `after` when the schedule or a forecast effect falls within that horizon. A preview can display a lead-up or follow-on effect even when the schedule falls outside the horizon. `fallback` signals that the historical baseline was used. The request is read-only.
+
+The Calendar what-if compares one in-memory change at a time over the same 168-hour forecast. Removal and moving apply to approved declarations and to confirmed or estimated calendar events. Moving requires `start` and preserves the duration. Impact changes apply to confirmed or estimated calendar events and require `impact`. Confirmation applies to estimated or proposed calendar events. Declared events use the declaring bank. Shared calendar events use one accessible bank, defaulting to the user's bank or the first bank for central admins. `scenario_period` gives the simulated dates, with `null` for removal. The request is read-only.
 
 `event` object:
 ```json
