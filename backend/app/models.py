@@ -205,3 +205,16 @@ class Alert(Base):
     ack_by: Mapped[str | None] = mapped_column(ForeignKey("users.user_id"))
     ack_at: Mapped[str | None] = mapped_column(String(25))
     ack_comment: Mapped[str | None] = mapped_column(Text)
+
+
+class DeviationReview(Base):
+    """A person's decision on an unexplained deviation ("Pics inexpliqués"): only "ignore" is stored here;
+    declaring the cause goes through the normal POST /events. One row per deviation, never updated or deleted.
+    The deviations themselves are computed on the fly (services/deviations.py), not stored."""
+    __tablename__ = "deviation_reviews"
+    deviation_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    bank_id: Mapped[str] = mapped_column(ForeignKey("banks.bank_id"), index=True)
+    action: Mapped[str] = mapped_column(String(10), default="ignore")
+    comment: Mapped[str] = mapped_column(Text)
+    actor_user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"))
+    reviewed_at: Mapped[str] = mapped_column(String(25))

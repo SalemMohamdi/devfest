@@ -1,7 +1,7 @@
 """BE-9 — GET /api/audit (ARCHITECTURE.md §5.1, §7.5). READ ONLY: there is no route to change or delete audit rows.
 
 - central admin: every row
-- bank admin: rows about their own bank's entities (its declared events, alerts, forecast runs, users)
+- bank admin: rows about their own bank's entities (its declared events, alerts, forecast runs, users, deviation reviews)
 - bank user: 403 (they see the history of their own events through GET /events/{id}/history)
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -9,7 +9,7 @@ from sqlalchemy import select, union
 from sqlalchemy.orm import Session
 
 from backend.app.db import get_db
-from backend.app.models import Alert, AuditLog, Event, ForecastRun, User
+from backend.app.models import Alert, AuditLog, DeviationReview, Event, ForecastRun, User
 from backend.app.schemas import AuditOut
 from backend.app.security import get_current_user
 from backend.app.timeutil import parse_iso, to_iso
@@ -47,6 +47,7 @@ def list_audit(
             select(Alert.alert_id).where(Alert.bank_id == b),
             select(ForecastRun.run_id).where(ForecastRun.bank_ids == b),
             select(User.user_id).where(User.bank_id == b),
+            select(DeviationReview.deviation_id).where(DeviationReview.bank_id == b),
         )
         q = q.where(AuditLog.entity_id.in_(own))
     if entity_id:

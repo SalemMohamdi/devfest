@@ -463,6 +463,14 @@ The live, exact version is FastAPI's **`/docs`** (Swagger). This section is the 
  "status": "nouvelle", "ack_by": null, "ack_at": null, "ack_comment": null}
 ```
 
+### 7.4b Pics inexpliqués (unexplained deviations)
+| Method | Path | Who | Request | Response |
+|---|---|---|---|---|
+| GET | `/deviations` | any (scoped) | `?bank_id&status=a_traiter\|explique\|ignore` | `{window_start, window_end, model, spike_factor, drop_factor, min_volume, counts:{BNK_x:{a_traiter, explique, ignore}}, items:[deviation], note}` |
+| POST | `/deviations/{id}/dismiss` | any (own bank; central: any) | `{comment}` (≥ 3 chars) | `deviation` with `status:"ignore"`, `review` (audited `DISMISS`; 409 if not `a_traiter`) |
+
+`deviation = {deviation_id:"DEV_BNK_01_GAB_2026102620_H", bank_id, channel, direction:"hausse"|"baisse", start, end, hours, peak_ts, observed, yhat, lo, hi, ratio, gap_volume, status, linked_event_ids:[…], linked_events:[{event_id, title, status}], review:{actor_user_id, reviewed_at, comment}|null}`. Window = the forecast made at demo clock − 7 days vs observed up to the demo clock. Deviations are computed, not stored; only reviews are (`deviation_reviews`). "Déclarer la cause" uses the normal `POST /events`.
+
 ### 7.5 Admin, audit, model
 | Method | Path | Who | Request / Response |
 |---|---|---|---|

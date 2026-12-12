@@ -52,6 +52,16 @@ def resolve_bank_ids(user: User, bank_id: str | None) -> tuple[str, list[str]]:
     return bank_id, [bank_id]
 
 
+def bank_can_see_event(bank_id: str, event: Event) -> bool:
+    """Same rule as can_see_event, for what a bank's own users may see (used when the server works for a bank,
+    e.g. which events may explain that bank's deviations). Rejected events never explain anything."""
+    if event.status == "rejete":
+        return False
+    if event.source == "calendar" or event.bank_id == bank_id:
+        return True
+    return event.status == "approuve" and event.visibility != "organisation_uniquement"
+
+
 def can_see_event(user: User, event: Event) -> bool:
     """ARCHITECTURE.md §3.6 table + §5.1.
 

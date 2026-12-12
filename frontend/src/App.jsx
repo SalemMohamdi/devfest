@@ -21,6 +21,7 @@ const PAGES = {
   model: lazy(() => import("./pages/ModelQuality.jsx")),
   admin: lazy(() => import("./pages/Admin.jsx")),
   alerts: lazy(() => import("./pages/Alerts.jsx")),
+  deviations: lazy(() => import("./pages/Deviations.jsx")),
   audit: lazy(() => import("./pages/Audit.jsx")),
 };
 const Wall = lazy(() => import("./pages/Wall.jsx"));

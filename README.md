@@ -160,6 +160,14 @@ Most forecasting tools stop at a passive alert ("Pic de volume attendu mardi"). 
 
 Human in the loop: "Utiliser ce créneau" only fills the form's dates; the user reviews and submits through the normal validation rules. The route `GET /api/forecasts/windows` is read-only, scoped to the user's own bank (403 otherwise), and covered by `backend/tests/test_advisor.py`.
 
+## Innovation: "Pics inexpliqués" (learning loop)
+After the fact, the platform compares last week's **real volumes** with the **forecast made 7 days earlier**, for each bank × channel, and lists the periods where reality left the 80 % range **by a lot** (≥ ×1.8 or ≤ ×0.5 the forecast, ≥ 100 tx) with **no known event** covering them. The thresholds come from the student pack's own labels: the labelled `pic_inexpliqué` spikes average ×2.5 and the `incident_baisse` drops ×0.18.
+- **"Déclarer la cause"** opens the declare form pre-filled (dates, channel, numbers). Once declared, the deviation moves to "Événement connu", so the calendar fills its gaps and the next forecasts can use it.
+- **"Ignorer"** needs a comment and is written to the audit log.
+- The central admin sees the count per bank. A bank only sees its own deviations (403 otherwise). We never claim a cause: an overlapping event is shown as "un événement connu couvre cette période".
+
+Route `GET /api/deviations`, page **Pics inexpliqués**, tests in `backend/tests/test_deviations.py`.
+
 ## Architecture · Forecasting approach · Results
 See [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_NOTES.md](DATA_NOTES.md), [docs/model_card.md](docs/model_card.md), [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 

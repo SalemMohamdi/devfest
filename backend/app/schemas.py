@@ -331,3 +331,53 @@ class WindowAdviceOut(BaseModel):
     requested: AdviceWindow | None  # the slot chosen in the form, when it is inside the 7-day horizon
     windows: list[AdviceWindow]  # top 3 non-overlapping slots, best first
     note: str = "Suggestion : estimation, pas une certitude. La décision reste à l'utilisateur."
+
+
+# ---------- Pics inexpliqués (GET /deviations, POST /deviations/{id}/dismiss) ----------
+class DeviationEvent(BaseModel):
+    event_id: str
+    title: str
+    status: str
+
+
+class DeviationReviewOut(BaseModel):
+    actor_user_id: str
+    reviewed_at: str
+    comment: str
+
+
+class DeviationOut(BaseModel):
+    deviation_id: str  # DEV_BNK_01_GAB_2026102606_H
+    bank_id: str
+    channel: str
+    direction: Literal["hausse", "baisse"]
+    start: str  # first flagged hour, +01:00
+    end: str  # last flagged hour (inclusive)
+    hours: int  # flagged hours in the period
+    peak_ts: str  # hour with the largest gap
+    observed: float  # at peak_ts
+    yhat: float
+    lo: float
+    hi: float
+    ratio: float | None  # observed / forecast at peak_ts
+    gap_volume: float  # sum of (observed - forecast) over the flagged hours
+    status: Literal["a_traiter", "explique", "ignore"]
+    linked_event_ids: list[str]  # events the bank may see that overlap the period on this channel
+    linked_events: list[DeviationEvent]
+    review: DeviationReviewOut | None
+
+
+class DeviationsOut(BaseModel):
+    window_start: str  # forecast origin (demo clock - 7 days)
+    window_end: str  # demo clock
+    model: str
+    spike_factor: float
+    drop_factor: float
+    min_volume: float
+    counts: dict[str, dict[str, int]]  # {bank_id: {a_traiter, explique, ignore}}
+    items: list[DeviationOut]
+    note: str = "Écart constaté après coup entre la réalité et la prévision. Aucune cause n'est supposée : la banque déclare la cause ou ignore l'écart."
+
+
+class DismissIn(BaseModel):
+    comment: str = Field(min_length=3, max_length=1000)

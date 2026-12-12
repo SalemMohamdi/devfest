@@ -363,6 +363,25 @@ flowchart LR
 - **Two criteria, chosen from data, not by hand.** The category's effect comes from M1's measured table (`ml/artifacts/uplift.json`): maintenance divides volume by about 3 (×0.31), so what matters is how many transactions are exposed. Campaigns raise volume, so what matters is the resulting peak, taken prudently at the top of the 80 % range and shown only as a ratio to nominal capacity.
 - **Suggests, never decides.** Nothing is written; the user still submits the event through the normal validation rules. `test_advisor.py` checks scope, ranking, no overlap, read-only behaviour and wording.
 
+### 7c. After the fact: "Pics inexpliqués" (learning loop)
+
+The advisor helps *before* an event; this closes the loop *after* it, by asking banks for the events the calendar is missing.
+
+```mermaid
+flowchart LR
+  R["forecast made 7 days ago<br/>(replay run, same model)"] --> C{"each hour, bank × channel<br/>outside 80 % range AND<br/>≥ ×1.8 or ≤ ×0.5 AND ≥ 100 tx?"}
+  O["observed volumes"] --> C
+  C -->|yes, grouped like alerts| D{"event the bank may see<br/>on that channel and period?"}
+  D -->|yes| K["Événement connu"]
+  D -->|no| T["À traiter"]
+  T -->|"Déclarer la cause"<br/>pre-filled form → POST /events| K
+  T -->|"Ignorer" + comment<br/>audited DISMISS| I["Ignoré"]
+```
+
+- **Why these thresholds.** About 19 % of hours fall outside an 80 % range by design, so "outside the range" alone would list 300+ periods a week. The student pack's labels show what a real anomaly looks like: `pic_inexpliqué` ×2.5, `incident_baisse` ×0.18. Requiring ×1.8 / ×0.5 keeps about 16 periods a week for the 5 banks, before removing those an event covers.
+- **Isolation.** A deviation of bank X is only explained by events bank X may see (`scope.bank_can_see_event`, rejected events never count), and only bank X (and the central admin) can see or dismiss it.
+- **Nothing automatic.** The page points out a gap; a person declares the cause through the normal validation rules or dismisses it with a comment. Only that decision is stored (`deviation_reviews`) and audited.
+
 ---
 
 ## 8. Demo story: declare → approve → new forecast

@@ -127,6 +127,10 @@ export const api = USE_MOCK
         mock(params.bank_id === "BNK_02" ? "forecasts_bnk02" : params.scenario ? "forecasts_scenario" : "forecasts"),
       getForecastSummary: () => mock("forecasts_summary"),
       getWindowAdvice: () => mock("forecast_windows"),
+      getDeviations: () => mock("deviations"),
+      dismissDeviation: (id, comment) =>
+        mock("deviations", (d) => ({ ...d.items.find((i) => i.deviation_id === id), status: "ignore",
+          review: { actor_user_id: mockUser()?.user_id, reviewed_at: d.window_end, comment } })),
       runForecast: () => mock("forecast_run"),
 
       // events
@@ -184,6 +188,9 @@ export const api = USE_MOCK
       getForecastSummary: (params) => http("GET", "/forecasts/summary", { params }),
       // Smart Window Advisor. params: { category, channels: "GAB,TPE", duration_hours, start?, bank_id? }
       getWindowAdvice: (params) => http("GET", "/forecasts/windows", { params }),
+      // Pics inexpliqués. params: { bank_id?, status? }
+      getDeviations: (params) => http("GET", "/deviations", { params }),
+      dismissDeviation: (id, comment) => http("POST", `/deviations/${encodeURIComponent(id)}/dismiss`, { body: { comment } }),
       runForecast: (body = {}) => http("POST", "/forecasts/run", { body }),
 
       // events

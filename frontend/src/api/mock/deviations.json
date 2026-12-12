@@ -1,0 +1,418 @@
+{
+  "window_start": "2026-10-24T23:00:00+01:00",
+  "window_end": "2026-10-31T23:00:00+01:00",
+  "model": "catboost_ensemble_replay_to_2026_09_30",
+  "spike_factor": 1.8,
+  "drop_factor": 0.5,
+  "min_volume": 100.0,
+  "counts": {
+    "BNK_01": {
+      "a_traiter": 2,
+      "explique": 0,
+      "ignore": 0
+    },
+    "BNK_02": {
+      "a_traiter": 1,
+      "explique": 0,
+      "ignore": 0
+    },
+    "BNK_03": {
+      "a_traiter": 2,
+      "explique": 1,
+      "ignore": 0
+    },
+    "BNK_04": {
+      "a_traiter": 3,
+      "explique": 2,
+      "ignore": 0
+    },
+    "BNK_05": {
+      "a_traiter": 2,
+      "explique": 3,
+      "ignore": 0
+    }
+  },
+  "items": [
+    {
+      "deviation_id": "DEV_BNK_01_GUICHET_2026102513_H",
+      "bank_id": "BNK_01",
+      "channel": "GUICHET",
+      "direction": "hausse",
+      "start": "2026-10-25T13:00:00+01:00",
+      "end": "2026-10-25T13:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-25T13:00:00+01:00",
+      "observed": 1049.0,
+      "yhat": 533.9,
+      "lo": 479.1,
+      "hi": 602.6,
+      "ratio": 1.96,
+      "gap_volume": 515.1,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_04_MOBILE_2026102905_H",
+      "bank_id": "BNK_04",
+      "channel": "MOBILE",
+      "direction": "hausse",
+      "start": "2026-10-29T05:00:00+01:00",
+      "end": "2026-10-29T05:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-29T05:00:00+01:00",
+      "observed": 272.0,
+      "yhat": 148.2,
+      "lo": 103.0,
+      "hi": 211.9,
+      "ratio": 1.84,
+      "gap_volume": 123.8,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_01_GAB_2026102920_H",
+      "bank_id": "BNK_01",
+      "channel": "GAB",
+      "direction": "hausse",
+      "start": "2026-10-29T20:00:00+01:00",
+      "end": "2026-10-29T20:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-29T20:00:00+01:00",
+      "observed": 3339.0,
+      "yhat": 1736.7,
+      "lo": 1294.0,
+      "hi": 2201.0,
+      "ratio": 1.92,
+      "gap_volume": 1602.3,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_05_ECOMMERCE_2026103002_H",
+      "bank_id": "BNK_05",
+      "channel": "ECOMMERCE",
+      "direction": "hausse",
+      "start": "2026-10-30T02:00:00+01:00",
+      "end": "2026-10-30T05:00:00+01:00",
+      "hours": 3,
+      "peak_ts": "2026-10-30T02:00:00+01:00",
+      "observed": 482.0,
+      "yhat": 264.5,
+      "lo": 166.9,
+      "hi": 378.9,
+      "ratio": 1.82,
+      "gap_volume": 590.0,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_04_MOBILE_2026103003_H",
+      "bank_id": "BNK_04",
+      "channel": "MOBILE",
+      "direction": "hausse",
+      "start": "2026-10-30T03:00:00+01:00",
+      "end": "2026-10-30T03:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-30T03:00:00+01:00",
+      "observed": 244.0,
+      "yhat": 123.1,
+      "lo": 85.9,
+      "hi": 173.1,
+      "ratio": 1.98,
+      "gap_volume": 120.9,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_04_GAB_2026103014_H",
+      "bank_id": "BNK_04",
+      "channel": "GAB",
+      "direction": "hausse",
+      "start": "2026-10-30T14:00:00+01:00",
+      "end": "2026-10-30T14:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-30T14:00:00+01:00",
+      "observed": 784.0,
+      "yhat": 345.0,
+      "lo": 249.4,
+      "hi": 593.3,
+      "ratio": 2.27,
+      "gap_volume": 439.0,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_05_ECOMMERCE_2026103017_H",
+      "bank_id": "BNK_05",
+      "channel": "ECOMMERCE",
+      "direction": "hausse",
+      "start": "2026-10-30T17:00:00+01:00",
+      "end": "2026-10-30T17:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-30T17:00:00+01:00",
+      "observed": 1345.0,
+      "yhat": 734.7,
+      "lo": 475.6,
+      "hi": 1031.8,
+      "ratio": 1.83,
+      "gap_volume": 610.3,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_02_GAB_2026103022_H",
+      "bank_id": "BNK_02",
+      "channel": "GAB",
+      "direction": "hausse",
+      "start": "2026-10-30T22:00:00+01:00",
+      "end": "2026-10-30T22:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-30T22:00:00+01:00",
+      "observed": 456.0,
+      "yhat": 233.7,
+      "lo": 170.5,
+      "hi": 313.1,
+      "ratio": 1.95,
+      "gap_volume": 222.3,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_03_MOBILE_2026103109_H",
+      "bank_id": "BNK_03",
+      "channel": "MOBILE",
+      "direction": "hausse",
+      "start": "2026-10-31T09:00:00+01:00",
+      "end": "2026-10-31T09:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-31T09:00:00+01:00",
+      "observed": 4369.0,
+      "yhat": 2222.4,
+      "lo": 1676.5,
+      "hi": 2849.0,
+      "ratio": 1.97,
+      "gap_volume": 2146.6,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_03_ECOMMERCE_2026103114_H",
+      "bank_id": "BNK_03",
+      "channel": "ECOMMERCE",
+      "direction": "hausse",
+      "start": "2026-10-31T14:00:00+01:00",
+      "end": "2026-10-31T14:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-31T14:00:00+01:00",
+      "observed": 2257.0,
+      "yhat": 1202.9,
+      "lo": 884.6,
+      "hi": 1635.5,
+      "ratio": 1.88,
+      "gap_volume": 1054.1,
+      "status": "a_traiter",
+      "linked_event_ids": [],
+      "linked_events": [],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_05_GAB_2026102517_B",
+      "bank_id": "BNK_05",
+      "channel": "GAB",
+      "direction": "baisse",
+      "start": "2026-10-25T17:00:00+01:00",
+      "end": "2026-10-25T17:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-25T17:00:00+01:00",
+      "observed": 91.0,
+      "yhat": 188.7,
+      "lo": 145.5,
+      "hi": 261.1,
+      "ratio": 0.48,
+      "gap_volume": -97.7,
+      "status": "explique",
+      "linked_event_ids": [
+        "CAL_0072"
+      ],
+      "linked_events": [
+        {
+          "event_id": "CAL_0072",
+          "title": "Période de Paie Mensuelle (2026-10)",
+          "status": "confirme"
+        }
+      ],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_04_ECOMMERCE_2026102518_B",
+      "bank_id": "BNK_04",
+      "channel": "ECOMMERCE",
+      "direction": "baisse",
+      "start": "2026-10-25T18:00:00+01:00",
+      "end": "2026-10-25T19:00:00+01:00",
+      "hours": 2,
+      "peak_ts": "2026-10-25T19:00:00+01:00",
+      "observed": 455.0,
+      "yhat": 995.9,
+      "lo": 775.3,
+      "hi": 1409.3,
+      "ratio": 0.46,
+      "gap_volume": -961.0,
+      "status": "explique",
+      "linked_event_ids": [
+        "CAL_0072"
+      ],
+      "linked_events": [
+        {
+          "event_id": "CAL_0072",
+          "title": "Période de Paie Mensuelle (2026-10)",
+          "status": "confirme"
+        }
+      ],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_04_MOBILE_2026102614_B",
+      "bank_id": "BNK_04",
+      "channel": "MOBILE",
+      "direction": "baisse",
+      "start": "2026-10-26T14:00:00+01:00",
+      "end": "2026-10-26T14:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-26T14:00:00+01:00",
+      "observed": 242.0,
+      "yhat": 489.7,
+      "lo": 359.8,
+      "hi": 670.5,
+      "ratio": 0.49,
+      "gap_volume": -247.7,
+      "status": "explique",
+      "linked_event_ids": [
+        "CAL_0072"
+      ],
+      "linked_events": [
+        {
+          "event_id": "CAL_0072",
+          "title": "Période de Paie Mensuelle (2026-10)",
+          "status": "confirme"
+        }
+      ],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_03_TPE_2026102703_H",
+      "bank_id": "BNK_03",
+      "channel": "TPE",
+      "direction": "hausse",
+      "start": "2026-10-27T03:00:00+01:00",
+      "end": "2026-10-27T03:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-27T03:00:00+01:00",
+      "observed": 392.0,
+      "yhat": 204.6,
+      "lo": 149.8,
+      "hi": 283.8,
+      "ratio": 1.92,
+      "gap_volume": 187.4,
+      "status": "explique",
+      "linked_event_ids": [
+        "CAL_0072",
+        "CAL_0107"
+      ],
+      "linked_events": [
+        {
+          "event_id": "CAL_0072",
+          "title": "Période de Paie Mensuelle (2026-10)",
+          "status": "confirme"
+        },
+        {
+          "event_id": "CAL_0107",
+          "title": "test",
+          "status": "confirme"
+        }
+      ],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_05_TPE_2026102712_H",
+      "bank_id": "BNK_05",
+      "channel": "TPE",
+      "direction": "hausse",
+      "start": "2026-10-27T12:00:00+01:00",
+      "end": "2026-10-27T12:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-27T12:00:00+01:00",
+      "observed": 916.0,
+      "yhat": 506.6,
+      "lo": 393.0,
+      "hi": 702.0,
+      "ratio": 1.81,
+      "gap_volume": 409.4,
+      "status": "explique",
+      "linked_event_ids": [
+        "CAL_0072",
+        "CAL_0107"
+      ],
+      "linked_events": [
+        {
+          "event_id": "CAL_0072",
+          "title": "Période de Paie Mensuelle (2026-10)",
+          "status": "confirme"
+        },
+        {
+          "event_id": "CAL_0107",
+          "title": "test",
+          "status": "confirme"
+        }
+      ],
+      "review": null
+    },
+    {
+      "deviation_id": "DEV_BNK_05_MOBILE_2026102820_H",
+      "bank_id": "BNK_05",
+      "channel": "MOBILE",
+      "direction": "hausse",
+      "start": "2026-10-28T20:00:00+01:00",
+      "end": "2026-10-28T20:00:00+01:00",
+      "hours": 1,
+      "peak_ts": "2026-10-28T20:00:00+01:00",
+      "observed": 1553.0,
+      "yhat": 858.4,
+      "lo": 611.4,
+      "hi": 1164.0,
+      "ratio": 1.81,
+      "gap_volume": 694.6,
+      "status": "explique",
+      "linked_event_ids": [
+        "CAL_0072"
+      ],
+      "linked_events": [
+        {
+          "event_id": "CAL_0072",
+          "title": "Période de Paie Mensuelle (2026-10)",
+          "status": "confirme"
+        }
+      ],
+      "review": null
+    }
+  ],
+  "note": "Écart constaté après coup entre la réalité et la prévision. Aucune cause n'est supposée : la banque déclare la cause ou ignore l'écart."
+}

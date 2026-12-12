@@ -11,6 +11,7 @@ export const MENU = [
   { key: "declare", path: "/declare", roles: ALL, icon: "plus", group: "events" },
   { key: "validation", path: "/validation", roles: ADMINS, icon: "check", group: "events" },
   { key: "alerts", path: "/alerts", roles: ALL, icon: "bell", group: "pilotage" },
+  { key: "deviations", path: "/deviations", roles: ALL, icon: "search", group: "pilotage" },
   { key: "banks", path: "/banks", roles: ALL, icon: "bank", group: "pilotage" },
   { key: "model", path: "/model", roles: ALL, icon: "gauge", group: "supervision" },
   { key: "audit", path: "/audit", roles: ADMINS, icon: "list", group: "supervision" },

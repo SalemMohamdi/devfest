@@ -7,7 +7,7 @@
 //
 // Layout: numbered sections on the left, a live summary on the right (sticky on wide screens).
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Alert, Badge, Button, Card, Chip, Grid, Group, Radio, Select, Slider, Stack, Text, Textarea, TextInput,
   ThemeIcon,
@@ -84,6 +84,20 @@ export default function DeclareEvent() {
   const [saving, setSaving] = useState(false);
   const [apiError, setApiError] = useState(null);
   const [created, setCreated] = useState(null);
+  // Opened from "Pics inexpliqués" (?from=DEV_…): dates, channel, title and description are pre-filled once.
+  const [params] = useSearchParams();
+  const fromDeviation = params.get("from");
+  useEffect(() => {
+    if (!fromDeviation) return;
+    setForm((f) => ({
+      ...f,
+      title: params.get("title") ?? f.title,
+      description: params.get("description") ?? f.description,
+      start: params.get("start") ?? f.start,
+      end: params.get("end") ?? f.end,
+      channels: (params.get("channels") ?? "").split(",").filter((c) => CHANNELS.includes(c)),
+    }));
+  }, [fromDeviation]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     api
@@ -224,6 +238,9 @@ export default function DeclareEvent() {
     <Stack gap="md">
       <PageHeader title={fr.eventForm.title} subtitle={isCentral ? fr.eventForm.subtitleCentral : fr.eventForm.subtitleBank} />
       {apiError && <Alert color="red">{apiError}</Alert>}
+      {fromDeviation && !created && (
+        <Alert color="satim" variant="light" icon={<Icon name="info" size={16} />}>{fr.deviations.prefilled}</Alert>
+      )}
 
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, lg: 8 }}>
