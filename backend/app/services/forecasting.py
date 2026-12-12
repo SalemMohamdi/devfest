@@ -132,7 +132,7 @@ def _counting_events(db: Session, bank_id: str) -> list[Event]:
     return list(db.scalars(select(Event).where(or_(
         and_(Event.source == "calendar", Event.status.in_(["confirme", "estime"])),
         and_(Event.source == "declared", Event.status == "approuve", Event.bank_id == bank_id),
-    ))))
+    )).order_by(Event.event_id)))
 
 
 ML_STUB_MODEL = "ml_stub_seasonal_naive"  # name shown while ml.predict has no MODEL_VERSION (ML-2 stub)
@@ -193,10 +193,13 @@ def _num(value) -> float | None:
     return None if value is None or pd.isna(value) else float(value)
 
 
-def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> tuple[list[dict], list[dict]] | None:
+def ml_forecast(
+    db: Session, banks: list[Bank], as_of: datetime, *, preview_event: Event | None = None,
+) -> tuple[list[dict], list[dict]] | None:
     """Call ml.predict.forecast (+ explain when available) once per bank, so each bank only gets the events it
     may use (CLAUDE.md §7.5, §7.8). Returns (points, explanations), or None when the ML is not available,
-    so the caller falls back to the built-in baseline."""
+    so the caller falls back to the built-in baseline. An approval preview compares the official
+    forecast with a copy where only preview_event is approved, and skips general scenarios and explanations."""
     if settings.forecast_model == "baseline":
         return None
     try:
@@ -214,11 +217,22 @@ def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> tuple[list[d
             hist = pd.read_sql(select(Tx.ts, Tx.bank_id, Tx.channel, Tx.tx_count).where(
                 Tx.bank_id == bank.bank_id, Tx.ts > start, Tx.ts <= to_iso(as_of)), db.connection())
             events = _events_frame(_counting_events(db, bank.bank_id), as_of, live)
-            scenario = _scenario_events(db, bank.bank_id)
+            scenario = _scenario_events(db, bank.bank_id) if preview_event is None else []
+            if preview_event is not None:
+                # The pending snapshot is the one the validator asked about, even if someone approves concurrently.
+                events = events.loc[events.event_id.ne(preview_event.event_id)]
             args = dict(history=hist, events=events, banks=banks_df, as_of=pd.Timestamp(as_of),
                         bank_ids=[bank.bank_id],
                         scenario_events=_events_frame(scenario, as_of, live) if scenario else None)
             out = mp.forecast(**args)
+            if preview_event is not None:
+                approved = _events_frame([preview_event], as_of, live).assign(
+                    status="approuve", validated_at=to_iso(as_of), updated_at=to_iso(as_of),
+                )
+                with_event = pd.concat([events, approved], ignore_index=True).sort_values("event_id")
+                after = mp.forecast(**{**args, "events": with_event})
+                keys = ["channel", "lead"]
+                out["scenario_yhat"] = after.set_index(keys).yhat.reindex(out.set_index(keys).index).to_numpy()
             for r in out.to_dict("records"):
                 points.append({
                     "bank_id": r["bank_id"], "channel": r["channel"], "ts": to_iso(pd.Timestamp(r["ts"]).to_pydatetime()),
@@ -226,7 +240,7 @@ def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> tuple[list[d
                     "baseline": _num(r.get("baseline")), "normal": _num(r.get("normal")),
                     "is_peak": bool(r.get("is_peak", False)), "scenario_yhat": _num(r.get("scenario_yhat")),
                 })
-            if hasattr(mp, "explain"):
+            if preview_event is None and hasattr(mp, "explain"):
                 for x in mp.explain(**args):
                     explanations.append({
                         "bank_id": bank.bank_id, "event_id": x["event_id"], "title": x["title"], "status": x["status"],
@@ -239,6 +253,68 @@ def ml_forecast(db: Session, banks: list[Bank], as_of: datetime) -> tuple[list[d
     except Exception:  # noqa: BLE001 — the demo must never break because of the model
         log.exception("ml.predict failed -> baseline")
         return None
+
+
+def preview_approval(db: Session, event: Event) -> dict:
+    """Compare hourly volumes on the event's channels using a single live origin. No stored run is needed."""
+    as_of = check_as_of(None)
+    start = parse_iso(event.start).replace(minute=0, second=0, microsecond=0)
+    end = parse_iso(event.end).replace(minute=0, second=0, microsecond=0)
+    start_iso, end_iso = to_iso(start), to_iso(end)
+    forecast_start, forecast_end = _h(as_of, 1), _h(as_of, HORIZON)
+    event_start, event_end = max(start_iso, forecast_start), min(end_iso, forecast_end)
+    preview = {
+        "as_of": to_iso(as_of), "bank_id": event.bank_id, "channels": [],
+        "window": (event_start, event_end) if event_start <= event_end else None,
+        "phases": {}, "fallback": False, "points": [],
+    }
+
+    try:
+        from ml.config import DECLARED_PHASE_HOURS
+    except ImportError:
+        DECLARED_PHASE_HOURS = 0
+    margin = DECLARED_PHASE_HOURS if settings.forecast_model != "baseline" else 0
+    first = max(_h(start, -margin), forecast_start)
+    last = min(_h(end, margin), forecast_end)
+    if first > last:
+        return preview
+
+    bank = db.get(Bank, event.bank_id)
+    result = ml_forecast(db, [bank], as_of, preview_event=event)
+    preview["fallback"] = result is None
+    if result is None:
+        if preview["window"] is None:
+            return preview
+        first, last = event_start, event_end
+        points = baseline_forecast(db, [bank], as_of, [])
+    else:
+        points = result[0]
+    covered = {p["channel"] for p in points if first <= p["ts"] <= last}
+    channels = [channel for channel in event.channel_list if channel in covered]
+    totals = {}
+    for point in points:
+        if point["channel"] in channels:
+            key = (point["lead"], point["ts"])
+            total = totals.setdefault(key, [0.0, 0.0])
+            total[0] += point["yhat"]
+            total[1] += point["yhat"] if point["scenario_yhat"] is None else point["scenario_yhat"]
+    comparison = [
+        {"ts": ts, "lead": lead, "yhat": round(current, 1), "scenario_yhat": round(approved, 1)}
+        for (lead, ts), (current, approved) in sorted(totals.items())
+    ]
+    phases = {"before": [], "during": [], "after": []}
+    for point in comparison:
+        ts = point["ts"]
+        if start_iso <= ts <= end_iso:
+            phases["during"].append(ts)
+        elif point["yhat"] != point["scenario_yhat"]:
+            phases["before" if ts < start_iso else "after"].append(ts)
+
+    preview["phases"] = {name: (hours[0], hours[-1]) for name, hours in phases.items() if hours}
+    if preview["phases"]:
+        preview["channels"] = channels
+        preview["points"] = comparison
+    return preview
 
 
 # ---------------------------------------------------------------- runs

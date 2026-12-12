@@ -6,11 +6,12 @@ Runs on the test DB copy (conftest.py). Skipped when FORECAST_MODEL=baseline or 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect
+from sqlalchemy import func, inspect, select
 
 from backend.app.config import settings
-from backend.app.db import engine
+from backend.app.db import SessionLocal, engine
 from backend.app.main import app
+from backend.app.models import Alert, AuditLog, ForecastExplanation, ForecastPoint, ForecastRun
 
 if "events" not in inspect(engine).get_table_names():
     pytest.skip("database not seeded", allow_module_level=True)
@@ -68,9 +69,9 @@ def on_event(points: list[dict], key: str = "yhat") -> float:
     return sum(p[key] for p in points if START <= p["ts"] <= END)
 
 
-def declare(title: str) -> str:
+def declare(title: str, **overrides) -> str:
     body = {"title": title, "category": "billetterie_en_ligne", "start": START, "end": END,
-            "channels": ["ECOMMERCE"], "impact": "eleve", "visibility": "soumis_validation"}
+            "channels": ["ECOMMERCE"], "impact": "eleve", "visibility": "soumis_validation", **overrides}
     r = client.post("/api/events", json=body, headers=auth(B01))
     assert r.status_code == 201 and r.json()["status"] == "en_attente"
     return r.json()["event_id"]
@@ -146,3 +147,75 @@ def test_replay_stays_point_in_time():
     assert len(data["points"]) == 24
     assert any(p["observed"] is not None for p in data["points"])
     assert all(x["event_id"].startswith("CAL_") or x["event_id"] <= "DEC_0050" for x in data["explanations"])
+
+
+def test_approval_preview_matches_approval_with_overlapping_events():
+    start, end = _free_window()
+    overlap = f"{start[:10]}T17:00:00+01:00"
+    maintenance = "maintenance_ou_incident_planifie"
+    headers = auth(CENTRAL)
+    approved_id = declare("Maintenance déjà approuvée", category=maintenance, start=overlap, end=end)
+    assert client.post(f"/api/events/{approved_id}/approve", headers=headers).status_code == 200
+    before = forecast(B01)
+
+    pending_id = declare("Autre maintenance en attente", category=maintenance, start=start, end=end)
+    event_id = declare("Billetterie à simuler", start=start, end=end)
+    event_path = f"/api/events/{event_id}"
+
+    def saved_state():
+        with SessionLocal() as db:
+            counts = tuple(db.scalar(select(func.count()).select_from(table)) for table in (
+                AuditLog, ForecastExplanation, ForecastPoint, ForecastRun,
+            ))
+            alerts = db.execute(select(Alert.alert_id, Alert.status).order_by(Alert.alert_id)).all()
+        return counts, alerts
+
+    state = saved_state()
+    event = client.get(event_path, headers=headers).json()
+    response = client.get(f"{event_path}/approval-preview", headers=headers)
+    assert response.status_code == 200, response.text
+    preview = response.json()
+    assert preview["bank_id"] == "BNK_01"
+    assert preview["channels"] == ["ECOMMERCE"]
+    assert preview["window"] == [start, end]
+    assert not preview["fallback"]
+    assert saved_state() == state
+    assert client.get(event_path, headers=headers).json() == event
+
+    points = preview["points"]
+    assert [(p["ts"], p["yhat"]) for p in points] == [(p["ts"], p["yhat"]) for p in before["points"]]
+    assert any(p["scenario_yhat"] > p["yhat"] for p in points if start <= p["ts"] < overlap)
+    assert all(p["scenario_yhat"] == p["yhat"] for p in points if not start <= p["ts"] < overlap)
+
+    assert client.post(f"{event_path}/approve", headers=headers).status_code == 200
+    after = forecast(B01)["points"]
+    assert [(p["ts"], p["scenario_yhat"]) for p in points] == [(p["ts"], p["yhat"]) for p in after]
+    assert client.get(f"/api/events/{pending_id}", headers=headers).json()["status"] == "en_attente"
+
+
+@pytest.mark.parametrize("category,start,end,phase,first,last,direction", [
+    ("campagne_de_souscription", "2026-11-08T04:00:00+01:00", "2026-11-08T22:00:00+01:00", "before",
+     "2026-11-07T16:00:00+01:00", "2026-11-07T23:00:00+01:00", 1),
+    ("maintenance_ou_incident_planifie", "2026-10-31T19:00:00+01:00", "2026-10-31T22:00:00+01:00", "after",
+     "2026-11-01T00:00:00+01:00", "2026-11-01T10:00:00+01:00", -1),
+])
+def test_preview_includes_phase_effects_when_event_dates_are_outside_horizon(
+    category, start, end, phase, first, last, direction,
+):
+    headers = auth(CENTRAL)
+    event_id = declare("Événement hors horizon", category=category, start=start, end=end)
+    path = f"/api/events/{event_id}"
+    response = client.get(f"{path}/approval-preview", headers=headers)
+    assert response.status_code == 200, response.text
+    preview = response.json()
+    assert preview["window"] is None
+    assert preview["phases"] == {phase: [first, last]}
+    points = preview["points"]
+    assert len(points) == 168
+    assert all((p["scenario_yhat"] - p["yhat"]) * direction > 0 for p in points if first <= p["ts"] <= last)
+    assert all(p["scenario_yhat"] == p["yhat"] for p in points if not first <= p["ts"] <= last)
+
+    assert client.post(f"{path}/approve", headers=headers).status_code == 200
+    after = forecast(B01)
+    assert [(p["ts"], p["scenario_yhat"]) for p in points] == [(p["ts"], p["yhat"]) for p in after["points"]]
+    assert event_id in [effect["event_id"] for effect in after["explanations"]]

@@ -21,6 +21,7 @@ The mock viewer is **USR_B01_U01** (bank user, BNK_01), except the files marked 
 | `GET /events/{id}` | `event_detail.json` |
 | `POST /events` | `event_create_response.json` |
 | `GET /events/pending` | `events_pending.json` *(central admin)* |
+| `GET /events/{id}/approval-preview` | `forecasts_scenario.json` for DEC_0051 (bank totals, with a `during` phase), empty points for other mock events |
 | `GET /events/{id}/history` | `event_history.json` (DEC_0014) |
 | `GET /alerts` | `alerts.json` (covers every priority and every status) |
 | `GET /audit` | `audit.json` (newest first, 60 rows) |

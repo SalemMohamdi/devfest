@@ -1,4 +1,6 @@
 """Pydantic request/response shapes (ARCHITECTURE.md §7). JSON keys are snake_case."""
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -121,6 +123,23 @@ class RunOut(BaseModel):
 
 
 # ---------- events (§7.3) ----------
+class ApprovalPreviewPoint(BaseModel):
+    ts: str
+    lead: int
+    yhat: float
+    scenario_yhat: float
+
+
+class ApprovalPreviewOut(BaseModel):
+    as_of: str
+    bank_id: str
+    channels: list[str]
+    window: tuple[str, str] | None  # inclusive event hours within the forecast horizon
+    phases: dict[Literal["before", "during", "after"], tuple[str, str]]
+    fallback: bool
+    points: list[ApprovalPreviewPoint]
+
+
 class EventIn(BaseModel):
     """POST /events. bank_id comes from the logged-in user, never from the body.
     status/confidence: central admin only (calendar events)."""

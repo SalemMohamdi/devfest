@@ -3,7 +3,8 @@
 - Visibility: scope.can_see_event only. Invisible event -> 404 (we don't reveal it exists).
 - Status of a declared event: services/validation.py rules only (the client never chooses it).
 - Every create / changed field / approve / reject -> one row through services/audit.py.
-- Who may validate: services/validation.can_validate. Approving re-runs the forecast of the event's bank.
+- Who may validate or preview approval: services/validation.can_validate.
+- Approving re-runs the forecast of the event's bank.
 """
 import logging
 
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 from backend.app.codes import CHANNELS, IMPACT_ORDER
 from backend.app.db import get_db
 from backend.app.models import AuditLog, Event, EventCategory, User
-from backend.app.schemas import ApproveIn, AuditOut, EventIn, EventOut, EventPatch, RejectIn
+from backend.app.schemas import ApprovalPreviewOut, ApproveIn, AuditOut, EventIn, EventOut, EventPatch, RejectIn
 from backend.app.scope import can_see_event
 from backend.app.security import get_current_user
 from backend.app.services import audit, forecasting, validation
@@ -249,10 +250,17 @@ def _validate(db: Session, user: User, event_id: str) -> Event:
     """404 if invisible, 409 if not pending any more, 403 if the user is not its validator."""
     e = get_visible_event(db, user, event_id)
     if e.source != "declared" or e.status != "en_attente":
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="Only pending declared events can be approved or rejected")
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Only pending declared events can be reviewed")
     if not validation.can_validate(user, e):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="You are not a validator for this event")
     return e
+
+
+@router.get("/{event_id}/approval-preview", response_model=ApprovalPreviewOut)
+def approval_preview(event_id: str, db: Session = Depends(get_db),
+                     user: User = Depends(get_current_user)) -> ApprovalPreviewOut:
+    """Forecast with and without approval of this pending declaration."""
+    return ApprovalPreviewOut(**forecasting.preview_approval(db, _validate(db, user, event_id)))
 
 
 def _decide(db: Session, user: User, e: Event, new_status: str, action: str, comment: str | None) -> None:

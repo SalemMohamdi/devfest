@@ -373,7 +373,8 @@ def build_event_matrix(events_df, banks_df, target_hours, as_of, *, audit=None, 
     return pd.DataFrame({name: columns[name] for name in EVENT_FEATURES}, index=target_hours.index)
 
 
-def declared_event_matches(events_df, target_hours, as_of, *, audit=None, scenario=False):
+def declared_event_matches(events_df, target_hours, as_of, *, audit=None, scenario=False,
+                           before_hours=0, after_hours=0):
     """Yield each known declaration version and its matching positional rows."""
     target, origins = _target_arrays(target_hours, as_of)
     history = events_df if isinstance(events_df, EventHistory) else EventHistory(events_df, audit)
@@ -386,7 +387,7 @@ def declared_event_matches(events_df, target_hours, as_of, *, audit=None, scenar
         approved = event["status"] == "approuve" and event["validated_at"] is not None
         if not approved and not (scenario and event["status"] == "en_attente"):
             continue
-        rows = _matching_rows(version, target, origins, channels)
+        rows = _matching_rows(version, target, origins, channels, before_hours, after_hours)
         rows = rows[bank_ids[rows] == event["bank_id"]]
         if approved:
             rows = rows[origins[rows] >= event["validated_at"].value]

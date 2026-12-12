@@ -99,6 +99,12 @@ function mockUser() {
   return MOCKS.auth_demo_accounts.find((u) => u.user_id === id) ?? null;
 }
 
+function canMockValidate(user, event) {
+  return user?.role === "central_admin" || (
+    user?.role === "bank_admin" && user.bank_id === event.bank_id && event.visibility === "organisation_uniquement"
+  );
+}
+
 // ------------------------------------------------------------------ the API (ARCHITECTURE.md §7)
 export const api = USE_MOCK
   ? {
@@ -135,7 +141,30 @@ export const api = USE_MOCK
       updateEvent: (id, body) => mock("event_detail", (e) => ({ ...e, ...body, event_id: id })),
       approveEvent: (id) => mock("event_detail", (e) => ({ ...e, event_id: id, status: "approuve" })),
       rejectEvent: (id) => mock("event_detail", (e) => ({ ...e, event_id: id, status: "rejete" })),
-      getPendingEvents: () => mock("events_pending"),
+      getPendingEvents: () => mock("events_pending", (events) => events.filter((e) => canMockValidate(mockUser(), e))),
+      getApprovalPreview: (id) =>
+        mock("events_pending", (events) => {
+          const user = mockUser();
+          if (!user) throw new ApiError(401);
+          const event = events.find((e) => e.event_id === id);
+          if (!event || (user.role !== "central_admin" && user.bank_id !== event.bank_id)) throw new ApiError(404);
+          if (!canMockValidate(user, event)) throw new ApiError(403);
+
+          // The existing single-event fixture compares bank totals for the demo ticketing event.
+          const { as_of, points: fixture } = MOCKS.forecasts_scenario;
+          const hours = fixture.filter(({ ts }) => event.start.slice(0, 13) <= ts.slice(0, 13)
+            && ts.slice(0, 13) <= event.end.slice(0, 13));
+          const window = hours.length ? [hours[0].ts, hours.at(-1).ts] : null;
+          const hasFixture = window && id === MOCKS.event_detail.event_id;
+          const points = hasFixture ? fixture.map(({ ts, lead, yhat, scenario_yhat }) => ({
+            ts, lead, yhat, scenario_yhat: scenario_yhat ?? yhat,
+          })) : [];
+          return {
+            as_of, bank_id: event.bank_id, window, phases: hasFixture ? { during: window } : {},
+            fallback: false, points,
+            channels: hasFixture ? MOCKS.meta.channels : [],
+          };
+        }),
       getEventHistory: () => mock("event_history"),
 
       // alerts
@@ -192,6 +221,7 @@ export const api = USE_MOCK
         http("POST", `/events/${encodeURIComponent(id)}/approve`, { body: comment ? { comment } : {} }),
       rejectEvent: (id, comment) => http("POST", `/events/${encodeURIComponent(id)}/reject`, { body: { comment } }),
       getPendingEvents: () => http("GET", "/events/pending"),
+      getApprovalPreview: (id) => http("GET", `/events/${encodeURIComponent(id)}/approval-preview`),
       getEventHistory: (id) => http("GET", `/events/${encodeURIComponent(id)}/history`),
 
       // alerts

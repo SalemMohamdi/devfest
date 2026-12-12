@@ -5,11 +5,13 @@ import json
 import numpy as np
 import pandas as pd
 
-from ml.config import ARTIFACTS, HORIZONS, KEY, ML4_REPORTS, RAW, TRAIN_END, algiers_time
+from ml.config import (ARTIFACTS, DECLARED_PHASE_HOURS, HORIZONS, KEY, ML4_REPORTS, RAW, TRAIN_END,
+                       algiers_time, algiers_times)
 from ml.events import _slug, declared_event_matches
 from ml.features import build_features
 
 UPLIFT_FILE = ARTIFACTS / "uplift.json"
+PHASE_EFFECTS_FILE = ARTIFACTS / "phase_effects.json"
 IMPACTS = ("faible", "moyen", "eleve")
 NEUTRAL = {"factor": 1.0, "q25": 1.0, "q75": 1.0, "n_events": 0}
 
@@ -19,12 +21,36 @@ def historical_uplift(table):
     return {key: value for key, value in table.items() if key != "release"}
 
 
-def learn_uplift(history, events, categories, cutoff):
-    cutoff = algiers_time(cutoff)
+def uplift_rows(history, cutoff):
+    """Observed volume and its same-hour seasonal reference at each eligible series hour."""
     tx = history.loc[history.ts.le(cutoff), [*KEY, "tx_count"]]
     normal = build_features(tx, max(HORIZONS))[[*KEY, "normal"]]
     rows = tx.merge(normal, on=KEY, validate="one_to_one").dropna()
-    rows = rows.loc[rows.normal.gt(0)].reset_index(drop=True)
+    return rows.loc[rows.normal.gt(0)].reset_index(drop=True)
+
+
+def summarize_lifts(lifts):
+    if not len(lifts):
+        return NEUTRAL.copy()
+    low, median, high = lifts.quantile([.25, .5, .75]).to_numpy()
+    return {"factor": float(median), "q25": float(low), "q75": float(high), "n_events": len(lifts)}
+
+
+def phase_rows(event, timestamps, positions):
+    """Partition the matched positions by hour relative to the declared dates."""
+    hours = algiers_times(timestamps.iloc[positions])
+    before = hours.lt(event["start"].floor("h")).to_numpy()
+    after = hours.gt(event["end"].floor("h")).to_numpy()
+    return {
+        "before": positions[before],
+        "during": positions[~(before | after)],
+        "after": positions[after],
+    }
+
+
+def learn_uplift(history, events, categories, cutoff):
+    cutoff = algiers_time(cutoff)
+    rows = uplift_rows(history, cutoff)
     matches = list(declared_event_matches(events, rows[KEY], rows.ts))
     counts = np.zeros(len(rows), dtype=int)
     for _, positions in matches:
@@ -48,16 +74,10 @@ def learn_uplift(history, events, categories, cutoff):
     else:
         samples["lift"] = pd.Series(dtype=float)
 
-    def summarize(lifts):
-        if not len(lifts):
-            return NEUTRAL.copy()
-        low, median, high = lifts.quantile([.25, .5, .75]).to_numpy()
-        return {"factor": float(median), "q25": float(low), "q75": float(high), "n_events": len(lifts)}
-
     return {"trained_through": cutoff.isoformat(), "n_events": len(samples),
-            "by_type": {_slug(name): summarize(samples.loc[samples.type.eq(_slug(name)), "lift"])
+            "by_type": {_slug(name): summarize_lifts(samples.loc[samples.type.eq(_slug(name)), "lift"])
                         for name in categories},
-            "by_impact": {name: summarize(samples.loc[samples.impact.eq(name), "lift"]) for name in IMPACTS}}
+            "by_impact": {name: summarize_lifts(samples.loc[samples.impact.eq(name), "lift"]) for name in IMPACTS}}
 
 
 def declared_factors(points, events, as_of, table, *, audit=None, scenario=False):
@@ -68,13 +88,22 @@ def declared_factors(points, events, as_of, table, *, audit=None, scenario=False
     cutoff = algiers_time(table["trained_through"])
     eligible = ((as_of >= cutoff).to_numpy() if isinstance(as_of, pd.Series)
                 else np.full(len(points), algiers_time(as_of) >= cutoff))
-    for event, positions in declared_event_matches(events, points[KEY], as_of, audit=audit, scenario=scenario):
-        estimate = table["by_type"].get(_slug(event["category"] or ""), NEUTRAL)
+    by_phase = table.get("by_phase", {})
+    margin = DECLARED_PHASE_HOURS if by_phase else 0
+    matches = declared_event_matches(events, points[KEY], as_of, audit=audit, scenario=scenario,
+                                     before_hours=margin, after_hours=margin)
+    for event, positions in matches:
+        category = _slug(event["category"] or "")
+        estimate = table["by_type"].get(category, NEUTRAL)
         if not estimate["n_events"]:
             estimate = table["by_impact"].get(event["impact"], NEUTRAL)
-        previous = result.factor.iloc[positions].to_numpy()
-        wins = eligible[positions] & (abs(np.log(estimate["factor"])) > np.abs(np.log(previous)))
-        result.iloc[positions[wins]] = [estimate["factor"], estimate["q25"], estimate["q75"], event["event_id"]]
+        estimates = {"during": estimate, **by_phase.get(category, {})}
+        periods = phase_rows(event, points.ts, positions) if margin else {"during": positions}
+        for phase, estimate in estimates.items():
+            indices = periods[phase]
+            previous = result.factor.iloc[indices].to_numpy()
+            wins = eligible[indices] & (abs(np.log(estimate["factor"])) > np.abs(np.log(previous)))
+            result.iloc[indices[wins]] = [estimate["factor"], estimate["q25"], estimate["q75"], event["event_id"]]
     return result
 
 

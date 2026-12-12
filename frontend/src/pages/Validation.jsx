@@ -1,35 +1,18 @@
 // Validation (FE-6): the queue of declared events waiting for a human decision (GET /events/pending).
 //   - central admin: every pending event · bank admin: its own bank's "Ma banque uniquement" events
-// For each event: the "si approuvé : +X %" estimate (from the forecast scenario curve, when the model gives one),
-// then Approve (comment optional) or Reject (comment REQUIRED). Nothing is automatic: a person decides.
+// Validators can preview one event's approval before making a decision.
 // Approving makes the server re-run the bank's forecast; the dashboard shows it after a refresh.
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert, Badge, Button, Card, Group, Loader, Modal, SimpleGrid, Stack, Text, Textarea,
 } from "@mantine/core";
 import { api } from "../api/client.js";
+import ApprovalPreview from "../components/ApprovalPreview.jsx";
 import EventDetail from "../components/EventDetail.jsx";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
 import PageHeader from "../components/PageHeader.jsx";
 
-/** Estimated effect of the event if approved, in %. null = no estimate yet (outside the 7-day window).
- *  First choice: the event's own effect computed by the server (explanations of the scenario forecast) -
- *  the same number the dashboard shows. It is measured on the event's channels only.
- *  Fallback (older API / mock data without explanations): scenario curve vs forecast over the event's hours.
- *  That fallback is on the bank total, so it understates a one-channel event (BUG-01). */
-function scenarioPct(forecast, event) {
-  const own = (forecast?.explanations ?? []).find((x) => x.event_id === event.event_id);
-  if (own && own.effect_pct != null) return Math.round(own.effect_pct);
-  const pts = (forecast?.points ?? []).filter(
-    (p) => p.scenario_yhat != null && p.yhat && p.ts >= event.start && p.ts <= event.end,
-  );
-  if (!pts.length) return null;
-  const withEvent = pts.reduce((s, p) => s + p.scenario_yhat, 0);
-  const without = pts.reduce((s, p) => s + p.yhat, 0);
-  return Math.round((withEvent / without - 1) * 100);
-}
-
-function PendingCard({ event, categoryName, pct, onApprove, onReject, onDetails }) {
+function PendingCard({ event, categoryName, onPreview, onApprove, onReject, onDetails }) {
   return (
     <Card withBorder radius="md" padding="md">
       <Stack gap={8}>
@@ -70,25 +53,21 @@ function PendingCard({ event, categoryName, pct, onApprove, onReject, onDetails 
           </Text>
         )}
 
-        {pct != null && (
-          <Alert variant="light" color={pct >= 0 ? "orange" : "blue"} p="xs">
-            <Text size="sm" fw={600}>
-              {fr.validation.ifApproved(pct)}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {fr.forecast.estimateNote}
-            </Text>
-          </Alert>
-        )}
-
         <Text size="xs" c="dimmed">
           {event.event_id} · {event.created_by}
         </Text>
 
         <Group justify="space-between">
-          <Button variant="subtle" size="xs" onClick={onDetails}>
-            {fr.common.details}
-          </Button>
+          <Group gap="xs">
+            <Button variant="subtle" size="xs" onClick={onDetails}>
+              {fr.common.details}
+            </Button>
+            {event.can_validate && (
+              <Button variant="light" size="xs" onClick={onPreview}>
+                {fr.validation.preview.button}
+              </Button>
+            )}
+          </Group>
           <Group gap="xs">
             <Button color="red" variant="light" onClick={onReject}>
               {fr.validation.reject}
@@ -106,7 +85,6 @@ function PendingCard({ event, categoryName, pct, onApprove, onReject, onDetails 
 export default function Validation() {
   const [queue, setQueue] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [scenarios, setScenarios] = useState({}); // bank_id -> forecast with scenario curve
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null); // last decision: {event, status}
@@ -114,18 +92,12 @@ export default function Validation() {
   const [comment, setComment] = useState("");
   const [saving, setSaving] = useState(false);
   const [detailId, setDetailId] = useState(null);
+  const [previewEvent, setPreviewEvent] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const pending = await api.getPendingEvents();
-      setQueue(pending);
-      // One scenario forecast per bank in the queue (an estimate only exists inside the 7-day window).
-      const banks = [...new Set(pending.map((e) => e.bank_id).filter(Boolean))];
-      const results = await Promise.all(
-        banks.map((b) => api.getForecast({ bank_id: b, horizon: 168, scenario: true }).catch(() => null)),
-      );
-      setScenarios(Object.fromEntries(banks.map((b, i) => [b, results[i]])));
+      setQueue(await api.getPendingEvents());
     } catch (err) {
       setError(err.message);
     } finally {
@@ -210,7 +182,7 @@ export default function Validation() {
             key={e.event_id}
             event={e}
             categoryName={categoryName}
-            pct={scenarioPct(scenarios[e.bank_id], e)}
+            onPreview={() => setPreviewEvent(e)}
             onApprove={() => open(e, "approve")}
             onReject={() => open(e, "reject")}
             onDetails={() => setDetailId(e.event_id)}
@@ -258,6 +230,11 @@ export default function Validation() {
         )}
       </Modal>
 
+      <Modal opened={Boolean(previewEvent)} onClose={() => setPreviewEvent(null)} size="xl" centered
+             title={<Text fw={600}>{fr.validation.preview.title}</Text>}
+             closeButtonProps={{ "aria-label": fr.common.close }}>
+        {previewEvent && <ApprovalPreview key={previewEvent.event_id} event={previewEvent} onQueueChanged={load} />}
+      </Modal>
       <EventDetail eventId={detailId} onClose={() => setDetailId(null)} categories={categories} />
     </Stack>
   );
