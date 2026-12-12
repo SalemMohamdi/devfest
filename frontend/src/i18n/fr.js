@@ -394,8 +394,9 @@ export const fr = {
     reset: "Nouvelle conversation",
     working: "Analyse de votre demande…",
     sources: "Sources",
+    providers: { gemini: "Gemini", groq: "Groq" },
     unavailable: {
-      not_configured: "Assistant non configuré. Renseignez GROQ_API_KEY dans le fichier .env du serveur, puis redémarrez l’API.",
+      not_configured: "Renseignez la clé API du fournisseur dans le fichier .env du serveur, puis redémarrez l’API.",
       demo_only: "L’assistant est disponible en mode démo avec des données synthétiques.",
       live_only: "Démarrez l’API et désactivez VITE_USE_MOCK pour utiliser l’assistant.",
     },

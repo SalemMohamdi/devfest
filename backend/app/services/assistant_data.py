@@ -13,7 +13,7 @@ from backend.app.codes import code
 from backend.app.config import ROOT
 from backend.app.models import AlertRule, Bank, Event, ForecastRun, TransactionHourly
 from backend.app.routers.model import CATBOOST_METRICS_FILE, METRICS_FILE
-from backend.app.services import deviations, forecasting as fc
+from backend.app.services import alerts, deviations, forecasting as fc
 from backend.app.timeutil import parse_iso, to_iso
 
 log = logging.getLogger(__name__)
@@ -29,6 +29,20 @@ def saved_runs(db: Session, bank_ids: list[str], origin: datetime) -> dict[str, 
 def calculate(db: Session, bank_ids: list[str], origin: datetime) -> tuple[list[dict], list[dict], str]:
     banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
     return fc.calculate_forecast(db, banks, origin, list(db.scalars(select(AlertRule))))
+
+
+def preview_peak_windows(db: Session, bank_ids: list[str], origin: datetime) -> tuple[list[dict], set[str]]:
+    """Use the notification rules for banks whose forecasts have yet to be saved."""
+    banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
+    rules = list(db.scalars(select(AlertRule)))
+    points, _, model = fc.calculate_forecast(db, banks, origin, rules)
+    by_bank = defaultdict(list)
+    for point in points:
+        by_bank[point["bank_id"]].append(point)
+    margins = fc.peak_margins(model, origin)
+    windows = [window for bank in banks
+               for window in alerts.build_alerts(by_bank[bank.bank_id], bank, rules, [], margins)]
+    return windows, {point["channel"] for point in points}
 
 
 def _total(rows: list[dict], key: str) -> float | None:

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Literal, TypedDict
 
 from .events import EventSource, VisibleEvent, event_source
-from .forecasts import ForecastEffect, ForecastSnapshot, ForecastSource, forecast_source
+from .forecasts import ForecastAnswer, ForecastEffect, ForecastSnapshot, ForecastSource, forecast_source
 from .formatting import algiers_time, period_label, scope_label, signed_label
 
 PRIORITY_ORDER = {"haute": 0, "moyenne": 1, "basse": 2}
@@ -15,18 +15,21 @@ STATUS_LABELS = {"nouvelle": "Nouvelle", "prise_en_compte": "Prise en compte", "
 COUNTED_EVENT_STATUSES = {"confirme", "estime", "approuve"}
 
 
-class AlertSnapshot(TypedDict):
-    alert_id: str
-    run_id: str
+class PeakWindow(TypedDict):
     bank_id: str
     channel: str | None
     start: str
     end: str
     priority: str
     horizon: str
-    status: str
     reason: str
     suggested_action: str
+
+
+class AlertSnapshot(PeakWindow):
+    alert_id: str
+    run_id: str
+    status: str
     linked_event_ids: list[str]
 
 
@@ -50,7 +53,7 @@ def _alert_source(alert: AlertSnapshot) -> AlertSource:
     return {"type": "alert", "id": alert["alert_id"], "bank_id": alert["bank_id"]}
 
 
-def _alert_description(alert: AlertSnapshot, start: datetime, end: datetime) -> str:
+def _alert_description(alert: PeakWindow, start: datetime, end: datetime) -> str:
     label = scope_label(alert["bank_id"], alert["channel"] or "ALL")
     horizon = HORIZON_LABELS.get(alert["horizon"], alert["horizon"])
     # Linked titles and IDs in the saved reason may have different visibility today.
@@ -67,6 +70,16 @@ def _alert_description(alert: AlertSnapshot, start: datetime, end: datetime) -> 
     if action:
         answer += f" Vérification suggérée — {action}."
     return answer
+
+
+def explain_calculated_peak(alert: PeakWindow, forecast: ForecastSnapshot) -> ForecastAnswer:
+    """Describe a forecast-only peak while the bank has no saved run to cite."""
+    source = forecast_source(forecast)
+    if source is None or (source["bank_id"], source["channel"]) != (alert["bank_id"], alert["channel"] or "ALL"):
+        return {"status": "unavailable", "answer": "Prévision indisponible pour ce pic.", "sources": []}
+    start, end = algiers_time(alert["start"]), algiers_time(alert["end"])
+    source["ts"] = alert["start"]
+    return {"status": "ok", "answer": _alert_description(alert, start, end), "sources": [source]}
 
 
 def _signed_percent(value: float) -> str:

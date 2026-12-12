@@ -44,15 +44,18 @@ Mac / Linux: use `.venv/bin/python` instead of `.venv\Scripts\python.exe`. API d
 
 ### Enable the assistant
 
-Add your Groq key to the repository-root `.env` and restart FastAPI. The model defaults to `openai/gpt-oss-120b`.
+To test with Gemini, select the provider and add its key in the repository-root `.env`. Restart FastAPI after changing providers or keys.
 
 ```dotenv
-GROQ_API_KEY=your_groq_key
-GROQ_MODEL=openai/gpt-oss-120b
+ASSISTANT_PROVIDER=gemini
+GEMINI_API_KEY=your_gemini_key
+GEMINI_MODEL=gemini-3.5-flash-lite
 DEMO_MODE=true
 ```
 
-Open **Assistant** from the sidebar with the frontend connected to the API (`VITE_USE_MOCK=false`). Try **Facteurs de prévision**, **Brouillon AADL** or **Simuler une approbation** as a validator. The declaration form handles submission and approval. The What-if chart uses the app’s forecast engine and keeps the comparison in memory.
+For Groq, use `ASSISTANT_PROVIDER=groq` and `GROQ_API_KEY`. Its default model is `openai/gpt-oss-120b`.
+
+Open **Assistant** from the sidebar with the frontend connected to the API (`VITE_USE_MOCK=false`). The page displays the active provider and model. Try **Prochain pic**, **Brouillon AADL** or **Simuler une approbation** as a validator. The declaration form handles submission and approval. The What-if chart uses the app’s forecast engine and keeps the comparison in memory.
 
 **A 5-minute tour**
 1. **`USR_B01_U01` → Tableau de bord.** Forecast for the next 7 days with its 80 % range, the +1 h / +24 h / +7 jours cards, and the estimated effect of calendar events.
@@ -83,7 +86,7 @@ All data is synthetic. Details: [UNDERSTANDING.md](UNDERSTANDING.md).
 ## Current status
 | Area | Done | Left |
 |---|---|---|
-| Backend (FastAPI) | BE-1 → BE-12: login, isolation, history, events + validation, approve/reject, alerts, admin, audit, forecasting and the optional Groq assistant | — |
+| Backend (FastAPI) | BE-1 → BE-12: login, isolation, history, events + validation, approve/reject, alerts, admin, audit, forecasting and the optional Gemini or Groq assistant | — |
 | ML | ML-1 → ML-10: cleaning, features, LightGBM ×3, calibrated bands, declared-event effects, per-horizon selection, final retrain, model card | — |
 | Frontend (React) | FE-1 → FE-8: layout, login, dashboard (with "Effet estimé" and "si approuvé"), calendar, declare form, validation queue, model quality · Alerts, Audit and Administration pages | — |
 | Tests & QA | 243 passing (`pytest backend/tests ml/tests`) · DO-8 QA pass with every role, bugs fixed ([docs/bugs.md](docs/bugs.md)) | manual UI pass of `docs/security_checklist.md` · fresh-clone test on a 2nd laptop |
@@ -215,4 +218,4 @@ LightGBM is served at a horizon only because it beats the baseline there. Limit 
 Peaks here use the team's rule (forecast ≥ 1.35 × usual level); the app alerts at +30 % (editable in Administration).
 
 ## AI tools disclosure
-The in-app assistant uses Groq `openai/gpt-oss-120b` to interpret questions and structure event drafts. The app calculates forecast answers and attaches sources. _TODO: list other AI tools used during development._
+The in-app assistant uses Gemini or Groq to interpret questions and structure event drafts. The app calculates forecast answers and attaches sources. _TODO: list other AI tools used during development._

@@ -197,6 +197,16 @@ class ReadOnlyTests(unittest.TestCase):
                 result = forecast_watchlist(self.forecast, self.rule, authorized_bank_id=BANK, channel=CHANNEL)
                 self.assertEqual(result["hours"][0]["threshold"], 110)
 
+    def test_watchlist_uses_the_same_calibrated_relative_threshold_as_alerts(self) -> None:
+        self.forecast["points"] = [{
+            "ts": "2026-11-01T00:00:00+01:00", "yhat": 105, "lo": 95, "hi": 120, "normal": 100, "is_peak": False,
+        }]
+        result = forecast_watchlist(
+            self.forecast, self.rule, authorized_bank_id=BANK, channel=CHANNEL, margins=[1.15 / 1.30],
+        )
+        self.assertEqual(result["status"], "ok")
+        self.assertAlmostEqual(result["hours"][0]["threshold"], 115)
+
     def test_watchlist_distinguishes_no_crossing_from_missing_evidence(self) -> None:
         point = {"ts": START, "yhat": 105, "lo": 95, "hi": 120, "normal": 100, "is_peak": False}
         self.forecast["points"] = [point]

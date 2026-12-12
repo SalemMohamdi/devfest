@@ -14,7 +14,7 @@
 | Timing | 3 working days (~10 h each). Deadline = end of Day 3 afternoon. Code freeze 3 hours before. |
 | Machines | Python 3.10+ and Node 18+ on every laptop. Plain commands. Docker is optional (Day 3, if time). |
 | Deployment | **Local demo on one laptop** = the plan. Google Cloud Run = nice-to-have (also earns points for Google tech). |
-| AI assistant | Optional Groq `openai/gpt-oss-120b` integration for the synthetic demo. |
+| AI assistant | Optional Gemini or Groq integration for the synthetic demo. |
 | Git | One GitHub repo, short-lived feature branches, pull requests, one person merges. |
 | Language | **UI in French** (data and jury are French-speaking; we show `confirmé`, `pic de volume attendu`). **Code, API and docs in English.** |
 
@@ -56,7 +56,7 @@ flowchart LR
 
     DB[(SQLite app.db<br/>banks, users, transactions,<br/>events, audit_log, alerts,<br/>forecast runs, rules)]
     CSV[(data/raw CSVs)]
-    GROQ[[Groq API<br/>optional]]
+    PROVIDER[[Gemini or Groq API<br/>optional]]
 
     Browser -- "REST /api (JSON, JWT)" --> AUTH
     AUTH --> EVT & FC & AL & AUD & AI
@@ -70,7 +70,7 @@ flowchart LR
     CSV -- "seed.py (once)" --> DB
     CSV -- "clean.py" --> TRAIN
     TRAIN --> ART
-    AI -. "synthetic questions and scoped catalog" .-> GROQ
+    AI -. "synthetic questions and scoped catalog" .-> PROVIDER
 ```
 
 Same thing as ASCII, for the terminal:
@@ -121,7 +121,7 @@ Same thing as ASCII, for the terminal:
 | Charts | **Recharts** | `ComposedChart` = observed line + forecast line + **shaded band** in one component. | Chart.js (bands are harder), D3 (too low-level) |
 | Calendar | **FullCalendar** (month + list views) | A good-looking calendar in 30 lines, colors per status. | Writing our own grid |
 | Mobile | **Responsive web pages** (Mantine is responsive) | No second codebase. | Flutter/Android app (separate project, no time) |
-| AI (optional) | **Groq** via HTTPX, model name in `.env` (`GROQ_MODEL`) | Structured intent and event-draft fields. FastAPI resolves them against platform data. | A local LLM or model-controlled writes |
+| AI (optional) | **Gemini or Groq** via HTTPX, selected with `ASSISTANT_PROVIDER` in `.env` | Structured intent and event-draft fields. FastAPI resolves them against platform data. | A local LLM or model-controlled writes |
 | Hosting (optional) | **Google Cloud Run** (1 container: FastAPI serves the built React files) | One URL, free tier, Google tech. | Kubernetes, separate frontend hosting |
 | Background jobs | **None**: forecasts run on request (≈ 4,200 points in < 1 s) | Fewer moving parts. | Celery/Redis/Kafka (overkill) |
 
@@ -136,7 +136,7 @@ transaction-forecast/
 ├── README.md                 # setup, run, demo accounts, architecture summary, AI disclosure
 ├── UNDERSTANDING.md  DATA_NOTES.md  ARCHITECTURE.md  PLAN.md  TASKS.md  CLAUDE.md
 ├── requirements.txt          # API, forecasting and test dependencies
-├── .env.example              # JWT_SECRET, AS_OF, DEMO_PASSWORD, GROQ_API_KEY, GROQ_MODEL
+├── .env.example              # JWT_SECRET, AS_OF, DEMO_PASSWORD, ASSISTANT_PROVIDER, provider keys and models
 ├── data/
 │   ├── raw/                  # the 7 student-pack CSVs + data_dictionary.md (committed, read-only)
 │   └── processed/            # clean parquet files (git-ignored, produced by ml/clean.py)
@@ -498,11 +498,11 @@ The Calendar what-if compares one in-memory change at a time over the same 168-h
 ---
 
 ## 8. AI assistant (optional, Day 3) — guardrails
-1. Groq receives the synthetic question, the Algiers demo clock and scoped platform references. FastAPI gathers forecast, alert and event evidence for the signed-in user.
+1. The selected provider receives the synthetic question, the Algiers demo clock and scoped platform references. FastAPI gathers forecast, alert and event evidence for the signed-in user.
 2. The user edits and submits the draft through the existing declaration form. Normal validation rules apply, and submission records `ASSISTANT_DRAFT` in the audit log.
 3. The assistant cites platform data for its answers. A missing reference or inadequate evidence produces a clarification or an unavailable response.
 4. A user clicks **Comparer les prévisions** to run the existing read-only What-if routes for the event and their role. The pending approval preview accepts an optional simulated `impact`.
-5. The Assistant page reports configuration status using `DEMO_MODE` and `GROQ_API_KEY`.
+5. The Assistant page displays the selected provider and model. Configuration status checks `DEMO_MODE` and the selected provider’s API key.
 
 ---
 

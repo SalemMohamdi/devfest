@@ -1,10 +1,11 @@
 """Identify forecast hours whose upper bound reaches the configured volume threshold."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Literal, NotRequired, TypedDict
 
 from .forecasts import ForecastPoint, ForecastSnapshot, ForecastSource, saved_forecast_points
-from .formatting import number_label, scope_label, time_label
+from .formatting import algiers_time, number_label, scope_label, time_label
 
 
 class VolumeRule(TypedDict):
@@ -28,12 +29,12 @@ class WatchlistAnswer(TypedDict):
     sources: list[ForecastSource]
 
 
-def _volume_threshold(point: ForecastPoint, rule: VolumeRule) -> float | None:
+def _volume_threshold(point: ForecastPoint, rule: VolumeRule, margin: float) -> float | None:
     normal, absolute = point.get("normal"), rule.get("abs_threshold")
     if normal is None:
         return absolute
     # The app triggers on the relative rule (including its floor) OR the absolute threshold.
-    relative = max(normal * (1 + rule["pct_increase"] / 100), rule["min_volume"])
+    relative = max(normal * (1 + rule["pct_increase"] / 100) * margin, rule["min_volume"])
     return relative if absolute is None else min(relative, absolute)
 
 
@@ -43,6 +44,7 @@ def forecast_watchlist(
     *,
     authorized_bank_id: str,
     channel: str,
+    margins: Sequence[float] = (),
 ) -> WatchlistAnswer:
     """Read one bank/channel forecast and its already resolved volume rule."""
     unavailable: WatchlistAnswer = {
@@ -59,11 +61,14 @@ def forecast_watchlist(
         return unavailable
 
     source, upcoming = saved
+    origin = algiers_time(source["as_of"])
     matches: list[tuple[datetime, WatchHour]] = []
     evaluated = False
     for timestamp, point in upcoming:
         yhat, lo, hi = point["yhat"], point.get("lo"), point.get("hi")
-        threshold = _volume_threshold(point, rule)
+        lead = int((timestamp - origin).total_seconds() // 3600)
+        margin = margins[lead - 1] if 1 <= lead <= len(margins) else 1.0
+        threshold = _volume_threshold(point, rule, margin)
         if lo is None or hi is None or threshold is None or not lo <= yhat <= hi:
             continue
         evaluated = True

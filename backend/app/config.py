@@ -1,6 +1,7 @@
 """Settings read from the repo-root .env file (see .env.example). Import `settings` everywhere."""
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +23,9 @@ class Settings(BaseSettings):
     as_of: str = "2026-10-31T23:00:00+01:00"  # demo clock = end of training data
     forecast_model: str = "lightgbm"  # catboost (team ensemble) | lightgbm (M1) | baseline (fallback)
 
+    assistant_provider: Literal["groq", "gemini"] = "groq"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-3.5-flash-lite"
     groq_api_key: SecretStr = SecretStr("")
     groq_model: str = "openai/gpt-oss-120b"
 

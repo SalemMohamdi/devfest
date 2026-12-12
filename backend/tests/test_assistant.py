@@ -1,5 +1,6 @@
-"""Exercise the application routes with a simulated Groq response and the synthetic database."""
+"""Exercise the assistant with simulated provider responses and the synthetic database."""
 import json
+from datetime import timedelta
 from functools import lru_cache
 
 import httpx
@@ -7,12 +8,14 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from backend.app.config import Settings, settings
-from backend.app.db import SessionLocal
+from backend.app.db import SessionLocal, engine, get_db
 from backend.app.main import app
 from backend.app.models import Alert, AuditLog, Event, ForecastPoint, ForecastRun
 from backend.app.services import assistant_data, assistant_provider, forecasting
+from backend.app.timeutil import to_iso
 
 client = TestClient(app)
 CENTRAL, BANK = "USR_ADM_00", "USR_B01_U01"
@@ -25,10 +28,12 @@ def auth(user_id):
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def counts():
-    with SessionLocal() as db:
-        return [db.scalar(select(func.count()).select_from(table))
-                for table in (Event, ForecastRun, ForecastPoint, Alert, AuditLog)]
+def counts(connection=None):
+    if connection is None:
+        with SessionLocal() as db:
+            return counts(db)
+    return [connection.scalar(select(func.count()).select_from(table))
+            for table in (Event, ForecastRun, ForecastPoint, Alert, AuditLog)]
 
 
 @pytest.fixture
@@ -36,6 +41,7 @@ def groq(monkeypatch):
     calls = []
     stub = {"intent": {"action": "next_peak"}, "status": 200}
     monkeypatch.setattr(settings, "demo_mode", True)
+    monkeypatch.setattr(settings, "assistant_provider", "groq")
     monkeypatch.setattr(settings, "groq_api_key", SecretStr("test-double"))
     monkeypatch.setattr(settings, "groq_model", "openai/gpt-oss-120b")
 
@@ -50,18 +56,194 @@ def groq(monkeypatch):
     return stub, calls
 
 
+@pytest.fixture
+def gemini(monkeypatch):
+    calls = []
+    stub = {"intent": {"action": "next_peak"}, "status": 200, "finish_reason": "STOP"}
+    monkeypatch.setattr(settings, "demo_mode", True)
+    monkeypatch.setattr(settings, "assistant_provider", "gemini")
+    monkeypatch.setattr(settings, "gemini_api_key", SecretStr("gemini-test-double"))
+    monkeypatch.setattr(settings, "gemini_model", "gemini-3.5-flash-lite")
+
+    def post(url, **kwargs):
+        calls.append((url, kwargs))
+        body = stub.get("error") or {"candidates": [{
+            "finishReason": stub["finish_reason"],
+            "content": {"parts": [
+                {"text": "Internal reasoning", "thought": True},
+                {"text": json.dumps(stub["intent"])},
+            ]},
+        }]}
+        return httpx.Response(stub["status"], request=httpx.Request("POST", url), json=body)
+
+    monkeypatch.setattr(assistant_provider.httpx, "post", post)
+    return stub, calls
+
+
 def ask(question, user=CENTRAL, **scope):
     return client.post("/api/assistant/ask", json={"question": question, **scope}, headers=auth(user))
+
+
+@pytest.fixture
+def peak_forecasts(monkeypatch):
+    """A TPE peak at each bank, hidden in totals by normal GAB volumes."""
+    monkeypatch.setattr(settings, "as_of", "2026-10-12T12:00:00+01:00")
+    monkeypatch.setattr(settings, "forecast_model", "baseline")
+
+    def calculate(db, banks, origin, rules):
+        rows = []
+        for bank in banks:
+            peak_lead = {"BNK_01": 2, "BNK_02": 1}.get(bank.bank_id)
+            for lead in (1, 2):
+                for channel, normal in (("TPE", 100), ("GAB", 1000)):
+                    volume = 150 if channel == "TPE" and lead == peak_lead else normal
+                    rows.append({
+                        "bank_id": bank.bank_id, "channel": channel, "ts": to_iso(origin + timedelta(hours=lead)),
+                        "lead": lead, "yhat": volume, "lo": volume * .85, "hi": volume * 1.15,
+                        "normal": normal, "baseline": normal, "scenario_yhat": None,
+                    })
+        return rows, [], forecasting.BASELINE_MODEL
+
+    monkeypatch.setattr(forecasting, "calculate_forecast", calculate)
+    with engine.connect() as connection, connection.begin() as transaction:
+        def get_test_db():
+            with Session(bind=connection, join_transaction_mode="rollback_only") as db:
+                yield db
+
+        monkeypatch.setitem(app.dependency_overrides, get_db, get_test_db)
+        yield connection
+        transaction.rollback()
+
+
+def test_next_peak_uses_the_bells_alerts_even_when_the_total_has_no_peak(groq, peak_forecasts):
+    run = client.post("/api/forecasts/run", json={}, headers=auth(CENTRAL))
+    assert run.status_code == 200, run.text
+    run_id = run.json()["run_id"]
+    forecast = client.get("/api/forecasts", params={"horizon": 2}, headers=auth(CENTRAL))
+    assert forecast.status_code == 200
+    assert len(forecast.json()["points"]) == 2
+    assert all(not point["is_peak"] for point in forecast.json()["points"])
+    before = counts(peak_forecasts)
+
+    for user, expected_bank in ((CENTRAL, "BNK_02"), (BANK, "BNK_01")):
+        headers = auth(user)
+        notifications = client.get("/api/alerts", params={"status": "nouvelle"}, headers=headers).json()
+        current = [alert for alert in notifications if alert["run_id"] == run_id]
+        first = min(current, key=lambda alert: alert["start"])
+        assert first["bank_id"] == expected_bank
+        result = ask("Quel est le prochain pic prévu ?", user).json()
+        assert result["status"] == "ok"
+        assert result["sources"][0] == {"type": "alert", "id": first["alert_id"], "bank_id": expected_bank}
+        assert result["reference"] == {"type": "alert", "id": first["alert_id"]}
+        assert f"{expected_bank} · TPE" in result["answer"]
+        assert "150 tx/h" in result["answer"]
+
+    stub, _ = groq
+    assert ask("Quel est le prochain pic GAB ?", BANK, channel="GAB").json()["status"] == "no_peak"
+    stub["intent"] = {"action": "next_peak", "hours": 1}
+    assert ask("Un pic dans la prochaine heure ?", BANK).json()["status"] == "no_peak"
+    assert counts(peak_forecasts) == before
+
+    response = client.post(f"/api/alerts/{first['alert_id']}/ack", headers=auth(BANK), json={"comment": "Vérifié"})
+    assert response.status_code == 200
+    stub["intent"] = {"action": "next_peak"}
+    acknowledged = ask("Quel est le prochain pic prévu ?", BANK).json()
+    assert acknowledged["reference"]["id"] == first["alert_id"]
+    assert "Prise en compte" in acknowledged["answer"]
+
+
+def test_next_peak_preview_uses_the_alert_rules_without_saving_a_run(groq, peak_forecasts):
+    before = counts(peak_forecasts)
+    result = ask("Quel est le prochain pic prévu ?", BANK).json()
+    assert result["status"] == "ok"
+    assert "BNK_01 · TPE" in result["answer"]
+    assert result["sources"][0]["type"] == "forecast"
+    assert result["sources"][0]["calculated"]
+    assert "reference" not in result
+    assert counts(peak_forecasts) == before
+
+
+def test_gemini_is_selected_and_keeps_peak_answers_grounded(gemini, peak_forecasts):
+    _, calls = gemini
+    status = client.get("/api/assistant/status", headers=auth(BANK))
+    assert status.json() == {"status": "ready", "provider": "gemini", "model": "gemini-3.5-flash-lite"}
+    before = counts(peak_forecasts)
+    result = ask("Quel est le prochain pic prévu ?", BANK).json()
+    assert result["status"] == "ok"
+    assert "BNK_01 · TPE" in result["answer"]
+    assert result["sources"][0]["type"] == "forecast"
+    assert counts(peak_forecasts) == before
+
+    [(url, request)] = calls
+    assert url == "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+    assert request["headers"] == {"x-goog-api-key": "gemini-test-double"}
+    payload = request["json"]
+    assert payload["generationConfig"]["responseMimeType"] == "application/json"
+    assert payload["generationConfig"]["responseJsonSchema"] == assistant_provider.Intent.model_json_schema()
+    message = json.loads(payload["contents"][0]["parts"][0]["text"])
+    assert list(message["platform"]["banks"]) == ["BNK_01"]
+    assert "tools" not in payload
+    assert "gemini-test-double" not in str(payload)
+
+
+def test_gemini_failures_do_not_switch_to_groq(gemini, monkeypatch):
+    stub, calls = gemini
+    monkeypatch.setattr(settings, "groq_api_key", SecretStr("other-provider"))
+    stub.update(status=400, error={"error": {"details": [{"reason": "API_KEY_INVALID"}]}})
+    assert ask("Prochain pic ?", BANK).status_code == 503
+    stub.update(status=403, error={"error": {"message": "The Gemini API free tier is not available for this project."}})
+    billing = ask("Prochain pic ?", BANK)
+    assert billing.status_code == 503
+    assert "niveau gratuit" in billing.json()["detail"]
+    stub.update(status=429, error=None)
+    assert ask("Prochain pic ?", BANK).status_code == 429
+    stub.update(status=200, finish_reason="MAX_TOKENS")
+    assert ask("Prochain pic ?", BANK).status_code == 502
+    assert len(calls) == 4
+    assert all(url.startswith("https://generativelanguage.googleapis.com/") for url, _ in calls)
+
+    monkeypatch.setattr(settings, "gemini_api_key", SecretStr(""))
+    assert client.get("/api/assistant/status", headers=auth(BANK)).json()["status"] == "not_configured"
+    response = ask("Prochain pic ?", BANK)
+    assert response.status_code == 503
+    assert "GEMINI_API_KEY" in response.json()["detail"]
+    assert len(calls) == 4
+
+
+def test_gemini_draft_and_scenario_use_the_existing_read_only_routes(gemini, monkeypatch):
+    stub, calls = gemini
+    monkeypatch.setattr(settings, "forecast_model", "lightgbm")
+    before = counts()
+    stub["intent"] = {"action": "draft_event", "draft": {"title": "Campagne AADL", "estimated_date": True}}
+    draft = client.post("/api/assistant/parse-event", headers=auth(BANK), json={
+        "text": "Prépare un brouillon de campagne AADL vers le 15.",
+    })
+    assert draft.status_code == 200, draft.text
+    assert draft.json()["draft"]["start"] is None
+    assert draft.json()["draft"]["date_status"] == "estime"
+    assert json.loads(calls[0][1]["json"]["contents"][0]["parts"][0]["text"])["draft_only"]
+
+    stub["intent"] = {"action": "what_if", "event_ref": "CAL_0010", "scenario": "remove"}
+    plan = ask("Et si on retirait CAL_0010 ?", BANK).json()
+    assert plan["status"] == "scenario"
+    scenario = plan["scenario"]
+    preview = client.get(f"/api/events/{scenario['event']['event_id']}/what-if", headers=auth(BANK),
+                         params={"action": scenario["action"], "bank_id": scenario["bank_id"]})
+    assert preview.status_code == 200, preview.text
+    assert any(point["yhat"] != point["scenario_yhat"] for point in preview.json()["points"])
+    assert counts() == before
 
 
 def test_assistant_requires_auth_and_demo_key(groq, monkeypatch):
     _, calls = groq
     assert client.post("/api/assistant/ask", json={"question": "Prochain pic ?"}).status_code == 401
-    assert client.get("/api/assistant/status", headers=auth(BANK)).json() == {"status": "ready"}
+    assert client.get("/api/assistant/status", headers=auth(BANK)).json() == {
+        "status": "ready", "provider": "groq", "model": "openai/gpt-oss-120b",
+    }
     monkeypatch.setattr(settings, "groq_api_key", SecretStr(""))
     assert ask("Prochain pic ?", BANK).status_code == 503
     monkeypatch.setattr(settings, "demo_mode", False)
-    assert client.get("/api/assistant/status", headers=auth(BANK)).json() == {"status": "demo_only"}
+    assert client.get("/api/assistant/status", headers=auth(BANK)).json()["status"] == "demo_only"
     assert not calls
 
 

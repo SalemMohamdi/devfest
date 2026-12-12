@@ -6,14 +6,14 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.codes import CHANNELS, slug
 from backend.app.config import settings
 from backend.app.db import get_db
 from backend.app.models import Alert, AlertRule, Bank, Event, EventCategory, ForecastRun, User
-from backend.app.routers.alerts import alert_out
+from backend.app.routers.alerts import PRIORITY_ORDER, alert_out
 from backend.app.routers.events import calendar_scenario
 from backend.app.routers.forecasts import Channel
 from backend.app.scope import allowed_bank_ids, can_see_event, resolve_bank_ids
@@ -275,25 +275,21 @@ def _scenario_event(user: User, reference: str | None, events: list[Event], orig
     return eligible[0] if eligible else _reply("unavailable", "Aucun événement à venir de ce type dans ce périmètre.")
 
 
-def _alerts(db: Session, intent: provider.Intent, bank_id: str, bank_ids: list[str], channel: str,
-            origin: datetime, events: list[Event]) -> dict:
+def _alert_query(bank_ids: list[str], channel: str):
     query = select(Alert).where(Alert.bank_id.in_(bank_ids))
     if channel != "ALL":
         query = query.where(Alert.channel == channel)
-    if intent.action == "summarize_alerts":
-        hours = intent.hours or 24
-        rows = db.scalars(query.where(Alert.status == "nouvelle", Alert.end >= to_iso(origin),
-                                      Alert.start <= to_iso(origin + timedelta(hours=hours))))
-        return answers.summarize_alerts(
-            [alert_out(alert).model_dump() for alert in rows], authorized_bank_id=bank_id, as_of=to_iso(origin),
-            hours=hours, limit=5,
-        )
+    return query
 
-    if intent.alert_id:
-        query = query.where(Alert.alert_id == intent.alert_id.upper())
-    else:
-        query = query.where(Alert.status != "remplacee").order_by(Alert.run_id.desc(), Alert.alert_id.desc())
-    alert = db.scalar(query.limit(1))
+
+def _upcoming_alerts(query, origin: datetime, hours: int):
+    return query.join(ForecastRun, ForecastRun.run_id == Alert.run_id).where(
+        ForecastRun.as_of == to_iso(origin), Alert.end > to_iso(origin),
+        Alert.start <= to_iso(origin + timedelta(hours=hours)),
+    )
+
+
+def _explain_alert(db: Session, alert: Alert | None, bank_id: str, events: list[Event]) -> dict:
     if alert is None:
         return answers.explain_alert(None, authorized_bank_id=bank_id)
     run = db.get(ForecastRun, alert.run_id)
@@ -306,6 +302,54 @@ def _alerts(db: Session, intent: provider.Intent, bank_id: str, bank_ids: list[s
     if result["status"] == "ok":
         result["reference"] = {"type": "alert", "id": alert.alert_id}
     return result
+
+
+def _alerts(db: Session, intent: provider.Intent, bank_id: str, bank_ids: list[str], channel: str,
+            origin: datetime, events: list[Event]) -> dict:
+    query = _alert_query(bank_ids, channel)
+    if intent.action == "summarize_alerts":
+        hours = intent.hours or 24
+        rows = db.scalars(_upcoming_alerts(query, origin, hours).where(Alert.status == "nouvelle"))
+        return answers.summarize_alerts(
+            [alert_out(alert).model_dump() for alert in rows], authorized_bank_id=bank_id, as_of=to_iso(origin),
+            hours=hours, limit=5,
+        )
+    if intent.alert_id:
+        query = query.where(Alert.alert_id == intent.alert_id.upper())
+    else:
+        query = query.where(Alert.status != "remplacee").order_by(Alert.run_id.desc(), Alert.alert_id.desc())
+    return _explain_alert(db, db.scalar(query.limit(1)), bank_id, events)
+
+
+def _next_peak(db: Session, bank_id: str, bank_ids: list[str], channel: str,
+               origin: datetime, hours: int, events: list[Event]) -> dict:
+    # ALL is a search across the visible alert series. A channel spike can disappear in a sum.
+    runs = fc.latest_runs(db, bank_ids, origin)
+    statuses = [Alert.status == "nouvelle"]
+    if runs:
+        # Acknowledgment does not change the current forecast. Ignore acknowledged alerts from superseded runs.
+        current = or_(*(and_(Alert.bank_id == bank, Alert.run_id == run) for bank, run in runs.items()))
+        statuses.append(and_(Alert.status == "prise_en_compte", current))
+    upcoming = _upcoming_alerts(_alert_query(bank_ids, channel), origin, hours)
+    alert = db.scalar(upcoming.where(or_(*statuses)).order_by(Alert.start, PRIORITY_ORDER, Alert.alert_id).limit(1))
+    if alert is not None:
+        return _explain_alert(db, alert, bank_id, events)
+
+    missing = [bank for bank in bank_ids if bank not in runs]
+    if missing:
+        windows, forecast_channels = data.preview_peak_windows(db, missing, origin)
+        end = to_iso(origin + timedelta(hours=hours))
+        peak = min((window for window in windows
+                    if channel in ("ALL", window["channel"]) and window["start"] <= end),
+                   key=lambda window: window["start"], default=None)
+        if peak is not None:
+            return answers.explain_calculated_peak(peak, {
+                "bank_id": peak["bank_id"], "channel": peak["channel"] or "ALL", "as_of": to_iso(origin),
+                "run_id": None, "calculated": True, "points": [],
+            })
+        if not runs and not any(channel in ("ALL", name) for name in forecast_channels):
+            return _reply("unavailable", "Aucune prévision disponible pour ce périmètre.")
+    return _reply("no_peak", f"Aucun pic de volume attendu pour la sélection dans les {hours} prochaines heures.")
 
 
 def _deviation(db: Session, intent: provider.Intent, bank_id: str, bank_ids: list[str], channel: str,
@@ -378,8 +422,6 @@ def _forecast_question(db: Session, user: User, intent: provider.Intent, bank_id
 
     forecast = data.snapshot(db, bank_ids, bank_id, channel, origin)
     scope = {"authorized_bank_id": bank_id, "channel": channel}
-    if action == "next_peak":
-        return answers.answer_next_peak(forecast, **scope)
     if action == "forecast_hour":
         if at is None:
             return _reply("clarify", "À quelle date et heure, ou à quelle échéance, voulez-vous voir la prévision ?")
@@ -388,7 +430,7 @@ def _forecast_question(db: Session, user: User, intent: provider.Intent, bank_id
         rule = fc.peak_rule(list(db.scalars(select(AlertRule))), bank_id, channel)
         return answers.forecast_watchlist(forecast, {
             "pct_increase": rule.pct_increase, "min_volume": rule.min_volume, "abs_threshold": rule.abs_threshold,
-        }, **scope)
+        }, margins=fc.peak_margins(forecast["model"], origin), **scope)
     if action == "compare_event":
         past = [other for other in events if other.category == event.category and other.end <= to_iso(origin)]
         observed = fc.observed(db, bank_ids, channel, min(e.start for e in past), max(e.end for e in past)) if past else {}
@@ -423,7 +465,7 @@ def _forecast_question(db: Session, user: User, intent: provider.Intent, bank_id
 
 @router.get("/status")
 def status(_user: User = Depends(get_current_user)) -> dict:
-    return {"status": provider.availability()}
+    return {"status": provider.availability(), "provider": settings.assistant_provider, "model": provider.model_name()}
 
 
 @router.post("/parse-event")
@@ -459,6 +501,8 @@ def ask(body: QuestionIn, db: Session = Depends(get_db), user: User = Depends(ge
     intent.deviation_id = _last_id(_DEVIATION_ID, body.question) or intent.deviation_id
     if action in ("explain_alert", "summarize_alerts"):
         return _alerts(db, intent, bank_id, bank_ids, channel, origin, events)
+    if action == "next_peak":
+        return _next_peak(db, bank_id, bank_ids, channel, origin, intent.hours or fc.HORIZON, events)
     if action == "explain_deviation":
         return _deviation(db, intent, bank_id, bank_ids, channel, origin, events)
     if action == "what_if":

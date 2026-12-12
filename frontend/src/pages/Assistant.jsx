@@ -251,6 +251,9 @@ export default function Assistant() {
               </div>}
           <Select label={fr.filters.channel} value={channel} onChange={setChannel} allowDeselect={false} disabled={busy}
                   data={["ALL", ...config.meta.channels].map((c) => ({ value: c, label: label("channels", c) }))} />
+          {config.provider && (
+            <Text size="xs" c="dimmed" ml="auto" py={8}>{t.providers[config.provider]} · {config.model}</Text>
+          )}
         </Group>
       )}
 
