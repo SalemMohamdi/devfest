@@ -7,7 +7,7 @@
 """
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -140,9 +140,11 @@ def get_event(event_id: str, db: Session = Depends(get_db), user: User = Depends
 
 
 @router.post("", response_model=EventOut, status_code=status.HTTP_201_CREATED)
-def create_event(body: EventIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> EventOut:
+def create_event(body: EventIn, background: BackgroundTasks, db: Session = Depends(get_db),
+                 user: User = Depends(get_current_user)) -> EventOut:
     """Central admin -> calendar event (CAL_xxxx) with the status it chooses.
-    Bank roles -> declared event (DEC_xxxx) for THEIR bank; status decided by the validation rules."""
+    Bank roles -> declared event (DEC_xxxx) for THEIR bank; status decided by the validation rules.
+    The affected forecasts are then re-run automatically (in the background)."""
     start, end = _iso(body.start, "start"), _iso(body.end, "end")
     if end <= start:
         raise _bad("end must be after start")
@@ -184,11 +186,12 @@ def create_event(body: EventIn, db: Session = Depends(get_db), user: User = Depe
                  field_changed=AUDIT_FIELD["status"], old_value=None, new_value=e.status,
                  comment=rule_applied or f"Création ({e.visibility}) : {e.title}")
     db.commit()
+    _refresh(background, db, user, e, "CREATE")
     return event_out(user, e, rule_applied)
 
 
 @router.patch("/{event_id}", response_model=EventOut)
-def patch_event(event_id: str, body: EventPatch, db: Session = Depends(get_db),
+def patch_event(event_id: str, body: EventPatch, background: BackgroundTasks, db: Session = Depends(get_db),
                 user: User = Depends(get_current_user)) -> EventOut:
     """Owner before validation, or central admin. Each changed field -> one audit row."""
     e = get_visible_event(db, user, event_id)
@@ -233,6 +236,7 @@ def patch_event(event_id: str, body: EventPatch, db: Session = Depends(get_db),
                      old_value=None if old is None else str(old), new_value=None if value is None else str(value))
     e.updated_at = to_iso(now())
     db.commit()
+    _refresh(background, db, user, e, "UPDATE")
     return event_out(user, e)
 
 
@@ -255,6 +259,13 @@ def _validate(db: Session, user: User, event_id: str) -> Event:
     return e
 
 
+def _refresh(background: BackgroundTasks, db: Session, user: User, e: Event, action: str) -> None:
+    """After any event change: re-run the forecast of the banks it affects, right after the response
+    (so nobody has to press "Générer la prévision"). See forecasting.refresh_after_change."""
+    background.add_task(forecasting.refresh_after_change, user.user_id, forecasting.affected_banks(db, e),
+                        f"{e.event_id} : {action}")
+
+
 def _decide(db: Session, user: User, e: Event, new_status: str, action: str, comment: str | None) -> None:
     ts = to_iso(now())
     old = e.status
@@ -265,28 +276,26 @@ def _decide(db: Session, user: User, e: Event, new_status: str, action: str, com
 
 
 @router.post("/{event_id}/approve", response_model=EventOut)
-def approve_event(event_id: str, body: ApproveIn | None = None, db: Session = Depends(get_db),
-                  user: User = Depends(get_current_user)) -> EventOut:
-    """A human approves (never automatic). Then the forecast of the event's bank is re-run,
-    so the approved event is taken into account (its effect shows once the real ML is plugged in)."""
+def approve_event(event_id: str, background: BackgroundTasks, body: ApproveIn | None = None,
+                  db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> EventOut:
+    """A human approves (never automatic). Then the forecast of the event's bank is re-run automatically,
+    so the approved event is taken into account (the approval is saved even if the re-run fails)."""
     e = _validate(db, user, event_id)
     comment = (body.comment.strip() if body and body.comment else None) or None
     _decide(db, user, e, "approuve", "APPROVE", comment)
-    try:
-        forecasting.create_run(db, user, [e.bank_id], forecasting.check_as_of(None))
-    except Exception:  # noqa: BLE001 — the approval is saved even if the re-run fails
-        db.rollback()
-        log.exception("forecast re-run after approving %s failed", e.event_id)
+    _refresh(background, db, user, e, "APPROVE")
     return event_out(user, e)
 
 
 @router.post("/{event_id}/reject", response_model=EventOut)
-def reject_event(event_id: str, body: RejectIn, db: Session = Depends(get_db),
+def reject_event(event_id: str, body: RejectIn, background: BackgroundTasks, db: Session = Depends(get_db),
                  user: User = Depends(get_current_user)) -> EventOut:
-    """A rejection requires a comment. A rejected event NEVER counts in any forecast."""
+    """A rejection requires a comment. A rejected event NEVER counts in any forecast
+    (the bank's forecast is re-run so it also leaves the "si approuvé" curve)."""
     comment = body.comment.strip()
     if not comment:
         raise _bad("a rejection requires a comment")
     e = _validate(db, user, event_id)
     _decide(db, user, e, "rejete", "REJECT", comment)
+    _refresh(background, db, user, e, "REJECT")
     return event_out(user, e)

@@ -73,6 +73,7 @@ class ForecastPointOut(BaseModel):
     observed: float | None  # filled in replay mode (as_of in the past); null = future or feed gap
     is_peak: bool
     scenario_yhat: float | None  # "if approved" curve (scenario=true)
+    alert_series: int = 0  # bank x channel series of this total that reach the alert rule at this hour
 
 
 class ForecastOut(BaseModel):

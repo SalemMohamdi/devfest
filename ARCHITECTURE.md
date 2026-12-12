@@ -402,14 +402,15 @@ The live, exact version is FastAPI's **`/docs`** (Swagger). This section is the 
 | GET | `/forecasts` | any (scoped) | `?bank_id&channel=ALL&horizon=168&as_of&scenario=false` | see below |
 | GET | `/forecasts/summary` | any (scoped) | `?bank_id` | `{as_of, cards:[{horizon:"1h"\|"24h"\|"168h", yhat, lo, hi, normal, pct_vs_normal, next_peak:{ts, yhat}\|null}]}` |
 
-`GET /forecasts` response:
+`GET /forecasts` response (`alert_series` = how many bank × channel series of the total reach the alert rule at that hour: the "Alertes prévues" dots of the replay chart; `is_peak` = the total itself reaches it):
 ```json
 {
   "run_id": "RUN_0007", "as_of": "2026-10-31T23:00:00+01:00", "model": "lightgbm",
   "bank_id": "BNK_01", "channel": "ALL",
   "points": [
     {"ts": "2026-11-01T00:00:00+01:00", "lead": 1, "yhat": 5120, "lo": 4700, "hi": 5560,
-     "baseline": 4980, "normal": 5010, "observed": null, "is_peak": false, "scenario_yhat": null}
+     "baseline": 4980, "normal": 5010, "observed": null, "is_peak": false, "scenario_yhat": null,
+     "alert_series": 0}
   ],
   "explanations": [
     {"event_id": "DEC_0051", "title": "Billetterie finale…", "status": "approuve",

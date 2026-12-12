@@ -1,0 +1,129 @@
+{
+  "stage": "catboost_ensemble",
+  "split": {
+    "train": [
+      "2025-01-01",
+      "2026-09-30"
+    ],
+    "test": [
+      "2026-10-01",
+      "2026-10-31"
+    ]
+  },
+  "protocol": {
+    "model_engine": "released ensemble: catboost_weight x CatBoost + (1 - weight) x LightGBM quantiles, per bank x channel conformal calibration (CQR)",
+    "baseline_engine": "seasonal naive (same hour, previous week)",
+    "test": "October 2026 holdout (fold F4), models trained up to 30/09/2026; development folds Mar, Jun, Sep",
+    "coverage_80": "share of observed values inside the P10-P90 range",
+    "peak_truth": "team label: observed >= 1.35 x usual level; detection rule = forecast >= 1.35 x usual level (the app's alert rule is +30 %, editable in Administration)",
+    "note": "measured on October only, the LightGBM metrics (ml/artifacts/metrics.json) on July-October: close but not the same test period"
+  },
+  "serving_selection": "catboost ensemble at the live demo clock; replays use LightGBM",
+  "source": "team report models/tuning/best/{forecast_metrics,classification_metrics}.csv, branch preparing-integration 0d8c1ec",
+  "horizons": [
+    {
+      "horizon": "1h",
+      "baseline": {
+        "n": 17915,
+        "mae": 257.31537817471394,
+        "rmse": 509.16312028552227,
+        "wape": 0.28640111831631265,
+        "bias": -2.830198157968183
+      },
+      "model": {
+        "n": 17915,
+        "mae": 160.1065002557133,
+        "rmse": 311.2490290016672,
+        "wape": 0.17820419847512003,
+        "bias": -16.839711432436996,
+        "precision": 0.527542372881356,
+        "peak_recall": 0.11640953716690042,
+        "false_alarm_rate": 0.47245762711864403,
+        "tp": 249,
+        "fp": 223,
+        "fn": 1890,
+        "tn": 13122
+      },
+      "selected": "catboost",
+      "coverage_80": 0.8004465531677365,
+      "peak_recall": {
+        "baseline": null,
+        "model": 0.11640953716690042
+      },
+      "false_alarm_rate": {
+        "baseline": null,
+        "model": 0.47245762711864403
+      }
+    },
+    {
+      "horizon": "24h",
+      "baseline": {
+        "n": 17915,
+        "mae": 257.31537817471394,
+        "rmse": 509.16312028552227,
+        "wape": 0.28640111831631265,
+        "bias": -2.830198157968183
+      },
+      "model": {
+        "n": 17915,
+        "mae": 164.0635375911971,
+        "rmse": 318.6525452817554,
+        "wape": 0.18260852100780778,
+        "bias": -14.610841618873506,
+        "precision": 0.5075528700906344,
+        "peak_recall": 0.07824871914299023,
+        "false_alarm_rate": 0.49244712990936557,
+        "tp": 168,
+        "fp": 163,
+        "fn": 1979,
+        "tn": 13174
+      },
+      "selected": "catboost",
+      "coverage_80": 0.8047446274072007,
+      "peak_recall": {
+        "baseline": null,
+        "model": 0.07824871914299023
+      },
+      "false_alarm_rate": {
+        "baseline": null,
+        "model": 0.49244712990936557
+      }
+    },
+    {
+      "horizon": "168h",
+      "baseline": {
+        "n": 17915,
+        "mae": 256.4785933575216,
+        "rmse": 506.5412165056053,
+        "wape": 0.2854697472139168,
+        "bias": -0.554842310912643
+      },
+      "model": {
+        "n": 17915,
+        "mae": 166.32140376558434,
+        "rmse": 324.20800344110387,
+        "wape": 0.18512160593083174,
+        "bias": -11.469725908725778,
+        "precision": 0.5659163987138264,
+        "peak_recall": 0.08148148148148149,
+        "false_alarm_rate": 0.4340836012861736,
+        "tp": 176,
+        "fp": 135,
+        "fn": 1984,
+        "tn": 13189
+      },
+      "selected": "catboost",
+      "coverage_80": 0.8137315099078984,
+      "peak_recall": {
+        "baseline": null,
+        "model": 0.08148148148148149
+      },
+      "false_alarm_rate": {
+        "baseline": null,
+        "model": 0.4340836012861736
+      }
+    }
+  ],
+  "by_channel": [],
+  "feature_importance": []
+}

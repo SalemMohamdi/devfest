@@ -173,7 +173,8 @@ def test_soumis_validation_always_needs_a_human():
 
 # ---------- model metrics ----------
 def test_model_metrics_404_until_ml_writes_it(tmp_path, monkeypatch):
-    monkeypatch.setattr(model_router, "METRICS_FILE", tmp_path / "metrics.json")
+    monkeypatch.setattr(model_router, "METRICS_FILE", tmp_path / "metrics.json")  # whichever model is selected
+    monkeypatch.setattr(model_router, "CATBOOST_METRICS_FILE", tmp_path / "metrics.json")
     r = client.get("/api/model/metrics", headers=auth(B01))
     assert r.status_code == 404 and "metrics.json" in r.json()["detail"]
 

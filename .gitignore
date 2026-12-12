@@ -28,6 +28,8 @@ backend/*.db-wal
 *.sqlite
 *.sqlite3
 *.parquet
+# ...except the CatBoost ensemble's saved November features (needed to serve it, ~2 MB)
+!ml_catboost/artifacts/*.parquet
 # ml/artifacts/ IS committed (small model files), except big temporary stuff:
 ml/artifacts/tmp/
 *.log

@@ -22,6 +22,16 @@ if not hasattr(mp, "explain"):
 
 client = TestClient(app)
 _tokens: dict[str, str] = {}
+
+
+@pytest.fixture(autouse=True, scope="module")
+def use_lightgbm():
+    """These checks are about M1's LightGBM (ml.predict): pin it, whatever FORECAST_MODEL says (the CatBoost
+    ensemble has its own checks in test_catboost.py)."""
+    previous = settings.forecast_model
+    settings.forecast_model = "lightgbm"
+    yield
+    settings.forecast_model = previous
 CENTRAL, B01, B02 = "USR_ADM_00", "USR_B01_U01", "USR_B02_U01"
 def _free_window() -> tuple[str, str]:
     """A 10:00-22:00 slot inside the 168 h after AS_OF where BNK_01 has no other declared event (pending or

@@ -69,7 +69,10 @@ def test_central_consolidated_is_sum_of_banks():
     banks = [client.get("/api/forecasts", params={"bank_id": b, "horizon": 24}, headers=h).json()
              for b in ["BNK_01", "BNK_02", "BNK_03", "BNK_04", "BNK_05"]]
     for i, p in enumerate(total["points"]):
-        assert p["yhat"] == pytest.approx(sum(b["points"][i]["yhat"] for b in banks), rel=1e-6)
+        # each value is rounded to 0.1 by the API: the sum of 5 rounded banks may differ by a few tenths
+        assert p["yhat"] == pytest.approx(sum(b["points"][i]["yhat"] for b in banks), abs=0.5)
+        # "Alertes prévues": the total counts every bank x channel series that reaches the alert rule
+        assert p["alert_series"] == sum(b["points"][i]["alert_series"] for b in banks)
     assert total["capacity_tx_per_hour"] == sum(b["capacity_tx_per_hour"] for b in banks)
 
 

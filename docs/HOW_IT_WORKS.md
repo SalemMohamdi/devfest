@@ -264,7 +264,14 @@ flowchart TD
     HAS -- "no" --> LOCK["take _RUN_LOCK, check again<br/>(two parallel requests → one run)"]
     LOCK --> CR["create_run"]
 
-    CR --> MODE{"FORECAST_MODEL=baseline?"}
+    CR --> CBQ{"FORECAST_MODEL=catboost<br/>and as_of ≥ 2026-09-30 23:00?"}
+    CBQ -- "yes" --> CBF["catboost_forecast: for each bank,<br/>ml_catboost.model.forecast(calendar +<br/>that bank's own declarations)"]
+    CBF --> CBOK{"answer OK?"}
+    CBOK -- "yes" --> PTSC["points + explanations<br/>model_version = catboost_ensemble<br/>(replay: catboost_ensemble_replay_to_2026_09_30)"]
+    CBOK -- "no (file missing / error)" --> MODE
+    CBQ -- "no (replay or other model)" --> MODE
+    PTSC --> SAVE
+    MODE{"FORECAST_MODEL=baseline?"}
     MODE -- "no" --> MLF["ml_forecast: for each bank, call<br/>ml.predict.forecast + explain(history 6 weeks,<br/>that bank's counting events,<br/>its scenario events, banks, as_of)"]
     MLF --> OK{"import and call OK?"}
     OK -- "yes" --> PTS["points + explanations from ml.predict<br/>model_version = ml.predict.model_label(as_of)<br/>(today: ml9_per_horizon_selection)"]
@@ -281,7 +288,8 @@ flowchart TD
 
 Details that matter:
 - **Demo clock.** `AS_OF` in `.env` (default `2026-10-31T23:00:00+01:00`) is "now" for the whole app. An earlier `as_of` is **replay mode**: the API also returns the `observed` value next to each forecast.
-- **Fallback.** If `ml/predict.py` is missing or crashes, the run is still made with the backend's own baseline. The demo can't break because of the model.
+- **Two models, one switch.** `FORECAST_MODEL` in `.env`: `catboost` (team ensemble in `ml_catboost/`, CatBoost + LightGBM quantiles + calibrated ranges; live demo clock with the release models, replays from 2026-09-30 with the October checkpoint trained up to 30/09), `lightgbm` (M1's `ml/predict.py`) or `baseline`. The CatBoost adapter `services/catboost_forecast.py` translates database codes into the CSV vocabulary the model was trained on, and passes only the shared calendar + that bank's own declarations (same isolation rule as LightGBM). Its alerts use the plain +30 % rule.
+- **Fallback.** CatBoost can't answer (replay before 2026-09-30, file missing, error) → LightGBM. LightGBM missing or crashes → the backend's own baseline. The demo can't break because of the model.
 - **Never a false label.** The backend never writes "lightgbm" itself. It stores what `ml.predict.model_label(as_of)` says really ran at that date:
   - `ml9_per_horizon_selection`: the final LightGBM models (live runs);
   - `ml8_replay_to_2026_04_30`: the models trained up to April 30 (replays before the release date);

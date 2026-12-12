@@ -3,7 +3,7 @@ BE-8: alert rules. BE-9: users, categories, validation rules.
 Every change goes through services/audit.py (RULE_UPDATE, USER_CREATE, UPDATE). Nothing is ever deleted
 except alert rules: users are deactivated (active=false).
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,7 @@ from backend.app.schemas import (AdminUserIn, AdminUserOut, AdminUserPatch, Aler
                                  ValidationRuleIO)
 from backend.app.scope import allowed_bank_ids
 from backend.app.security import hash_password, require_role
-from backend.app.services import audit
+from backend.app.services import audit, forecasting
 from backend.app.timeutil import now, to_iso
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -34,10 +34,11 @@ def get_alert_rules(db: Session = Depends(get_db), _user: User = Depends(central
 
 
 @router.put("/alert-rules", response_model=list[AlertRuleIO])
-def put_alert_rules(body: list[AlertRuleIO], db: Session = Depends(get_db),
+def put_alert_rules(body: list[AlertRuleIO], background: BackgroundTasks, db: Session = Depends(get_db),
                     user: User = Depends(central_admin)) -> list[AlertRule]:
     """Replace the whole list. Rules with an id are updated, without id created, missing ones removed.
-    Exactly one default rule (bank_id and channel empty) must stay. Used by the next forecast run."""
+    Exactly one default rule (bank_id and channel empty) must stay. All banks' forecasts and alerts are then
+    re-run automatically with the new rules (in the background)."""
     banks = set(allowed_bank_ids(user))
     keys = [(r.bank_id, r.channel) for r in body]
     if keys.count((None, None)) != 1:
@@ -81,6 +82,8 @@ def put_alert_rules(body: list[AlertRuleIO], db: Session = Depends(get_db),
             log(rule_id, comment=f"règle supprimée : bank_id={row.bank_id} channel={row.channel}")
             db.delete(row)
     db.commit()
+    background.add_task(forecasting.refresh_after_change, user.user_id, forecasting.affected_banks(db),
+                        "règles d'alerte modifiées")
     return _rules(db)
 
 

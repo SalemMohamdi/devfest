@@ -134,7 +134,7 @@ It reads the JSON files in `frontend/src/api/mock/`. Filters are ignored and not
 | Key | Default | Effect |
 |---|---|---|
 | `AS_OF` | `2026-10-31T23:00:00+01:00` | The demo clock ("now"). An earlier `as_of` in the API = replay mode with observed values. |
-| `FORECAST_MODEL` | `lightgbm` | `baseline` forces the built-in "same hour last week" forecast (safe fallback). |
+| `FORECAST_MODEL` | `catboost` | `catboost` = team CatBoost ensemble, `lightgbm` = M1's LightGBM, `baseline` = built-in "same hour last week" (safe fallback). Restart the API after changing it. If the chosen model can't answer, the run falls back: catboost → lightgbm → baseline. |
 | `DEMO_MODE` | `true` | Shows the demo-account buttons on the login page (`GET /api/auth/demo-accounts`). |
 | `DEMO_PASSWORD` | — | Password of every demo account. Never written in the code. |
 | `VITE_DEMO_PASSWORD` (in `frontend/.env`) | empty | Makes the demo buttons log in with one click. Leave empty in any shared or deployed build: Vite copies it into the browser bundle. |
@@ -175,6 +175,16 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_NOTES.md](DATA_NOTES.md), [docs/mo
 | +168 h | 28.7 % → **19.7 %** | 271 → **186** | 78 % → **35 %** | 81.9 % | LightGBM |
 
 LightGBM is served at a horizon only because it beats the baseline there. Limit to state honestly: most real peaks are still missed by both engines (peak recall 9–19 %).
+
+**Second model: CatBoost ensemble** (`ml_catboost/`, `FORECAST_MODEL=catboost`). CatBoost + LightGBM quantile models (weight 0.1 / 0.9) with per bank × channel calibrated ranges, built by the team. It serves the live demo clock and replays from 30/09/2026 (the October checkpoint, trained up to 30/09, so the replay week on the Model page is a true out-of-sample check); earlier replays use LightGBM. Team measurement on **October 2026 only** (models trained up to 30/09), so not the same test period as the table above:
+
+| Horizon | WAPE baseline → CatBoost ensemble | MAE (tx/h) | Peak recall | False-alarm rate | 80 % range coverage |
+|---|---:|---:|---:|---:|---:|
+| +1 h | 28.6 % → **17.8 %** | 257 → **160** | 11.6 % | 47 % | 80.0 % |
+| +24 h | 28.6 % → **18.3 %** | 257 → **164** | 7.8 % | 49 % | 80.5 % |
+| +168 h | 28.5 % → **18.5 %** | 256 → **166** | 8.1 % | 43 % | 81.4 % |
+
+Peaks here use the team's rule (forecast ≥ 1.35 × usual level); the app alerts at +30 % (editable in Administration).
 
 ## AI tools disclosure
 _TODO: list every AI tool and model used during development (e.g. Claude Code with Claude Opus 5.5 for planning, data analysis and code; Gemini for the in-app assistant if built)._

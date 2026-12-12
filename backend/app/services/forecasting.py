@@ -1,9 +1,12 @@
 """Forecast runs: compute, store, read back (BE-5). ARCHITECTURE.md §3, §7.2.
 
-Model choice:
-- FORECAST_MODEL=lightgbm and `ml.predict.forecast` importable -> the ML model (M1 contract, PLAN.md §2).
-- otherwise (or if the ML call fails) -> the built-in seasonal-naive baseline below. This is the
+Model choice (FORECAST_MODEL in .env, switch any time and restart the API):
+- catboost -> the team's CatBoost ensemble (ml_catboost/, via services/catboost_forecast.py) for the live demo
+  clock. When it can't answer (replay date, missing file, error) the run falls back to LightGBM below.
+- lightgbm -> M1's LightGBM model through `ml.predict.forecast` (M1 contract, PLAN.md §2).
+- baseline, or if the ML call fails -> the built-in seasonal-naive baseline below. This is the
   required safe fallback (CLAUDE.md §12), so the demo always has a forecast.
+The model that really ran is stored on each run (model_version) and shown in the UI.
 
 Storage: one ForecastRun row + one ForecastPoint per (bank, channel, lead). Totals (channel=ALL, bank=ALL)
 are sums computed when reading.
@@ -18,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.codes import CHANNELS
 from backend.app.config import settings
-from backend.app.models import (AlertRule, Bank, Event, ForecastExplanation, ForecastPoint, ForecastRun,
+from backend.app.models import (AlertRule, AuditLog, Bank, Event, ForecastExplanation, ForecastPoint, ForecastRun,
                                 TransactionHourly as Tx, User)
 from backend.app.services import audit
 from backend.app.timeutil import now, parse_iso, to_iso
@@ -71,7 +74,8 @@ def peak_margins(model_version: str | None, as_of: str | datetime) -> list[float
     """One factor per lead (index = lead - 1) for `is_peak`, from `ml.predict.peak_margins` (ML-11).
     1.0 everywhere for baseline runs, or when the ML package or its calibration file is not there."""
     ones = [1.0] * HORIZON
-    if not model_version or model_version in (BASELINE_MODEL, ML_STUB_MODEL):
+    # The margins were calibrated for M1's LightGBM only: the CatBoost ensemble uses the plain alert rule.
+    if not model_version or model_version in (BASELINE_MODEL, ML_STUB_MODEL) or model_version.startswith("catboost"):
         return ones
     try:
         import pandas as pd
@@ -151,6 +155,77 @@ def ml_model_name(as_of: datetime | None = None) -> str:
         import pandas as pd
         return str(mp.model_label(pd.Timestamp(as_of)))
     return str(getattr(mp, "MODEL_VERSION", ML_STUB_MODEL))
+
+
+def catboost_ready(as_of: datetime | None = None) -> bool:
+    """FORECAST_MODEL=catboost AND the ensemble can serve this origin (package, files, a checkpoint covering it).
+    When it can't, runs fall back to LightGBM, and a LightGBM run must not count as "made by the wrong model"
+    (it would re-run on every view)."""
+    if settings.forecast_model != "catboost":
+        return False
+    try:
+        from ml_catboost.model import CatBoostUnavailable, _models, available_for, is_live
+        if as_of is not None and not available_for(as_of):
+            return False
+        _models(replay=as_of is not None and not is_live(as_of))
+        return True
+    except (ImportError, CatBoostUnavailable):
+        return False
+
+
+def switched_banks(db: Session, runs: dict[str, str], as_of: datetime) -> list[str]:
+    """Banks whose run was made by the other model than the one FORECAST_MODEL serves now (catboost <-> lightgbm):
+    after a switch, the next view recomputes them, live or replay."""
+    if not runs:
+        return []
+    want = catboost_ready(as_of)
+    models = dict(db.execute(select(ForecastRun.run_id, ForecastRun.model_version)
+                             .where(ForecastRun.run_id.in_(runs.values()))).all())
+    return [b for b, run_id in runs.items() if want != (models.get(run_id) or "").startswith("catboost")]
+
+
+def catboost_forecast(db: Session, banks: list[Bank], as_of: datetime,
+                      rules: list[AlertRule]) -> tuple[tuple[list[dict], list[dict]], str] | None:
+    """The CatBoost ensemble when FORECAST_MODEL=catboost: ((points, explanations), model label), or None when it
+    is not selected or can't answer (then LightGBM runs). Peaks use the plain alert rule (`is_peak`)."""
+    if settings.forecast_model != "catboost":
+        return None
+    try:
+        import pandas as pd
+        from ml_catboost.model import CatBoostUnavailable, model_label
+        from backend.app.services import catboost_forecast as cb
+    except ImportError:
+        log.warning("FORECAST_MODEL=catboost but catboost / ml_catboost is not installed -> LightGBM")
+        return None
+    try:
+        points, explanations = [], []
+        for bank in banks:
+            frame, effects = cb.forecast_bank(db, bank.bank_id, as_of)
+            for r in frame.to_dict("records"):
+                normal = _num(r["normal"])
+                yhat = float(r["yhat"])
+                points.append({
+                    "bank_id": r["bank_id"], "channel": r["channel"],
+                    "ts": to_iso(pd.Timestamp(r["ts"]).to_pydatetime()), "lead": int(r["lead"]),
+                    "yhat": yhat, "lo": float(r["lo"]), "hi": float(r["hi"]),
+                    "baseline": _num(r["baseline"]), "normal": normal,
+                    "is_peak": is_peak(yhat, normal, peak_rule(rules, bank.bank_id, r["channel"])),
+                    "scenario_yhat": _num(r["scenario_yhat"]),
+                })
+            explanations.extend({
+                "bank_id": bank.bank_id, "event_id": x["event_id"], "title": x["title"], "status": x["status"],
+                "effect_pct": float(x["effect_pct"]), "effect_lo_pct": _num(x["effect_lo_pct"]),
+                "effect_hi_pct": _num(x["effect_hi_pct"]),
+                "start": to_iso(pd.Timestamp(x["start"]).to_pydatetime()),
+                "end": to_iso(pd.Timestamp(x["end"]).to_pydatetime()),
+            } for x in effects)
+        return (points, explanations), model_label(as_of)
+    except CatBoostUnavailable as exc:
+        log.info("CatBoost ensemble not used for as_of=%s (%s) -> LightGBM", to_iso(as_of), exc)
+        return None
+    except Exception:  # noqa: BLE001 — the demo must never break because of the model
+        log.exception("CatBoost ensemble failed -> LightGBM")
+        return None
 
 
 EVENT_TIME_FIELDS = ("created_at", "updated_at", "validated_at")
@@ -255,27 +330,33 @@ def _next_run_id(db: Session) -> str:
 _RUN_LOCK = threading.RLock()
 
 
-def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> ForecastRun:
+def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime, reason: str | None = None) -> ForecastRun:
     with _RUN_LOCK:
-        return _create_run(db, user, bank_ids, as_of)
+        return _create_run(db, user, bank_ids, as_of, reason)
 
 
-def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> ForecastRun:
+def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime, reason: str | None = None) -> ForecastRun:
     """Compute + store a run for these banks, generate its alerts, audit it, commit. Returns the run.
     Alerts only for runs at the demo clock (AS_OF): a replay run looks at the past and must not
-    replace today's alerts. The new alerts are in `run.alerts_created` (list of Alert)."""
+    replace today's alerts. The new alerts are in `run.alerts_created` (list of Alert).
+    `reason` explains an automatic re-run in the audit row (e.g. "DEC_0051 : APPROVE")."""
     from backend.app.services import alerts  # here, not at the top: alerts.py imports this module
 
+    # The run is stamped with the time it STARTED: a change made while the model computes is newer
+    # than the run, so stale_banks() sees it and the next view recomputes.
+    started = to_iso(now())
     banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
     rules = list(db.scalars(select(AlertRule)))
 
-    result = ml_forecast(db, banks, as_of)
-    if result is None:
-        points, explanations, model = baseline_forecast(db, banks, as_of, rules), [], BASELINE_MODEL
-    else:
+    chosen = catboost_forecast(db, banks, as_of, rules)
+    if chosen is not None:
+        (points, explanations), model = chosen
+    elif (result := ml_forecast(db, banks, as_of)) is not None:
         (points, explanations), model = result, ml_model_name(as_of)
+    else:
+        points, explanations, model = baseline_forecast(db, banks, as_of, rules), [], BASELINE_MODEL
 
-    run = ForecastRun(run_id=_next_run_id(db), as_of=to_iso(as_of), created_at=to_iso(now()),
+    run = ForecastRun(run_id=_next_run_id(db), as_of=to_iso(as_of), created_at=started,
                       created_by=user.user_id, bank_ids=",".join(bank_ids), model_version=model, scenario=False)
     db.add(run)
     db.flush()
@@ -286,7 +367,8 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime) -
     is_now = as_of == parse_iso(settings.as_of)
     run.alerts_created = alerts.generate_for_run(db, run) if is_now else []
     audit.record(db, entity_type="forecast", entity_id=run.run_id, action="FORECAST_RUN", actor_user_id=user.user_id,
-                 comment=f"as_of={run.as_of} banks={run.bank_ids} model={model} points={len(points)} "
+                 comment=(f"auto ({reason}) " if reason else "") +
+                         f"as_of={run.as_of} banks={run.bank_ids} model={model} points={len(points)} "
                          f"explanations={len(explanations)} "
                          f"alerts={len(run.alerts_created)}")
     db.commit()
@@ -304,19 +386,87 @@ def latest_runs(db: Session, bank_ids: list[str], as_of: datetime) -> dict[str, 
     return dict(rows.all())
 
 
+def is_live(as_of: datetime) -> bool:
+    """True for the demo clock (AS_OF). Earlier origins are replays: they only use what was known then."""
+    return as_of == parse_iso(settings.as_of)
+
+
+def stale_banks(db: Session, runs: dict[str, str], same_second: bool = False) -> list[str]:
+    """Banks whose latest run is older than a change that affects their forecast:
+    - an event that counts for the bank (calendar events, or the bank's own declared events) was created,
+      edited, approved or rejected. Own pending events count too: they feed the "si approuvé" curve;
+    - an alert rule changed (the peaks and alerts depend on it).
+    (A FORECAST_MODEL switch is handled by switched_banks.)
+    Uses the timestamps the server writes on every change (events) and the audit log (rules).
+    Timestamps are to the second. A run that started in the same second as a change may or may not include it:
+    - same_second=True (the background refresh triggered BY that change): treat it as not included -> re-run;
+    - same_second=False (the safety net when a forecast is viewed): treat it as included, otherwise every
+      change would cost a second, useless run (the background refresh already covers that change)."""
+    if not runs:
+        return []
+    started = dict(db.execute(select(ForecastRun.run_id, ForecastRun.created_at)
+                              .where(ForecastRun.run_id.in_(runs.values()))).all())
+    rules_changed = db.scalar(select(func.max(AuditLog.action_timestamp)).where(
+        AuditLog.action == "RULE_UPDATE", AuditLog.entity_id.like("alert_rule_%")))
+    stale = []
+    for bank_id, run_id in runs.items():
+        changed = db.scalar(select(func.max(func.max(Event.updated_at, Event.created_at,
+                                                     func.coalesce(Event.validated_at, ""))))
+                            .where(or_(Event.source == "calendar", Event.bank_id == bank_id)))
+        last = max(x for x in (changed, rules_changed, "") if x is not None)
+        if last > started[run_id] or (same_second and last == started[run_id]):
+            stale.append(bank_id)
+    return stale
+
+
 def ensure_runs(db: Session, user: User, bank_ids: list[str], as_of: datetime) -> dict[str, str]:
-    """Latest run per bank; banks with no run yet at this as_of get one now (so the dashboard never starts empty)."""
+    """Latest run per bank, always up to date:
+    - banks with no run yet at this as_of get one now (so the dashboard never starts empty);
+    - at the demo clock, banks whose run is older than an event or alert-rule change are recomputed
+      (safety net behind refresh_after_change, so a forecast is never shown out of date).
+    Waiting on _RUN_LOCK also means a re-run already in progress (background) is awaited, not duplicated."""
+    def todo(runs):
+        missing = [b for b in bank_ids if b not in runs]
+        return missing + switched_banks(db, runs, as_of) + (stale_banks(db, runs) if is_live(as_of) else [])
+
     runs = latest_runs(db, bank_ids, as_of)
-    if all(b in runs for b in bank_ids):
+    if not todo(runs):
         return runs
     with _RUN_LOCK:
-        db.expire_all()  # another request may have created the run while we waited for the lock
+        db.expire_all()  # another request (or the background refresh) may have run it while we waited
         runs = latest_runs(db, bank_ids, as_of)
-        missing = [b for b in bank_ids if b not in runs]
-        if missing:
-            create_run(db, user, missing, as_of)
+        banks = todo(runs)
+        if banks:
+            create_run(db, user, sorted(set(banks)), as_of, reason="données modifiées depuis la dernière prévision")
             runs = latest_runs(db, bank_ids, as_of)
     return runs
+
+
+def affected_banks(db: Session, event: Event | None = None) -> list[str]:
+    """Banks whose forecast an event change affects: its own bank for a declared event, every bank for a
+    calendar event (and for alert-rule changes, event=None)."""
+    if event is not None and event.source == "declared" and event.bank_id:
+        return [event.bank_id]
+    return list(db.scalars(select(Bank.bank_id).order_by(Bank.bank_id)))
+
+
+def refresh_after_change(user_id: str, bank_ids: list[str], reason: str) -> None:
+    """Re-run the forecast of these banks at the demo clock, so a change shows without anyone pressing a button.
+    Called as a FastAPI background task: it runs right after the response is sent (the user doesn't wait),
+    with its own DB session. Only the banks still out of date are recomputed (a second change made in the
+    meantime is covered by the same run). A failure is logged: the next forecast view recomputes anyway."""
+    from backend.app.db import SessionLocal  # here: keeps this module importable without opening the DB
+
+    try:
+        with SessionLocal() as db, _RUN_LOCK:
+            user = db.get(User, user_id)
+            as_of = check_as_of(None)
+            runs = latest_runs(db, bank_ids, as_of)
+            banks = [b for b in bank_ids if b not in runs] + stale_banks(db, runs, same_second=True)
+            if user is not None and banks:
+                create_run(db, user, sorted(set(banks)), as_of, reason=reason)
+    except Exception:  # noqa: BLE001 — never break the request that triggered it
+        log.exception("automatic forecast refresh failed (%s)", reason)
 
 
 def observed(db: Session, bank_ids: list[str], channel: str, start: str, end: str) -> dict[str, float | None]:
@@ -357,7 +507,9 @@ def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, b
                # scenario of a total: series without pending events count with their normal forecast;
                # null when no series of the total has a scenario at all
                func.iif(func.count(ForecastPoint.scenario_yhat) > 0,
-                        func.sum(func.coalesce(ForecastPoint.scenario_yhat, ForecastPoint.yhat)), None))
+                        func.sum(func.coalesce(ForecastPoint.scenario_yhat, ForecastPoint.yhat)), None),
+               # how many bank x channel series of the total reach the alert rule at that hour
+               func.sum(func.iif(ForecastPoint.is_peak, 1, 0)))
         .where(or_(*[and_(ForecastPoint.bank_id == b, ForecastPoint.run_id == r) for b, r in runs.items()]),
                ForecastPoint.lead <= horizon)
         .group_by(ForecastPoint.ts, ForecastPoint.lead)
@@ -375,7 +527,7 @@ def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, b
     obs = observed(db, list(runs), channel, _h(as_of, 1), _h(as_of, horizon)) if replay else {}
 
     out = []
-    for ts, lead, yhat, lo, hi, baseline, normal, scen in db.execute(q):
+    for ts, lead, yhat, lo, hi, baseline, normal, scen, alert_series in db.execute(q):
         out.append({
             "ts": ts, "lead": lead, "yhat": round(yhat, 1), "lo": round(lo, 1), "hi": round(hi, 1),
             "baseline": None if baseline is None else round(baseline, 1),
@@ -383,5 +535,6 @@ def read_points(db: Session, runs: dict[str, str], channel: str, horizon: int, b
             "observed": obs.get(ts),
             "is_peak": is_peak(yhat, normal, rule, margins[lead - 1]),
             "scenario_yhat": None if scen is None or not scenario else round(scen, 1),
+            "alert_series": int(alert_series or 0),
         })
     return out
