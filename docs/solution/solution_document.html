@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<!-- Source of PeakCast_Solution_Document.pdf. To rebuild: open in Chrome, Print, Save as PDF (A4, no margins, background graphics on). -->
+<html lang="en"><head><meta charset="utf-8"><title>PeakCast: Solution Document</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--red:#c8102e;--ink:#1f2329;--muted:#5c636e;--line:#dfe2e7;--soft:#f5f6f8;--blue:#1c5fb8;--ref:#8a919c}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:10.4pt/1.5 "Segoe UI",system-ui,Arial,sans-serif;color:var(--ink);background:#fff}
+.page{width:210mm;height:297mm;padding:17mm 19mm 18mm;position:relative;page-break-after:always;overflow:hidden}
+.page:last-child{page-break-after:auto}
+.foot{position:absolute;left:19mm;right:19mm;bottom:9mm;display:flex;justify-content:space-between;font-size:8pt;color:var(--muted);border-top:1px solid var(--line);padding-top:2mm}
+h1{font-size:24pt;line-height:1.15;font-weight:700;letter-spacing:-.3pt;margin:7mm 0 3mm;max-width:150mm}
+h2{font-size:18pt;line-height:1.2;font-weight:700;margin-bottom:1.5mm}
+h2 i{font-style:normal;color:var(--red);margin-right:2.5mm}
+h3{font-size:11.6pt;font-weight:700;margin:5mm 0 1.5mm}
+p{margin-bottom:2.4mm}
+.lead{font-size:11.8pt;line-height:1.5}
+.claim{font-size:12pt;line-height:1.45;color:var(--muted);margin-bottom:4mm}
+ul{padding-left:5mm;margin-bottom:2mm}li{margin-bottom:1.1mm}
+table{width:100%;border-collapse:collapse;font-size:9.3pt;line-height:1.42;margin:1.5mm 0 3mm}
+th{text-align:left;font-weight:600;color:var(--muted);border-bottom:1.5px solid var(--ink);padding:1.4mm 3mm 1.4mm 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:1.9mm 3mm 1.9mm 0;vertical-align:top}
+td:first-child{font-weight:600}
+td:last-child,th:last-child{padding-right:0}
+sup{white-space:nowrap;font-size:7pt;color:var(--muted);line-height:0}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:7mm;margin:3mm 0 4mm}
+.facts b{display:block;font-size:20pt;line-height:1.2;font-weight:700}
+.facts span{font-size:9.3pt;line-height:1.4;display:block;color:var(--ink)}
+.rule{border-top:1px solid var(--line);margin:5mm 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:9mm}
+.feat{display:grid;grid-template-columns:1fr 90mm;gap:7mm;align-items:start;margin-bottom:5mm}
+.feat h3{margin-top:0}
+.shot{width:100%;border:1px solid var(--line);border-radius:2mm;display:block}
+.cap{font-size:8.2pt;line-height:1.35;color:var(--muted);margin-top:1.2mm}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);margin:3mm 0 5mm;border:1px solid var(--line);border-radius:2mm}
+.flow div{padding:2.6mm 3mm;border-right:1px solid var(--line);font-size:8.8pt;line-height:1.38}
+.flow div:last-child{border:0}.flow b{display:block;font-size:10pt;margin-bottom:.4mm}
+.note{background:var(--soft);border-radius:2mm;padding:3.2mm 4mm;font-size:9.6pt;line-height:1.48}
+.note p:last-child,.note ul:last-child{margin-bottom:0}
+.src{font-size:7.9pt;line-height:1.42;color:var(--muted);padding-left:5mm}
+.src li{margin-bottom:.5mm;overflow-wrap:anywhere}
+.small{font-size:8.6pt;color:var(--muted);line-height:1.42}
+.team:empty{display:none}
+a{color:inherit}
+</style></head><body>
+
+<section class="page">
+ <svg viewBox="0 0 540 160" height="38" style="display:block;margin-left:-2px"><g font-family="Segoe UI,Arial" font-size="112" fill="#1f2329"><text x="8" y="124" font-weight="800" textLength="128" lengthAdjust="spacingAndGlyphs">PE</text><text x="244" y="124" font-weight="800" textLength="68" lengthAdjust="spacingAndGlyphs">K</text><text x="322" y="124" font-weight="300" textLength="208" lengthAdjust="spacingAndGlyphs">CAST</text></g><path d="M144 124C160 124 170 46 188 30C206 46 216 124 232 124" fill="none" stroke="#c8102e" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><circle cx="188" cy="22" r="12" fill="#c8102e"/></svg>
+ <p class="small" style="margin:2mm 0 0">Solution document · DevFest Algiers 2026 · FinTech track · SATIM challenge “Transaction Forecast”</p>
+ <p class="small team" style="margin:0"></p>
+ <h1>See payment peaks coming, for every bank and every channel</h1>
+ <p class="lead">PeakCast forecasts hourly payment volumes up to seven days ahead. Banks declare the events that will move those volumes, a person validates them, and the forecast updates. It is a working prototype, built in three days on the synthetic data supplied with the challenge.</p>
+ <div class="rule"></div>
+
+ <h2><i>1</i>Problem Scoping</h2>
+ <p class="claim">Payment peaks often follow events that someone already knows about.</p>
+ <div class="facts">
+  <div><b>+46 %</b><span>Growth of electronic payments in Algeria in 2025, to 939 billion dinars.<sup>1</sup></span></div>
+  <div><b>3.6 million</b><span>Online payments in December 2025, about 1.6 times an average month that year.<sup>1, 2</sup></span></div>
+  <div><b>45 %</b><span>Share of the year’s online payment value that fell in that <span style="display:inline;white-space:nowrap">month.<sup>1, 2</sup></span></span></div>
+ </div>
+ <p>The press coverage of the GIE Monétique report links the December peak mainly to one event: the first AADL 3 housing instalment, which could only be paid online. It also reports a peak on payment terminals in May, driven by sheep sales before Eid al-Adha.<sup>1</sup></p>
+ <p>The dates of an instalment, a ticket sale or a maintenance window are usually set in advance. But they are known by one bank or one organiser, while the volume passes through shared infrastructure. The challenge brief asks for exactly this shift: from reacting to a peak to preparing for it.</p>
+ <h3>Who has the problem</h3>
+ <table>
+  <tr><th style="width:41mm">User</th><th>The question they need to answer</th></tr>
+  <tr><td>SATIM supervision</td><td>Which banks and channels will be busier than usual this week, and why?</td></tr>
+  <tr><td>Bank administrator</td><td>How will our campaign or ticket sale change our volumes, and who approved it?</td></tr>
+  <tr><td>Bank operator</td><td>When should we schedule maintenance, refill ATMs or put a team on call?</td></tr>
+ </table>
+ <div class="feat" style="margin:5mm 0 0"><div>
+  <p class="small"><b>In scope:</b> hourly volumes for 5 banks and 5 channels (payment terminals, ATMs, e-commerce, mobile, branches) at +1 hour, +24 hours and +7 days.</p>
+  <p class="small"><b>Out of scope:</b> predicting technical incidents, individual transactions and automatic decisions.</p></div>
+  <div><div class="shot" role="img" aria-label="Dashboard chart: observed volumes, seven-day forecast with its range, and an expected peak of +41 percent" style="width:90mm;height:46.2mm;background:url(../screenshots/08-forecast-after.png) -31.95mm -17.40mm/170.41mm auto no-repeat"></div><p class="cap">The PeakCast dashboard: past volumes in black, forecast and its range in blue, expected peak in red.</p></div></div>
+ <div class="foot"><span>PeakCast · Solution document</span><span>1</span></div>
+</section>
+
+<section class="page">
+ <h2><i>2</i>Existing Solutions</h2>
+ <p class="claim">Good tools exist for parts of this problem. We found none that joins the forecast to events declared and validated by several banks.</p>
+ <table>
+  <tr><th style="width:38mm">Approach</th><th style="width:58mm">What it does well</th><th>What is missing for SATIM</th></tr>
+  <tr><td>“Same hour last week”</td><td>Free, instant and easy to explain. It is a fair reference, and the one we measure ourselves against.</td><td>Off by 28.5 % on our October test. It cannot see a one-off event, and repeats last week’s as if it were normal.</td></tr>
+  <tr><td>ATM cash management<br><span style="font-weight:400">NCR Atleos, G+D Compass</span></td><td>Mature products that forecast cash needs per machine. NCR offers over 200 adjustable variables;<sup>3</sup> G+D includes pre-programmed seasonal events.<sup>4</sup></td><td>Built for cash. They plan banknotes, not the hourly number of card, online and mobile payments.</td></tr>
+  <tr><td>General forecasting tools<br><span style="font-weight:400">Prophet, Amazon Forecast</span></td><td>Prophet is open source and accepts a list of holidays and special events.<sup>5</sup></td><td>They are components, not an operations platform: no bank declarations, approval, alerts or separation between banks. Amazon Forecast no longer accepts new customers.<sup>6</sup></td></tr>
+  <tr><td>Infrastructure monitoring<br><span style="font-weight:400">Datadog and similar</span></td><td>Forecasts a technical metric from its trend or its repeating pattern, and alerts on a threshold.<sup>7</sup></td><td>It learns from the metric’s past. A ticket sale announced this morning for next Thursday is not in that past.</td></tr>
+ </table>
+ <p class="small">Based on public documentation read in December 2026. We have not tested the commercial products.</p>
+ <h3>The gap we fill</h3>
+ <p>Three things have to work together, and each one alone is not enough:</p>
+ <ul>
+  <li><b>A forecast at the right level:</b> per hour, per bank and per channel, with a range that shows how sure it is.</li>
+  <li><b>The banks’ own knowledge:</b> events they declare themselves, which no history can contain.</li>
+  <li><b>Trust between competitors:</b> a bank never sees another bank’s private events, a person validates what matters, and every decision is recorded.</li>
+ </ul>
+ <h3>Why events matter: what the challenge data shows</h3>
+ <p>We measured how past declared events changed volumes on the channels concerned. These figures come from synthetic data and only a few events of each type, so the platform always shows them as estimates.</p>
+ <table style="width:128mm">
+  <tr><th>Event type</th><th>Typical volume compared with usual</th><th>Events measured</th></tr>
+  <tr><td>AADL instalment</td><td>× 1.52</td><td>3</td></tr>
+  <tr><td>Online ticket sale</td><td>× 1.51</td><td>4</td></tr>
+  <tr><td>Merchant promotion</td><td>× 1.20</td><td>5</td></tr>
+  <tr><td>Maintenance or planned incident</td><td>× 0.31</td><td>4</td></tr>
+ </table>
+ <div class="foot"><span>PeakCast · Solution document</span><span>2</span></div>
+</section>
+
+<section class="page">
+ <h2><i>3</i>What’s New</h2>
+ <p class="claim">A high-impact event changes the forecast only after a person approves it, and its estimated effect can be tested first.</p>
+ <div class="flow">
+  <div><b>Declare</b>A bank announces an event and its channels.</div>
+  <div><b>Simulate</b>The administrator sees the forecast with and without it.</div>
+  <div><b>Approve</b>A person decides, with a comment.</div>
+  <div><b>Forecast</b>The curve updates and a peak raises an alert.</div>
+  <div><b>Learn</b>Gaps between forecast and reality are explained.</div>
+ </div>
+
+ <div class="feat">
+  <div><h3>Test an event before approving it</h3>
+   <p>In our demo, a bank declares an online ticket sale with high impact and asks for immediate publication. The server refuses and sends it for validation.</p>
+   <p>The central administrator simulates it: 13,964 transactions become 19,265, an estimated <b>+38 %</b>. After approval, the forecast is recalculated and an “expected volume peak” alert appears.</p></div>
+  <div><div class="shot" role="img" aria-label="Simulation of an approval: 13,964 to 19,265 transactions" style="width:90mm;height:67.5mm;background:url(../screenshots/07-validation-preview.png) -38.24mm -9.19mm/166.47mm auto no-repeat"></div><p class="cap">The simulation screen: current forecast in blue, forecast if approved in orange. The interface is in French.</p></div>
+ </div>
+ <div class="feat">
+  <div><h3>Find the quietest slot</h3>
+   <p>Most tools stop at the alert. For maintenance or a campaign, PeakCast searches the next seven days and proposes the three safest slots.</p>
+   <p>In the demo, moving a 4-hour maintenance from Thursday noon to Saturday 2 a.m. takes the transactions exposed from 33,329 to 6,831: <b>79 % fewer</b>. The bank stays free to choose.</p></div>
+  <div><div class="shot" role="img" aria-label="Slot advisor with three proposed slots" style="width:90mm;height:69.1mm;background:url(../screenshots/14-advisor.png) -36.26mm -17.10mm/180.38mm auto no-repeat"></div><p class="cap">The slot advisor, with the bank’s own choice (33,329 transactions exposed) compared with three alternatives.</p></div>
+ </div>
+ <div class="feat" style="grid-template-columns:1fr 1fr;gap:9mm;margin:0">
+  <div><h3>Learn from unexplained peaks</h3><p style="margin:0">Each week’s real volumes are compared with the forecast made seven days earlier. Large gaps with no known event are listed, and the bank declares the cause or dismisses the gap with a comment.</p></div>
+  <div><h3>An assistant that cannot act</h3><p style="margin:0">It answers questions and turns a sentence into an event draft. The figures come from our server, limited to the user’s bank. It has no right to submit or approve anything.</p></div>
+ </div>
+ <div class="foot"><span>PeakCast · Solution document</span><span>3</span></div>
+</section>
+
+<section class="page">
+ <h2><i>4</i>Impact Model</h2>
+ <p class="claim">Better anticipation gives teams time. Here is what we have measured, and what only a pilot can prove.</p>
+ <div class="two" style="grid-template-columns:96mm 1fr;gap:8mm;align-items:start">
+  <div>
+   <h3 style="margin-top:0">Forecast error is about a third lower</h3>
+   <p class="small" style="margin-bottom:1mm">WAPE error, October 2026. Lower is better.</p>
+   <svg viewBox="0 0 384 214" width="100%" role="img" aria-label="Error at +1 hour 28.6 versus 17.8 percent, at +24 hours 28.6 versus 18.3, at +7 days 28.5 versus 18.5">
+    <g font-family="Segoe UI,Arial" font-size="12" fill="#1f2329">
+     <rect x="62" y="4" width="11" height="11" rx="2" fill="#8a919c"/><text x="79" y="14">Same hour last week</text>
+     <rect x="212" y="4" width="11" height="11" rx="2" fill="#1c5fb8"/><text x="229" y="14">PeakCast</text>
+     <path d="M62 28V206" stroke="#b9bec7"/>
+     <text x="54" y="57" text-anchor="end">+1 hour</text><path d="M62 34h253.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-253.4z" fill="#8a919c"/><text x="325.4" y="47">28.6 %</text><path d="M62 54h156.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-156.2z" fill="#1c5fb8"/><text x="228.2" y="67" font-weight="700">17.8 %</text><text x="54" y="116" text-anchor="end">+24 hours</text><path d="M62 93h253.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-253.4z" fill="#8a919c"/><text x="325.4" y="106">28.6 %</text><path d="M62 113h160.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-160.7z" fill="#1c5fb8"/><text x="232.7" y="126" font-weight="700">18.3 %</text><text x="54" y="175" text-anchor="end">+7 days</text><path d="M62 152h252.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-252.5z" fill="#8a919c"/><text x="324.5" y="165">28.5 %</text><path d="M62 172h162.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-162.5z" fill="#1c5fb8"/><text x="234.5" y="185" font-weight="700">18.5 %</text>
+    </g></svg>
+  </div>
+  <div class="note" style="margin-top:1mm">
+   <p><b>How we tested</b></p>
+   <p>The models were trained on data up to 30 September 2026, then tested on October, which they had not seen: about 17,900 hourly values per horizon.</p>
+   <p>The 80 % range contained the real value 80 to 81 % of the time, as intended.</p>
+   <p>If PeakCast’s main model is unavailable, a second one takes over, then the simple reference.</p>
+  </div>
+ </div>
+ <h3>From feature to value</h3>
+ <table>
+  <tr><th style="width:38mm">What changes</th><th style="width:38mm">Who gains</th><th style="width:43mm">Shown in the prototype</th><th>To measure in a pilot</th></tr>
+  <tr><td>Volumes are better anticipated</td><td>SATIM and bank operations</td><td>Error from 28.5 % to 18.5 % at +7 days</td><td>The same error on real volumes</td></tr>
+  <tr><td>Maintenance moves to quiet hours</td><td>Cardholders and merchants</td><td>79 % fewer transactions exposed in the demo case</td><td>Transactions exposed per maintenance, before and after</td></tr>
+  <tr><td>Banks announce events early</td><td>All parties</td><td>Full path from declaration to alert</td><td>Share of events declared at least 48 hours ahead</td></tr>
+  <tr><td>Decisions can be traced</td><td>Compliance and audit</td><td>Who, when and what, in a log that cannot be edited</td><td>Time from declaration to decision</td></tr>
+ </table>
+ <h3>How to calculate the value</h3>
+ <div class="note"><p><b>Yearly value</b> = (failed payments avoided × margin per payment) + (urgent interventions avoided × cost of one) + (staff hours saved × hourly cost) − running cost</p>
+ <p>We give no amount in dinars, because margins and costs belong to SATIM and its member banks. The pilot supplies the volumes; they supply the prices.</p></div>
+ <h3>What we do not claim</h3>
+ <p style="margin-bottom:1.5mm"><b>Peak detection is our weak point.</b> Today’s model announces only 8 to 12 % of real peaks, and about half of its announcements are right. On our second model, adjusting the alert threshold raised detection at +1 hour from 19 % to 59 %, but correct announcements fell from 53 % to 36 %. That trade-off must be set with operators.</p>
+ <p style="margin:0">All results come from synthetic data, so real volumes may behave differently.</p>
+ <div class="foot"><span>PeakCast · Solution document</span><span>4</span></div>
+</section>
+
+<section class="page">
+ <h2><i>5</i>Let’s Launch</h2>
+ <p class="claim">The prototype runs today. We propose a 12-week pilot with two volunteer banks, starting with a stage where nobody depends on it.</p>
+ <table>
+  <tr><th style="width:27mm">When</th><th style="width:36mm">Stage</th><th>What happens</th></tr>
+  <tr><td>Weeks 1–2</td><td>Connect</td><td>Load past hourly totals and the event calendar. Retrain, and compare with the simple reference.</td></tr>
+  <tr><td>Weeks 3–6</td><td>Run in the background</td><td>PeakCast forecasts every day, but nobody acts on it. We compare with reality and set the alert thresholds with operators.</td></tr>
+  <tr><td>Weeks 7–12</td><td>Use with two banks</td><td>Banks declare their events, use the slot advisor and acknowledge alerts. People make every decision.</td></tr>
+  <tr><td>After</td><td>Decide, then extend</td><td>If the targets are met, add the other banks one at a time.</td></tr>
+ </table>
+ <div class="two">
+  <div><h3>Proposed targets for going further</h3>
+   <ul><li>Error at least 20 % lower than the simple reference, at all three horizons</li><li>The 80 % range holds the real value 75 to 85 % of the time</li><li>Half of real peaks announced at +1 hour, with a false-alert rate the operators accept</li><li>No data visible from one bank to another in security tests</li></ul></div>
+  <div><h3>What we need from SATIM</h3>
+   <ul><li>At least 12 months of hourly totals per bank and channel. No card numbers and no individual transactions</li><li>Two volunteer banks and one contact in each</li><li>One server inside SATIM’s network</li></ul></div>
+ </div>
+ <div class="two">
+  <div><h3>Cost and business model</h3>
+   <p>The whole platform runs in one container, without a graphics card, on open-source components. The AI assistant uses an external service, is optional, and can be switched off.</p>
+   <p>We suggest SATIM runs PeakCast as a shared service: free for banks during the pilot, then priced on the value measured.</p></div>
+  <div><h3>Before real production</h3>
+   <p>The prototype still needs the steps any banking tool requires: SATIM’s single sign-on, a server database with backups, encrypted connections, an independent security review and regular retraining.</p></div>
+ </div>
+ <div class="note"><p><b>Our request:</b> two volunteer banks and twelve months of hourly totals. With those, SATIM can know in 12 weeks whether PeakCast earns its place.</p></div>
+ <div class="foot"><span>PeakCast · Solution document</span><span>5</span></div>
+</section>
+
+<section class="page">
+ <h3 style="margin-top:0">What already works</h3>
+ <table>
+  <tr><th style="width:38mm">Part</th><th>State today</th></tr>
+  <tr><td>Forecast</td><td>Live for 5 banks and 5 channels, with ranges, two fallback levels and a replay of past weeks against real volumes</td></tr>
+  <tr><td>Events and alerts</td><td>Shared calendar, declaration, validation, simulation, alerts with a reason and a suggested check</td></tr>
+  <tr><td>Security</td><td>Three roles, bank isolation enforced on the server, a decision log that can only be added to</td></tr>
+  <tr><td>Quality</td><td>312 automated tests pass, including bank isolation and alert wording</td></tr>
+  <tr><td>Technology</td><td>React, FastAPI, SQLite, CatBoost and LightGBM, packaged with Docker</td></tr>
+ </table>
+ <h3>Main risks</h3>
+ <table>
+  <tr><th style="width:55mm">Risk</th><th>Our answer</th></tr>
+  <tr><td>Banks forget to declare events</td><td>The unexplained-peaks page asks for the cause afterwards, so the calendar fills up over time.</td></tr>
+  <tr><td>Real data behaves differently</td><td>The background stage measures this before anyone relies on the forecast.</td></tr>
+  <tr><td>Too many false alerts</td><td>Thresholds can be adjusted per bank and per channel, without changing the code.</td></tr>
+  <tr><td>Banks worry about confidentiality</td><td>Isolation is enforced on the server, and an event can stay private to its bank and SATIM.</td></tr>
+ </table>
+ <p style="margin-bottom:3.5mm"><b>Try it:</b> one command starts the full demo. Instructions are at github.com/SalemMohamdi/devfest</p>
+ <h3>Sources</h3><div><ol class="src">
+  <li>GIE Monétique 2025 report, as covered by Horizons (horizons.dz, 18 Feb. 2026) and Radio Algérie (news.radioalgerie.dz/fr/node/80108).</li>
+  <li>Our calculation from source 1: 3.6 of 27 million online payments, and 65.27 of 145 billion dinars.</li>
+  <li>NCR Atleos, Cash management (ncratleos.com).</li>
+  <li>Giesecke+Devrient, Compass Forecasting (gi-de.com).</li>
+  <li>Prophet documentation, Holiday effects (facebook.github.io/prophet).</li>
+  <li>AWS, Amazon Forecast developer guide (docs.aws.amazon.com/forecast).</li>
+  <li>Datadog documentation, Forecasts monitor (docs.datadoghq.com).</li>
+ </ol></div>
+ <div class="foot"><span>PeakCast · Solution document</span><span>6</span></div>
+</section>
+</body></html>

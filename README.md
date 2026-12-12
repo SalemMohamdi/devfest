@@ -12,7 +12,10 @@ Hourly payment-volume forecasts per bank and channel (+1 h, +24 h, +7 days) with
 The data and the trained models are in the repo: no training and no API key needed.
 
 ### Option A: Docker (one command)
-**You need:** Git and [Docker Desktop](https://www.docker.com/products/docker-desktop/), started.
+**Same commands on Windows, Mac and Linux.** You need Git and Docker, started:
+- **Windows / Mac** (Intel or Apple Silicon): [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+- **Linux:** Docker Desktop, or [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin (`docker compose version` must answer). If you get "permission denied", put `sudo` before the `docker` commands.
+
 ```powershell
 git clone https://github.com/SalemMohamdi/devfest.git
 cd devfest
@@ -227,6 +230,7 @@ It reads the JSON files in `frontend/src/api/mock/`. Filters are ignored and not
 | File | Content |
 |---|---|
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | The code as it runs, with diagrams |
+| Solution document: [English](docs/solution/PeakCast_Solution_Document.pdf) · [French](docs/solution/PeakCast_Document_de_Solution_FR.pdf) | For the submission form (PDFs, with the HTML they are made from in `docs/solution/`) |
 | [docs/demo_script.md](docs/demo_script.md) · [docs/slides/](docs/slides/) | Demo script with expected numbers, jury slides (open the HTML in a browser) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Design choices and full API contract |
 | [docs/model_card.md](docs/model_card.md) | Model protocol, metrics, known limits (French) |
