@@ -7,7 +7,7 @@
 // Otherwise the button fills in the id and moves the cursor to the password field.
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert, Badge, Box, Button, Divider, Group, Paper, PasswordInput, SimpleGrid, Stack, Text, TextInput, Title,
+  Alert, Badge, Button, Divider, Group, Paper, PasswordInput, SimpleGrid, Stack, Text, TextInput, Title,
 } from "@mantine/core";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, USE_MOCK } from "../api/client.js";
@@ -15,7 +15,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { fr, label } from "../i18n/fr.js";
 import { MENU } from "../routes.js";
 import Icon from "../components/Icon.jsx";
-import { BrandMark } from "../components/Layout.jsx";
+import { PeakCastLogo } from "../components/Logo.jsx";
 
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || "";
 const ROLE_COLOR = { central_admin: "satim", bank_admin: "gray", bank_user: "gray" };
@@ -39,13 +39,7 @@ function LoginPanel() {
   return (
     <aside className="tf-login-panel">
       <Group gap="sm" wrap="nowrap">
-        <Box className="tf-brandmark" w={40} h={40} fz={17} style={{ background: "rgba(255,255,255,0.16)", boxShadow: "none" }}
-             aria-hidden="true">
-          TF
-        </Box>
-        <Text fw={700} fz="lg">
-          {fr.app.name}
-        </Text>
+        <PeakCastLogo height={34} color="#fff" peak="#fff" title={fr.app.name} />
       </Group>
 
       <Stack gap="lg">
@@ -163,12 +157,9 @@ export default function Login() {
       <Paper withBorder p="xl" radius="md" w={560} maw="100%" shadow="sm" className="tf-page-enter">
         <Stack>
           <Group gap="sm" wrap="nowrap">
-            <BrandMark size={44} />
             <div>
-              <Title order={3} c="satim.7">
-                {fr.app.name}
-              </Title>
-              <Text size="sm" c="dimmed">
+              <PeakCastLogo height={40} title={fr.app.name} />
+              <Text size="sm" c="dimmed" mt={6}>
                 {fr.app.subtitle}
               </Text>
             </div>

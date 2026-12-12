@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Noms techniques · logos intégrés</title>
+<!-- Technical names tied to the product (hourly volume forecasting, peaks, horizons). The wave/peak is part of the word.
+     Red #c8102e, charcoal #1f2328. No box. Text uses the system font; final files would convert it to outlines. -->
+<style>
+  :root { --red: #c8102e; --ink: #1f2328; --muted: #5f6670; --line: #e7e3e1; }
+  * { box-sizing: border-box; margin: 0; }
+  body { max-width: 1200px; margin: 0 auto; font-family: "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #f4f2f1; padding: 40px; }
+  h1 { font-size: 28px; font-weight: 800; } .intro { color: var(--muted); margin: 6px 0 28px; font-size: 15px; line-height: 1.5; }
+  .concept { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 28px 32px; margin-bottom: 24px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; }
+  .concept h2 { font-size: 22px; font-weight: 800; } .concept h2 small { font-size: 15px; color: var(--muted); font-weight: 600; margin-left: 8px; }
+  .concept p { color: var(--muted); font-size: 14px; line-height: 1.5; margin-top: 6px; }
+  .stage { display: grid; place-items: center; min-height: 230px; border: 1px dashed var(--line); border-radius: 12px; margin-top: 16px; padding: 18px; }
+  .stage svg { width: 100%; height: auto; max-width: 500px; }
+  .side { display: grid; gap: 14px; align-content: start; }
+  .tile { border-radius: 12px; padding: 16px 18px; display: flex; align-items: center; gap: 18px; font-size: 12px; color: var(--muted); }
+  .tile.light { background: #fff; border: 1px solid var(--line); }
+  .tile.dark { background: #1f2328; color: #c9cdd2; }
+  .tile.dark svg { width: 100%; height: auto; max-width: 280px; }
+  .wm { color: var(--ink); }
+  .dark .wm { color: #fff; }
+  svg text { font-family: "Inter", "Segoe UI", system-ui, sans-serif; }
+  .tag { font-size: 13px; color: var(--muted); letter-spacing: .04em; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Des noms techniques, liés au projet</h1>
+<p class="intro">Trois noms qui disent ce que fait l'outil : prévoir le volume horaire des transactions et repérer les pics, à +1 h, +24 h et +7 jours. Comme Rawaj, le signe graphique fait partie du mot, sans boîte.</p>
+
+<svg width="0" height="0" style="position: absolute">
+  <defs>
+    <!-- 1 PEAKCAST: the A of PEAK is a forecast curve that rises to a peak -->
+    <symbol id="peakcast" viewBox="0 0 540 160">
+      <text x="8" y="124" font-size="112" font-weight="850" letter-spacing="-2" fill="currentColor" textLength="128" lengthAdjust="spacingAndGlyphs">PE</text>
+      <path d="M144 124C160 124 170 46 188 30C206 46 216 124 232 124" fill="none" stroke="#c8102e" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="188" cy="22" r="12" fill="#c8102e"/>
+      <text x="244" y="124" font-size="112" font-weight="850" fill="currentColor" textLength="68" lengthAdjust="spacingAndGlyphs">K</text>
+      <text x="322" y="124" font-size="112" font-weight="300" fill="currentColor" textLength="208" lengthAdjust="spacingAndGlyphs">CAST</text>
+    </symbol>
+    <symbol id="peakcast-mark" viewBox="0 0 120 120">
+      <path d="M14 104C34 104 44 30 60 22C76 30 86 104 106 104" fill="none" stroke="#c8102e" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="60" cy="14" r="11" fill="#c8102e"/>
+    </symbol>
+
+    <!-- 2 FLUXPREV: the x of FLUX crosses a straight stroke (history) with a red curve that rises (forecast) -->
+    <symbol id="fluxprev" viewBox="0 0 540 160">
+      <text x="8" y="124" font-size="118" font-weight="850" letter-spacing="-3" fill="currentColor" textLength="176" lengthAdjust="spacingAndGlyphs">flu</text>
+      <line x1="196" y1="60" x2="250" y2="124" stroke="currentColor" stroke-width="20" stroke-linecap="round"/>
+      <path d="M194 124C214 116 228 92 238 72S256 30 268 22" fill="none" stroke="#c8102e" stroke-width="20" stroke-linecap="round" style="stroke-linejoin: round"/>
+      <circle cx="272" cy="18" r="11" fill="#c8102e"/>
+      <text x="292" y="124" font-size="118" font-weight="300" letter-spacing="-2" fill="currentColor" textLength="240" lengthAdjust="spacingAndGlyphs">prev</text>
+    </symbol>
+    <symbol id="fluxprev-mark" viewBox="0 0 120 120">
+      <line x1="22" y1="40" x2="90" y2="106" stroke="#1f2328" stroke-width="16" stroke-linecap="round" style="stroke: var(--mark-ink, #1f2328)"/>
+      <path d="M18 106C44 96 62 66 74 44S92 16 102 12" fill="none" stroke="#c8102e" stroke-width="16" stroke-linecap="round"/>
+    </symbol>
+
+    <!-- 3 TXHORIZON: a wave under the word with three crests, one per horizon (+1 h, +24 h, +7 j), each higher -->
+    <symbol id="txhorizon" viewBox="0 0 540 200">
+      <text x="8" y="112" font-size="104" font-weight="850" letter-spacing="-3" fill="#c8102e" textLength="92" lengthAdjust="spacingAndGlyphs">tx</text>
+      <text x="108" y="112" font-size="104" font-weight="700" letter-spacing="-2" fill="currentColor" textLength="420" lengthAdjust="spacingAndGlyphs">horizon</text>
+      <path d="M10 178C70 178 96 160 120 160S170 178 210 178S278 146 306 146S360 178 400 178S470 128 500 130" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" opacity=".35"/>
+      <circle cx="120" cy="160" r="7" fill="#c8102e"/>
+      <circle cx="306" cy="146" r="10" fill="#c8102e"/>
+      <circle cx="500" cy="130" r="13" fill="#c8102e"/>
+    </symbol>
+    <symbol id="txhorizon-mark" viewBox="0 0 120 120">
+      <path d="M6 96C20 96 24 84 32 84S46 96 58 96S74 70 84 70S102 88 114 50" fill="none" stroke="#1f2328" stroke-width="9" stroke-linecap="round" opacity=".35" style="stroke: var(--mark-ink, #1f2328)"/>
+      <circle cx="32" cy="84" r="8" fill="#c8102e"/>
+      <circle cx="84" cy="70" r="10" fill="#c8102e"/>
+      <circle cx="112" cy="46" r="12" fill="#c8102e"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ================= 1 PEAKCAST ================= -->
+<section class="concept">
+  <div>
+    <h2>PeakCast <small>peak + forecast · « prévision des pics »</small></h2>
+    <p>Le nom dit exactement le but : prévoir les pics. Le « A » de PEAK est une courbe de prévision qui monte jusqu'au pic rouge. PEAK en gras (l'événement), CAST en fin (le calcul). Se lit pareil en français et en anglais.</p>
+    <div class="stage"><div><svg class="wm" viewBox="0 0 540 160" aria-label="Logo PeakCast"><use href="#peakcast"/></svg><div class="tag">Prévision horaire des pics de paiement</div></div></div>
+  </div>
+  <div class="side">
+    <div class="tile dark"><svg class="wm" viewBox="0 0 540 160"><use href="#peakcast"/></svg></div>
+    <div class="tile light"><svg class="wm" width="150" height="44" viewBox="0 0 540 160"><use href="#peakcast"/></svg> Barre latérale</div>
+    <div class="tile light"><svg width="48" height="48"><use href="#peakcast-mark"/></svg><svg width="32" height="32"><use href="#peakcast-mark"/></svg><svg width="16" height="16"><use href="#peakcast-mark"/></svg> Onglet du navigateur</div>
+  </div>
+</section>
+
+<!-- ================= 2 FLUXPREV ================= -->
+<section class="concept">
+  <div>
+    <h2>FluxPrev <small>flux + prévision</small></h2>
+    <p>Le vocabulaire des équipes monétique : flux transactionnels et prévision. Le « x » est fait de deux traits : un trait droit (l'historique) croisé par une courbe rouge qui monte (la prévision). Nom en français, adapté au jury.</p>
+    <div class="stage"><div><svg class="wm" viewBox="0 0 540 160" aria-label="Logo FluxPrev"><use href="#fluxprev"/></svg><div class="tag">Prévision des flux transactionnels</div></div></div>
+  </div>
+  <div class="side">
+    <div class="tile dark"><svg class="wm" viewBox="0 0 540 160"><use href="#fluxprev"/></svg></div>
+    <div class="tile light"><svg class="wm" width="150" height="44" viewBox="0 0 540 160"><use href="#fluxprev"/></svg> Barre latérale</div>
+    <div class="tile light"><svg width="48" height="48"><use href="#fluxprev-mark"/></svg><svg width="32" height="32"><use href="#fluxprev-mark"/></svg><svg width="16" height="16"><use href="#fluxprev-mark"/></svg> Onglet du navigateur</div>
+  </div>
+</section>
+
+<!-- ================= 3 TXHORIZON ================= -->
+<section class="concept">
+  <div>
+    <h2>TxHorizon <small>tx (transactions) + horizon</small></h2>
+    <p>« tx » est l'abréviation technique de transaction (comme « tx/h » dans l'application). Sous le mot, une vague à trois crêtes, une par horizon de prévision (+1 h, +24 h, +7 jours), chacune plus haute. C'est le cœur technique du projet, dessiné.</p>
+    <div class="stage"><div><svg class="wm" viewBox="0 0 540 200" aria-label="Logo TxHorizon"><use href="#txhorizon"/></svg><div class="tag">Volumes de transactions à trois horizons</div></div></div>
+  </div>
+  <div class="side">
+    <div class="tile dark"><svg class="wm" viewBox="0 0 540 200"><use href="#txhorizon"/></svg></div>
+    <div class="tile light"><svg class="wm" width="150" height="56" viewBox="0 0 540 200"><use href="#txhorizon"/></svg> Barre latérale</div>
+    <div class="tile light"><svg width="48" height="48"><use href="#txhorizon-mark"/></svg><svg width="32" height="32"><use href="#txhorizon-mark"/></svg><svg width="16" height="16"><use href="#txhorizon-mark"/></svg> Onglet du navigateur</div>
+  </div>
+</section>
+</body>
+</html>

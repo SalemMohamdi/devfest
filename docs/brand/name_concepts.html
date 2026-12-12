@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Nouveaux noms et logos · propositions</title>
+<!-- Four new name + logo directions, drawn from scratch. Red #c8102e, charcoal #1f2328. No third-party logo reused. -->
+<style>
+  :root { --red: #c8102e; --ink: #1f2328; --muted: #5f6670; --line: #e7e3e1; }
+  * { box-sizing: border-box; margin: 0; }
+  body { max-width: 1200px; margin: 0 auto; font-family: "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #f4f2f1; padding: 40px; }
+  h1 { font-size: 28px; font-weight: 800; } .intro { color: var(--muted); margin: 6px 0 28px; font-size: 15px; line-height: 1.5; }
+  .concept { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 28px 32px; margin-bottom: 24px; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 28px; }
+  .concept h2 { font-size: 22px; font-weight: 800; } .concept h2 small { font-size: 15px; color: var(--muted); font-weight: 600; margin-left: 8px; }
+  .concept p { color: var(--muted); font-size: 14px; line-height: 1.5; margin-top: 6px; }
+  .lockup { display: flex; align-items: center; justify-content: center; gap: 22px; min-height: 210px; border: 1px dashed var(--line); border-radius: 12px; margin-top: 16px; }
+  .side { display: grid; gap: 14px; }
+  .tile { border-radius: 12px; padding: 14px; display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--muted); }
+  .tile.light { background: #fff; border: 1px solid var(--line); }
+  .tile.dark { background: #1f2328; color: #c9cdd2; }
+  .tag { font-size: 13px; color: var(--muted); letter-spacing: .02em; margin-top: 6px; }
+  .dark .tag { color: #c9cdd2; }
+  /* wordmarks: each name has its own typographic voice */
+  .w-nabd { font-weight: 850; font-size: 58px; letter-spacing: -.04em; line-height: 1; text-transform: lowercase; }
+  .w-nabd b { color: var(--red); }
+  .w-qimma { font-weight: 800; font-size: 46px; letter-spacing: .22em; line-height: 1; }
+  .w-qimma b { color: var(--red); }
+  .w-vigie { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 58px; letter-spacing: -.01em; line-height: 1; }
+  .w-vigie b { color: var(--red); font-style: italic; }
+  .w-mawja { font-weight: 300; font-size: 56px; letter-spacing: -.02em; line-height: 1; }
+  .w-mawja b { font-weight: 850; color: var(--red); }
+  .ar { font-family: "Segoe UI", Tahoma, sans-serif; font-weight: 700; color: var(--red); font-size: 22px; }
+  .dark [class^="w-"] { color: #fff; }
+  .pick { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--red); }
+</style>
+</head>
+<body>
+<h1>Quatre nouveaux noms, quatre nouveaux logos</h1>
+<p class="intro">Repartis de zéro : chaque piste a son nom, son idée et son style. Rouge #c8102e et anthracite #1f2328, comme l'application. Slogan commun possible : « Anticiper les pics de paiement ».</p>
+
+<svg width="0" height="0" style="position: absolute">
+  <defs>
+    <!-- 1 NABD: a payment "pulse" whose tallest beat is the red peak -->
+    <symbol id="nabd" viewBox="0 0 160 160">
+      <rect width="160" height="160" rx="44" fill="#1f2328"/>
+      <polyline points="16,92 50,92 62,108 80,36 96,116 106,92 144,92" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="80" cy="36" r="12" fill="#c8102e" stroke="#1f2328" stroke-width="4"/>
+    </symbol>
+    <!-- 2 QIMMA: three horizons (+1 h, +24 h, +7 j) stacked into a summit, red cap = the peak -->
+    <symbol id="qimma" viewBox="0 0 160 160">
+      <path d="M22 132V92L50 72V132Z" fill="#1f2328"/>
+      <path d="M62 132V58L80 30L98 58V132Z" fill="#1f2328"/>
+      <path d="M110 132V78L138 98V132Z" fill="#1f2328"/>
+      <path d="M62 58L80 30L98 58Z" fill="#c8102e"/>
+      <rect x="14" y="138" width="132" height="8" rx="4" fill="#c8102e"/>
+    </symbol>
+    <!-- 3 VIGIE: a lookout's eye on the horizon; the pupil is the red sun of the next peak rising -->
+    <symbol id="vigie" viewBox="0 0 160 160">
+      <path d="M14 86C40 44 120 44 146 86C120 128 40 128 14 86Z" fill="#fff" stroke="#1f2328" stroke-width="10" stroke-linejoin="round"/>
+      <clipPath id="vigieSky"><rect x="0" y="0" width="160" height="88"/></clipPath>
+      <circle cx="80" cy="88" r="24" fill="#c8102e" clip-path="url(#vigieSky)"/>
+      <line x1="24" y1="88" x2="136" y2="88" stroke="#1f2328" stroke-width="6" stroke-linecap="round"/>
+      <line x1="58" y1="102" x2="102" y2="102" stroke="#1f2328" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+    </symbol>
+    <!-- 4 MAWJA: three waves of transactions, each higher; the last one crests in red -->
+    <symbol id="mawja" viewBox="0 0 160 160">
+      <path d="M16 126C36 112 52 112 72 126S108 140 144 122" fill="none" stroke="#1f2328" stroke-width="11" stroke-linecap="round" opacity=".35"/>
+      <path d="M16 98C38 80 56 80 76 98S112 112 144 86" fill="none" stroke="#1f2328" stroke-width="11" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 70C40 46 62 46 82 66S118 76 130 34" fill="none" stroke="#c8102e" stroke-width="12" stroke-linecap="round"/>
+      <circle cx="132" cy="30" r="11" fill="#c8102e"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ================= 1 NABD ================= -->
+<section class="concept">
+  <div>
+    <h2>Nabd <small>نبض · « le pouls »</small></h2>
+    <p>Le pouls des paiements algériens. Le logo est un battement dont la pulsation la plus haute devient le pic rouge. Court, facile à dire en arabe, en français et en anglais, et chaleureux pour un outil de surveillance.</p>
+    <div class="lockup">
+      <svg width="118" height="118" aria-label="Logo Nabd"><use href="#nabd"/></svg>
+      <div><div class="w-nabd">nab<b>d</b></div><div class="tag">Le pouls des paiements</div></div>
+      <div class="ar">نبض</div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="tile light"><svg width="56" height="56"><use href="#nabd"/></svg><svg width="32" height="32"><use href="#nabd"/></svg><svg width="16" height="16"><use href="#nabd"/></svg> Tailles icône</div>
+    <div class="tile dark"><svg width="52" height="52"><use href="#nabd"/></svg><div><div class="w-nabd" style="font-size: 30px">nab<b>d</b></div><div class="tag">Le pouls des paiements</div></div></div>
+    <div class="tile light"><svg width="28" height="28"><use href="#nabd"/></svg><span class="w-nabd" style="font-size: 20px">nab<b>d</b></span> Barre latérale</div>
+  </div>
+</section>
+
+<!-- ================= 2 QIMMA ================= -->
+<section class="concept">
+  <div>
+    <h2>Qimma <small>قمّة · « le sommet »</small></h2>
+    <p>Le sommet à voir venir. Trois blocs dessinent une montagne : un par horizon (+1 h, +24 h, +7 jours). Le sommet rouge, c'est le pic attendu. Lettrage large et posé, qui inspire la confiance d'une institution financière.</p>
+    <div class="lockup">
+      <svg width="118" height="118" aria-label="Logo Qimma"><use href="#qimma"/></svg>
+      <div><div class="w-qimma">QIM<b>M</b>A</div><div class="tag" style="letter-spacing: .12em">VOIR LE SOMMET VENIR</div></div>
+      <div class="ar">قمّة</div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="tile light"><svg width="56" height="56"><use href="#qimma"/></svg><svg width="32" height="32"><use href="#qimma"/></svg><svg width="16" height="16"><use href="#qimma"/></svg> Tailles icône</div>
+    <div class="tile dark"><svg width="52" height="52" style="background: #fff; border-radius: 12px; padding: 4px"><use href="#qimma"/></svg><div><div class="w-qimma" style="font-size: 24px">QIM<b>M</b>A</div><div class="tag">VOIR LE SOMMET VENIR</div></div></div>
+    <div class="tile light"><svg width="28" height="28"><use href="#qimma"/></svg><span class="w-qimma" style="font-size: 17px">QIM<b>M</b>A</span> Barre latérale</div>
+  </div>
+</section>
+
+<!-- ================= 3 VIGIE ================= -->
+<section class="concept">
+  <div>
+    <h2>Vigie <small>« la sentinelle »</small></h2>
+    <p>La vigie surveille l'horizon depuis le mât et prévient l'équipage : exactement le rôle de l'outil, qui conseille sans décider. Le logo est un œil posé sur l'horizon, dont la pupille est un soleil rouge qui se lève : le prochain pic. Lettrage à empattements, sobre et institutionnel.</p>
+    <div class="lockup">
+      <svg width="118" height="118" aria-label="Logo Vigie"><use href="#vigie"/></svg>
+      <div><div class="w-vigie">Vigi<b>e</b></div><div class="tag">Voir le pic avant qu'il n'arrive</div></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="tile light"><svg width="56" height="56"><use href="#vigie"/></svg><svg width="32" height="32"><use href="#vigie"/></svg><svg width="16" height="16"><use href="#vigie"/></svg> Tailles icône</div>
+    <div class="tile dark"><svg width="52" height="52" style="background: #fff; border-radius: 12px; padding: 3px"><use href="#vigie"/></svg><div><div class="w-vigie" style="font-size: 30px">Vigi<b>e</b></div><div class="tag">Voir le pic avant qu'il n'arrive</div></div></div>
+    <div class="tile light"><svg width="28" height="28"><use href="#vigie"/></svg><span class="w-vigie" style="font-size: 21px">Vigi<b>e</b></span> Barre latérale</div>
+  </div>
+</section>
+
+<!-- ================= 4 MAWJA ================= -->
+<section class="concept">
+  <div>
+    <h2>Mawja <small>موجة · « la vague »</small></h2>
+    <p>Les transactions arrivent par vagues : paie, Ramadan, billetterie. Trois vagues de plus en plus hautes, la dernière se brise en rouge. Lettrage contrasté (fin puis gras) qui donne du mouvement au nom.</p>
+    <div class="lockup">
+      <svg width="118" height="118" aria-label="Logo Mawja"><use href="#mawja"/></svg>
+      <div><div class="w-mawja">maw<b>ja</b></div><div class="tag">Chaque vague, vue à l'avance</div></div>
+      <div class="ar">موجة</div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="tile light"><svg width="56" height="56"><use href="#mawja"/></svg><svg width="32" height="32"><use href="#mawja"/></svg><svg width="16" height="16"><use href="#mawja"/></svg> Tailles icône</div>
+    <div class="tile dark"><svg width="52" height="52" style="background: #fff; border-radius: 12px; padding: 3px"><use href="#mawja"/></svg><div><div class="w-mawja" style="font-size: 30px">maw<b>ja</b></div><div class="tag">Chaque vague, vue à l'avance</div></div></div>
+    <div class="tile light"><svg width="28" height="28"><use href="#mawja"/></svg><span class="w-mawja" style="font-size: 21px">maw<b>ja</b></span> Barre latérale</div>
+  </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Transaction Forecast · pistes de logo</title>
+<!-- Three logo directions. Colors: brand red #c8102e, charcoal #1f2328. Own marks: no SATIM logo reused. -->
+<style>
+  :root { --red: #c8102e; --ink: #1f2328; --muted: #5f6670; --line: #e7e3e1; }
+  * { box-sizing: border-box; margin: 0; }
+  body { max-width: 1200px; margin: 0 auto; font-family: "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #f4f2f1; padding: 40px; }
+  h1 { font-size: 28px; font-weight: 800; } .intro { color: var(--muted); margin: 6px 0 28px; font-size: 15px; }
+  .concept { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 28px 32px; margin-bottom: 24px; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 28px; }
+  .concept h2 { font-size: 20px; font-weight: 800; } .concept h2 span { color: var(--red); }
+  .concept p { color: var(--muted); font-size: 14px; line-height: 1.5; margin-top: 6px; }
+  .lockup { display: flex; align-items: center; justify-content: center; min-height: 200px; border: 1px dashed var(--line); border-radius: 12px; margin-top: 16px; }
+  .side { display: grid; grid-template-rows: auto auto auto; gap: 14px; }
+  .tile { border-radius: 12px; padding: 14px; display: flex; align-items: center; gap: 18px; font-size: 12px; color: var(--muted); }
+  .tile.light { background: #fff; border: 1px solid var(--line); }
+  .tile.dark { background: #1f2328; color: #c9cdd2; }
+  .tile.app { background: #fff; border: 1px solid var(--line); }
+  .wm { font-weight: 850; letter-spacing: -.02em; line-height: 1; }
+  .wm .a { color: var(--ink); } .wm .b { color: var(--red); }
+  .dark .wm .a { color: #fff; }
+</style>
+</head>
+<body>
+<h1>Transaction Forecast · trois pistes de logo</h1>
+<p class="intro">Rouge #c8102e et anthracite #1f2328. Chaque piste a une forme courte « TF » pour les petites tailles et une version longue avec le nom complet. Aucune reprise du logo SATIM.</p>
+
+<!-- ===================== A : lettres découpées ===================== -->
+<svg width="0" height="0" style="position: absolute">
+  <defs>
+    <!-- A: heavy T and F overlapping, cut by white gaps; red ball = the peak -->
+    <symbol id="markA" viewBox="0 0 250 200">
+      <path d="M4 54H132V92H87V196H47V92H4Z" fill="#1f2328"/>
+      <path d="M112 54H216V92H152V118H194V152H152V196H112Z" fill="#1f2328" stroke="#fff" stroke-width="9" paint-order="stroke"/>
+      <circle cx="214" cy="24" r="22" fill="#c8102e"/>
+    </symbol>
+    <!-- B: red rounded square, white T + F whose middle bar is a rising forecast line -->
+    <symbol id="markB" viewBox="0 0 160 160">
+      <rect x="0" y="0" width="160" height="160" rx="36" fill="#c8102e"/>
+      <path d="M24 34H90V58H69V128H45V58H24Z" fill="#fff"/>
+      <path d="M84 34H138V58H108V128H84Z" fill="#fff" stroke="#c8102e" stroke-width="6" paint-order="stroke"/>
+      <polyline points="108,100 122,88 138,72" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="138" cy="72" r="9" fill="#fff"/>
+    </symbol>
+    <!-- C: history line flowing into a forecast band, rising to a peak -->
+    <symbol id="markC" viewBox="0 0 160 160">
+      <rect x="0" y="0" width="160" height="160" rx="36" fill="#fff" stroke="#e7e3e1" stroke-width="3"/>
+      <path d="M78 104 C92 100 98 74 112 70 S128 42 136 36" fill="none" stroke="rgba(200,16,46,.18)" stroke-width="30" stroke-linecap="round"/>
+      <path d="M22 112 C34 112 38 92 50 92 S66 112 78 104" fill="none" stroke="#1f2328" stroke-width="10" stroke-linecap="round"/>
+      <path d="M78 104 C92 100 98 74 112 70 S128 42 136 36" fill="none" stroke="#c8102e" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="136" cy="36" r="10" fill="#c8102e"/>
+      <line x1="78" y1="30" x2="78" y2="134" stroke="#a3a8ae" stroke-width="3" stroke-dasharray="6 6"/>
+    </symbol>
+  </defs>
+</svg>
+
+<section class="concept">
+  <div>
+    <h2><span>A</span> · Lettres découpées</h2>
+    <p>Un « TF » très gras dont les lettres se chevauchent et se coupent, comme votre deuxième référence. Le rond rouge, c'est le pic de volume qui se détache. Le plus distinctif des trois.</p>
+    <div class="lockup">
+      <svg width="150" height="120" aria-label="Logo A"><use href="#markA"/></svg>
+      <div class="wm" style="font-size: 46px; margin-left: 18px"><div class="a">Transaction</div><div class="b">Forecast</div></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="tile light"><svg width="64" height="52"><use href="#markA"/></svg><svg width="32" height="26"><use href="#markA"/></svg><svg width="20" height="16"><use href="#markA"/></svg> Tailles icône</div>
+    <div class="tile dark"><svg width="64" height="52" style="background: #fff; border-radius: 10px; padding: 4px"><use href="#markA"/></svg><div class="wm" style="font-size: 22px"><div class="a">Transaction</div><div class="b">Forecast</div></div></div>
+    <div class="tile app"><svg width="34" height="28"><use href="#markA"/></svg><div class="wm" style="font-size: 16px"><span class="a">Transaction </span><span class="b">Forecast</span></div> Barre latérale</div>
+  </div>
+</section>
+
+<section class="concept">
+  <div>
+    <h2><span>B</span> · Monogramme TF</h2>
+    <p>Un carré rouge arrondi (pas un cercle) avec un « T » et un « F » blancs. La barre du milieu du F devient une courbe qui monte : la prévision. Le plus lisible en petit, idéal comme icône d'application.</p>
+    <div class="lockup">
+      <svg width="120" height="120" aria-label="Logo B"><use href="#markB"/></svg>
+      <div class="wm" style="font-size: 46px; margin-left: 22px"><div class="a">Transaction</div><div class="b">Forecast</div></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="tile light"><svg width="56" height="56"><use href="#markB"/></svg><svg width="32" height="32"><use href="#markB"/></svg><svg width="16" height="16"><use href="#markB"/></svg> Tailles icône</div>
+    <div class="tile dark"><svg width="56" height="56"><use href="#markB"/></svg><div class="wm" style="font-size: 22px"><div class="a">Transaction</div><div class="b">Forecast</div></div></div>
+    <div class="tile app"><svg width="30" height="30"><use href="#markB"/></svg><div class="wm" style="font-size: 16px"><span class="a">Transaction </span><span class="b">Forecast</span></div> Barre latérale</div>
+  </div>
+</section>
+
+<section class="concept">
+  <div>
+    <h2><span>C</span> · Symbole + nom</h2>
+    <p>L'historique (anthracite) passe la ligne « maintenant » et devient une prévision rouge qui monte vers un pic, dans sa fourchette. Explique le produit d'un coup d'œil ; ici le symbole remplace « TF » en petit.</p>
+    <div class="lockup">
+      <svg width="120" height="120" aria-label="Logo C"><use href="#markC"/></svg>
+      <div class="wm" style="font-size: 46px; margin-left: 22px"><div class="a">Transaction</div><div class="b">Forecast</div></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="tile light"><svg width="56" height="56"><use href="#markC"/></svg><svg width="32" height="32"><use href="#markC"/></svg><svg width="16" height="16"><use href="#markC"/></svg> Tailles icône</div>
+    <div class="tile dark"><svg width="56" height="56"><use href="#markC"/></svg><div class="wm" style="font-size: 22px"><div class="a">Transaction</div><div class="b">Forecast</div></div></div>
+    <div class="tile app"><svg width="30" height="30"><use href="#markC"/></svg><div class="wm" style="font-size: 16px"><span class="a">Transaction </span><span class="b">Forecast</span></div> Barre latérale</div>
+  </div>
+</section>
+</body>
+</html>

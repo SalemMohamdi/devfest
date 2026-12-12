@@ -8,7 +8,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import AlertItem from "../components/AlertItem.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
 import Icon from "../components/Icon.jsx";
-import { BrandMark } from "../components/Layout.jsx";
+import { PeakCastLogo } from "../components/Logo.jsx";
 import useOperationalData from "../hooks/useOperationalData.js";
 import { colors, fmtDateTime, fmtPeriod, fr, label } from "../i18n/fr.js";
 import { PRIORITY_ORDER, lastObserved, linkedIds, pctChange, peakVolume, signedPct, tx, upcomingPeaks } from "../utils/ops.js";
@@ -35,12 +35,9 @@ export default function Wall() {
     <Box p="lg" className="tf-wall">
       <Group justify="space-between" mb="md" wrap="nowrap">
         <Group gap="sm" wrap="nowrap">
-          <BrandMark size={44} />
           <div>
-            <Text fw={800} fz={26} c="satim.4" lh={1.1}>
-              {fr.app.name}
-            </Text>
-            <Text c="dimmed">
+            <PeakCastLogo height={38} color="#fff" peak="var(--mantine-color-satim-4)" title={fr.app.name} />
+            <Text c="dimmed" mt={4}>
               {fr.nav.wall} · {isCentral ? fr.filters.all : user.bank_id} · {fr.app.syntheticData}
             </Text>
           </div>

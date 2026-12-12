@@ -4,7 +4,7 @@
 
 export const fr = {
   app: {
-    name: "Transaction Forecast",
+    name: "PeakCast",
     tagline: "Prévision des volumes de paiement électronique",
     subtitle: "Prévision intelligente des volumes de paiement",
     demoClock: "Horloge de démonstration : l'heure « actuelle » de la plateforme (fin des données disponibles).",
@@ -248,6 +248,55 @@ export const fr = {
     resultOrgOnly: "Votre événement est visible uniquement par votre banque.",
     errorEndBeforeStart: "La fin doit être après le début.",
     errorRequired: "Champ obligatoire",
+    subtitleBank: "Signalez un événement de votre banque qui peut faire varier les volumes. Le statut final est décidé par les règles de validation.",
+    subtitleCentral: "Ajoutez un événement au calendrier central, avec son statut et son niveau de confiance.",
+    sections: {
+      what: "L'événement",
+      whatHint: "Ce qui se passe, en quelques mots.",
+      when: "Quand et sur quels canaux",
+      whenHint: "Heure d'Alger (+01:00). Le calcul n'utilise que les canaux cochés.",
+      impact: "Impact attendu",
+      share: "Diffusion",
+      shareHint: "Qui peut voir l'événement, et qui doit le valider.",
+      status: "Statut dans le calendrier",
+      statusHint: "Un événement estimé compte selon son niveau de confiance ; un événement proposé reste un scénario.",
+    },
+    placeholders: {
+      title: "Ex. : Billetterie en ligne — finale de la Coupe d'Algérie",
+      category: "Choisir une catégorie",
+      description: "Contexte utile pour le valideur : public visé, communication prévue…",
+      source: "Ex. : note interne, partenaire, communiqué",
+    },
+    impactShort: {
+      faible: "Variation légère, peu visible sur le total.",
+      moyen: "Variation nette sur les canaux concernés.",
+      eleve: "Forte variation attendue : passe en général par une validation.",
+    },
+    period: "Période",
+    duration: (h) => `Durée : ${h} h${h >= 48 ? ` (${Math.round(h / 24)} jours)` : ""}`,
+    allChannels: "Tous les canaux",
+    clearChannels: "Aucun",
+    scopeHelp: "Ex. : national, Alger, Oran…",
+    summary: "Aperçu de la déclaration",
+    untitled: "Sans titre",
+    noPeriod: "Période à préciser",
+    noChannel: "Aucun canal choisi",
+    serverDecides: "Le statut final (publié, en attente, confidentiel) est fixé par le serveur selon les règles de validation. L'effet sur la prévision reste une estimation.",
+    serverDecided: "Décision appliquée par le serveur selon les règles de validation.",
+    completeFirst: "Complétez les champs obligatoires pour envoyer.",
+    nextTitle: "Et ensuite ?",
+    nextPending: [
+      "Un valideur examine l'événement et peut comparer la prévision avec et sans lui (« Si approuvé »).",
+      "S'il est approuvé, une nouvelle prévision est calculée pour votre banque.",
+      "S'il est rejeté, le motif est indiqué et l'événement n'entre pas dans la prévision.",
+    ],
+    nextPublished: [
+      "L'événement apparaît dans le calendrier selon sa diffusion.",
+      "Il sera pris en compte au prochain calcul de prévision.",
+      "Chaque modification reste tracée dans le journal d'audit.",
+    ],
+    seeInCalendar: "Voir dans le calendrier",
+    declareAnother: "Déclarer un autre événement",
   },
 
   validation: {
@@ -503,7 +552,20 @@ export const fr = {
   navGroups: { pilotage: "Pilotage", events: "Événements", supervision: "Supervision", admin: "Administration" },
   sidebar: { shrink: "Réduire le menu", grow: "Agrandir le menu", menu: "Menu principal" },
 
-  common: { yes: "Oui", no: "Non", cancel: "Annuler", close: "Fermer", details: "Détails", history: "Historique", loading: "Chargement…", none: "—" },
+  common: { yes: "Oui", no: "Non", cancel: "Annuler", close: "Fermer", details: "Détails", history: "Historique", loading: "Chargement…", none: "—", noResult: "Aucun résultat" },
+
+  // Header bell pop-up. "Vu" only clears the red dot; acknowledging stays on the Alerts page.
+  notif: {
+    title: "Notifications",
+    subtitle: (n) => (n ? `${n} alerte${n > 1 ? "s" : ""} à prendre en compte` : "Rien à prendre en compte"),
+    ariaUnseen: (n) => `Notifications : ${n} nouvelle${n > 1 ? "s" : ""} alerte${n > 1 ? "s" : ""}`,
+    newCount: (n) => `${n} nouvelle${n > 1 ? "s" : ""}`,
+    fresh: "Nouvelle",
+    empty: "Aucune alerte en attente. Les nouveaux pics de volume attendus apparaîtront ici.",
+    ackHint: "La prise en compte se fait sur la page Alertes.",
+    seeAll: "Voir toutes les alertes",
+    more: (n) => `+ ${n} autre${n > 1 ? "s" : ""} alerte${n > 1 ? "s" : ""}`,
+  },
 };
 
 /** label("eventStatus", "en_attente") -> "En attente de validation". Falls back to the code itself (visible bug, easy to spot). */

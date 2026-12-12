@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Logos vague intégrés au nom · propositions</title>
+<!-- Wave wordmarks: the wave is part of the name (through, under or inside the letters). No box, no separate icon.
+     Red #c8102e, charcoal #1f2328. Text uses the system font; final files would convert it to outlines. -->
+<style>
+  :root { --red: #c8102e; --ink: #1f2328; --muted: #5f6670; --line: #e7e3e1; }
+  * { box-sizing: border-box; margin: 0; }
+  body { max-width: 1200px; margin: 0 auto; font-family: "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #f4f2f1; padding: 40px; }
+  h1 { font-size: 28px; font-weight: 800; } .intro { color: var(--muted); margin: 6px 0 28px; font-size: 15px; line-height: 1.5; }
+  .concept { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 28px 32px; margin-bottom: 24px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 28px; }
+  .concept h2 { font-size: 22px; font-weight: 800; } .concept h2 small { font-size: 15px; color: var(--muted); font-weight: 600; margin-left: 8px; }
+  .concept p { color: var(--muted); font-size: 14px; line-height: 1.5; margin-top: 6px; }
+  .stage { display: grid; place-items: center; min-height: 240px; border: 1px dashed var(--line); border-radius: 12px; margin-top: 16px; padding: 10px; }
+  .side { display: grid; gap: 14px; align-content: start; }
+  .stage svg { width: 100%; height: auto; max-width: 470px; }
+  .tile.dark svg { width: 100%; height: auto; max-width: 260px; }
+  .tile { border-radius: 12px; padding: 16px 18px; display: flex; align-items: center; gap: 18px; font-size: 12px; color: var(--muted); }
+  .tile.light { background: #fff; border: 1px solid var(--line); }
+  .tile.dark { background: #1f2328; color: #c9cdd2; }
+  .wm { color: var(--ink); }            /* text color of the wordmark (currentColor) */
+  .dark .wm { color: #fff; --halo: #1f2328; }
+  svg text { font-family: "Inter", "Segoe UI", system-ui, sans-serif; }
+  .tag { font-size: 13px; color: var(--muted); letter-spacing: .04em; text-align: center; margin-top: 4px; }
+  .dark .tag { color: #c9cdd2; }
+  .ar { font-family: "Segoe UI", Tahoma, sans-serif; font-weight: 700; color: var(--red); }
+</style>
+</head>
+<body>
+<h1>La vague fait partie du nom</h1>
+<p class="intro">Trois nouveaux noms dans l'esprit de « vague ». Pas de boîte ni d'icône à part : la vague traverse les lettres, passe dessous ou devient une lettre. Pour les petites tailles (onglet du navigateur), on garde seulement le trait de vague.</p>
+
+<svg width="0" height="0" style="position: absolute">
+  <defs>
+    <!-- 1 MADD: the rising tide runs under the word and climbs through the last "d" -->
+    <symbol id="madd" viewBox="0 0 470 230">
+      <text x="20" y="140" font-size="132" font-weight="800" letter-spacing="-4" fill="currentColor" textLength="380" lengthAdjust="spacingAndGlyphs">madd</text>
+      <path d="M22 208C82 192 132 192 182 204S302 216 446 190" fill="none" stroke="#a3a8ae" stroke-width="8" stroke-linecap="round" opacity=".55"/>
+      <path d="M22 184C82 164 132 164 182 180S292 194 338 150S396 44 432 30" fill="none" stroke-width="30" stroke-linecap="round" style="stroke: var(--halo, #fff)"/>
+      <path d="M22 184C82 164 132 164 182 180S292 194 338 150S396 44 432 30" fill="none" stroke="#c8102e" stroke-width="13" stroke-linecap="round"/>
+      <circle cx="436" cy="27" r="13" fill="#c8102e"/>
+    </symbol>
+    <symbol id="madd-mark" viewBox="0 0 120 120">
+      <path d="M10 104C30 96 46 96 60 102S88 110 112 98" fill="none" stroke="#a3a8ae" stroke-width="9" stroke-linecap="round" opacity=".6"/>
+      <path d="M10 82C30 70 46 70 60 80S82 82 92 58S104 22 108 18" fill="none" stroke="#c8102e" stroke-width="13" stroke-linecap="round"/>
+      <circle cx="108" cy="16" r="11" fill="#c8102e"/>
+    </symbol>
+
+    <!-- 2 TAYAR: the current flows THROUGH the letters, cutting them like the reference poster -->
+    <symbol id="tayar" viewBox="0 0 470 200">
+      <text x="18" y="146" font-size="140" font-weight="850" letter-spacing="-4" fill="currentColor" textLength="408" lengthAdjust="spacingAndGlyphs">tayar</text>
+      <path d="M6 120C56 88 100 88 150 112S252 140 304 106S392 52 446 62" fill="none" stroke-width="30" stroke-linecap="round" style="stroke: var(--halo, #fff)"/>
+      <path d="M6 120C56 88 100 88 150 112S252 140 304 106S392 52 446 62" fill="none" stroke="#c8102e" stroke-width="13" stroke-linecap="round"/>
+      <circle cx="452" cy="62" r="13" fill="#c8102e"/>
+    </symbol>
+    <symbol id="tayar-mark" viewBox="0 0 120 120">
+      <path d="M8 84C26 64 42 64 58 78S84 88 96 58" fill="none" stroke="#c8102e" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="102" cy="48" r="12" fill="#c8102e"/>
+    </symbol>
+
+    <!-- 3 RAWAJ: the "w" itself is a wave whose last stroke rises into a peak -->
+    <symbol id="rawaj" viewBox="0 0 470 200">
+      <text x="16" y="146" font-size="140" font-weight="850" letter-spacing="-3" fill="currentColor" textLength="122" lengthAdjust="spacingAndGlyphs">ra</text>
+      <path d="M150 74C156 114 162 144 176 144C192 144 194 98 204 98C214 98 218 144 234 144C254 144 262 84 274 40" fill="none" stroke="#c8102e" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="280" cy="24" r="14" fill="#c8102e"/>
+      <text x="284" y="146" font-size="140" font-weight="850" letter-spacing="-3" fill="currentColor" textLength="126" lengthAdjust="spacingAndGlyphs">aj</text>
+    </symbol>
+    <symbol id="rawaj-mark" viewBox="0 0 120 120">
+      <path d="M10 40C16 76 22 100 34 100C48 100 50 64 58 64C66 64 70 100 84 100C100 100 106 52 112 22" fill="none" stroke="#c8102e" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ================= 1 MADD ================= -->
+<section class="concept">
+  <div>
+    <h2>Madd <small>مدّ · « la marée montante »</small></h2>
+    <p>La marée qui monte, c'est le volume qui arrive. Une vague grise passe sous le mot, la vague rouge monte, traverse le dernier « d » et se termine en pic. Quatre lettres, très facile à retenir.</p>
+    <div class="stage"><div><svg class="wm" width="470" height="230" aria-label="Logo Madd"><use href="#madd"/></svg><div class="tag">La marée des paiements, vue à l'avance · <span class="ar">مدّ</span></div></div></div>
+  </div>
+  <div class="side">
+    <div class="tile dark"><svg class="wm" width="235" height="115"><use href="#madd" class="on-dark"/></svg></div>
+    <div class="tile light"><svg class="wm" width="140" height="69"><use href="#madd"/></svg> Barre latérale</div>
+    <div class="tile light"><svg width="48" height="48"><use href="#madd-mark"/></svg><svg width="32" height="32"><use href="#madd-mark"/></svg><svg width="16" height="16"><use href="#madd-mark"/></svg> Onglet du navigateur</div>
+  </div>
+</section>
+
+<!-- ================= 2 TAYAR ================= -->
+<section class="concept">
+  <div>
+    <h2>Tayar <small>تيّار · « le courant »</small></h2>
+    <p>Le courant des transactions qui circule dans tout le réseau. La vague rouge passe à travers les lettres et les découpe, comme votre affiche de référence, puis remonte en pic à la fin du mot.</p>
+    <div class="stage"><div><svg class="wm" width="470" height="200" aria-label="Logo Tayar"><use href="#tayar"/></svg><div class="tag">Le courant des paiements · <span class="ar">تيّار</span></div></div></div>
+  </div>
+  <div class="side">
+    <div class="tile dark"><svg class="wm" width="235" height="100"><use href="#tayar"/></svg></div>
+    <div class="tile light"><svg class="wm" width="140" height="60"><use href="#tayar"/></svg> Barre latérale</div>
+    <div class="tile light"><svg width="48" height="48"><use href="#tayar-mark"/></svg><svg width="32" height="32"><use href="#tayar-mark"/></svg><svg width="16" height="16"><use href="#tayar-mark"/></svg> Onglet du navigateur</div>
+  </div>
+</section>
+
+<!-- ================= 3 RAWAJ ================= -->
+<section class="concept">
+  <div>
+    <h2>Rawaj <small>رواج · « l'animation du commerce »</small></h2>
+    <p>En arabe, « rawaj » désigne un marché animé, quand les échanges affluent. Ici, le « w » du nom est lui-même une vague rouge dont le dernier trait monte en pic. Le nom et le logo ne font qu'un.</p>
+    <div class="stage"><div><svg class="wm" width="470" height="200" aria-label="Logo Rawaj"><use href="#rawaj"/></svg><div class="tag">Anticiper chaque afflux de paiements · <span class="ar">رواج</span></div></div></div>
+  </div>
+  <div class="side">
+    <div class="tile dark"><svg class="wm" width="235" height="100"><use href="#rawaj"/></svg></div>
+    <div class="tile light"><svg class="wm" width="140" height="60"><use href="#rawaj"/></svg> Barre latérale</div>
+    <div class="tile light"><svg width="48" height="48"><use href="#rawaj-mark"/></svg><svg width="32" height="32"><use href="#rawaj-mark"/></svg><svg width="16" height="16"><use href="#rawaj-mark"/></svg> Onglet du navigateur</div>
+  </div>
+</section>
+</body>
+</html>
