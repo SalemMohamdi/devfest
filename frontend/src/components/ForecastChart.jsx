@@ -3,7 +3,7 @@
 //   - blue line + band   : forecast inside its 80 % uncertainty band (an estimate, never a certainty)
 //   - grey dashed line   : usual level for that hour of the week
 //   - tinted zone        : everything right of "Maintenant" is a prediction
-//   - red dots           : hours flagged "Pic de volume attendu"; the highest one is labelled
+//   - red dots           : forecast hours (or days) covered by an alert
 //   - shaded areas       : events in the window, coloured by status
 // Daily mode sums each day (no band: quantiles cannot be added).
 // Timestamps stay "…+01:00" strings: the x axis is a category axis, never the browser's local time.
@@ -13,7 +13,7 @@ import {
   Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
 } from "recharts";
-import { colors, fmtDateTime, fr } from "../i18n/fr.js";
+import { colors, fmtDateTime, fr, label } from "../i18n/fr.js";
 import { brand } from "../theme.js";
 import { overlaps, pctChange, signedPct, tx } from "../utils/ops.js";
 
@@ -85,8 +85,20 @@ function ChartTooltip({ active, payload, events, daily }) {
           {daily ? fmtDateTime(r.ts).slice(0, 10) : fmtDateTime(r.ts)}
           {daily && r.forecastHours > 0 && r.forecastHours < 24 ? ` (${r.forecastHours} h)` : ""}
         </Text>
-        {r.peak && (
-          <Text size="xs" fw={700} c="satim.7">
+        {r.alerts?.length > 0 ? (
+          <>
+            <Text size="xs" fw={700} c="satim.7">
+              {fr.alert.count(r.alerts.length)} · {fr.alert.title}
+            </Text>
+            {r.alerts.slice(0, 3).map((a) => (
+              <Text key={`${a.bank_id}-${a.channel}-${a.start}`} size="xs" c="dimmed">
+                {a.bank_id} · {a.channel ? label("channelsShort", a.channel) : fr.alert.bankTotal} · {fr.alert.priority[a.priority]}
+                {a.capacity_pct != null && ` · ${fr.ui.chart.alertCapacity(a.capacity_pct)}`}
+              </Text>
+            ))}
+          </>
+        ) : r.peak && (
+          <Text size="xs" fw={700} c={brand.forecast}>
             {daily ? `${fr.ui.chart.peakTip} · ${r.peakHours} h` : fr.ui.chart.peakTip}
           </Text>
         )}
@@ -97,7 +109,7 @@ function ChartTooltip({ active, payload, events, daily }) {
         )}
         {r.yhat != null && (
           <>
-            <Text size="xs" c="satim.7">
+            <Text size="xs" c={brand.forecast}>
               {fr.forecast.forecast} : <b>{tx(r.yhat)}</b> ({signedPct(gap)} {fr.ui.chart.vsNormal})
             </Text>
             {!daily && r.lo != null && (
@@ -133,8 +145,21 @@ export default function ForecastChart({ history, forecast, events = [], hours = 
   const axis = dark ? brand.wallMuted : brand.muted;
   const grid = dark ? brand.wallLine : brand.line;
   const points = useMemo(() => (forecast?.points ?? []).filter((p) => p.lead <= hours), [forecast, hours]);
-  const rows = useMemo(() => (daily ? dailyRows(history, points) : hourlyRows(history, points)), [daily, history, points]);
+  const alertWindows = forecast?.alert_windows;
+  const rows = useMemo(() => {
+    const volumes = daily ? dailyRows(history, points) : hourlyRows(history, points);
+    const windows = (alertWindows ?? []).filter((a) => a.start <= points.at(-1)?.ts);
+    if (!windows.length) return volumes;
+    const key = daily ? (ts) => ts.slice(0, 10) : (ts) => ts;
+    return volumes.map((r) => {
+      if (r.yhat == null) return r;
+      const slot = key(r.ts);
+      const alerts = windows.filter((a) => overlaps(key(a.start), key(a.end), slot, slot));
+      return { ...r, alerts, alertYhat: alerts.length ? r.yhat : null };
+    });
+  }, [daily, history, points, alertWindows]);
   const hasScenario = !daily && rows.some((r) => r.scenario != null);
+  const hasAlerts = rows.some((r) => r.alertYhat != null);
 
   if (!rows.length) {
     return (
@@ -155,14 +180,9 @@ export default function ForecastChart({ history, forecast, events = [], hours = 
 
   // The highest flagged peak gets a label, so the next big peak is visible without hovering.
   const top = rows.filter((r) => r.peak && r.yhat != null).sort((a, b) => b.yhat - a.yhat)[0];
+  const topColor = top?.alerts?.length ? brand.peak : brand.forecast;
 
   const statusColor = (s) => theme.colors[colors.eventStatus[s] ?? "gray"][4];
-  const peakDot = ({ cx, cy, payload, index }) =>
-    !payload.peak || cx == null || cy == null ? (
-      <g key={index} />
-    ) : (
-      <circle key={index} cx={cx} cy={cy} r={4} fill={brand.peak} stroke="white" strokeWidth={1.5} />
-    );
 
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -211,13 +231,18 @@ export default function ForecastChart({ history, forecast, events = [], hours = 
           <Line dataKey="scenario" name={fr.forecast.scenario} stroke={theme.colors.orange[6]} strokeDasharray="6 3"
                 dot={false} strokeWidth={1.5} isAnimationActive={false} />
         )}
-        <Line dataKey="yhat" name={fr.forecast.forecast} stroke={brand.forecast} dot={peakDot} activeDot={{ r: 4 }}
+        <Line dataKey="yhat" name={fr.forecast.forecast} stroke={brand.forecast} dot={false} activeDot={{ r: 4 }}
               strokeWidth={2} isAnimationActive={false} />
+        {hasAlerts && (
+          <Line dataKey="alertYhat" name={fr.ui.chart.alerts} legendType="circle" stroke={brand.peak} strokeWidth={0}
+                dot={{ r: 4, fill: brand.peak, stroke: "white", strokeWidth: 1.25, className: "tf-forecast-alert-dot" }}
+                activeDot={false} isAnimationActive={false} />
+        )}
 
         {top && (
-          <ReferenceDot x={top.ts} y={top.yhat} r={6} fill={brand.peak} stroke="white" strokeWidth={2}
+          <ReferenceDot x={top.ts} y={top.yhat} r={6} fill={topColor} stroke="white" strokeWidth={2}
                         label={{ value: `${fr.ui.chart.peakShort} ${signedPct(pctChange(top.yhat, top.normal))}`, position: "top",
-                                 fontSize: 11, fontWeight: 700, fill: brand.peak }} />
+                                 fontSize: 11, fontWeight: 700, fill: topColor }} />
         )}
       </ComposedChart>
     </ResponsiveContainer>

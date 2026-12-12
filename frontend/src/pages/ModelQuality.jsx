@@ -1,10 +1,9 @@
 // Saved benchmark results and replay forecasts from the API.
 import { useEffect, useMemo, useState } from "react";
 import {
-  Alert, Badge, Card, Group, Loader, SegmentedControl, SimpleGrid, Stack, Table, Text,
+  Alert, Badge, Card, Group, Loader, Progress, SegmentedControl, SimpleGrid, Stack, Table, Text, useMantineTheme,
 } from "@mantine/core";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useMantineTheme } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
@@ -34,15 +33,13 @@ function Compare({ base, model, fmt, lowerIsBetter = true }) {
   );
 }
 
-/** Channel rows in either shape: real metrics.json ({horizon, channel, baseline:{wape}, model:{wape}})
- *  or the older mock ({channel, baseline_wape, model_wape}, one horizon). */
 function channelRows(byChannel, horizon) {
   return (byChannel ?? [])
     .filter((r) => !r.horizon || r.horizon === horizon)
     .map((r) => ({
-      channel: label("channels", r.channel),
-      baseline: (r.baseline?.wape ?? r.baseline_wape ?? 0) * 100,
-      model: (r.model?.wape ?? r.model_wape ?? 0) * 100,
+      channel: label("channelsShort", r.channel),
+      baseline: r.baseline?.wape ?? r.baseline_wape ?? null,
+      model: r.model?.wape ?? r.model_wape ?? null,
     }));
 }
 
@@ -172,45 +169,38 @@ export default function ModelQuality() {
         />
       </Group>
 
-      <SimpleGrid cols={{ base: 1, lg: channels.length ? 2 : 1 }} spacing="md">
-        {channels.length > 0 && <Card withBorder radius="md" padding="md">
+      <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
+        <Card withBorder radius="md" padding="md">
           <Text fw={600} mb="xs">
-            {fr.model.wape} · {fr.filters.channel} · {label("horizons", horizon)}
+            {fr.model.wapeByChannel} · {label("horizons", horizon)}
           </Text>
-          <ResponsiveContainer width="100%" height={260}>
+          {channels.length ? <ResponsiveContainer width="100%" height={280}>
             <BarChart data={channels} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="channel" fontSize={12} />
-              <YAxis unit=" %" fontSize={12} width={48} />
-              <Tooltip formatter={(v) => `${v.toFixed(1).replace(".", ",")} %`} />
+              <XAxis dataKey="channel" fontSize={11} interval={0} />
+              <YAxis tickFormatter={pct} fontSize={11} width={58} />
+              <Tooltip formatter={pct} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               <Bar dataKey="baseline" name={fr.model.baselineName} fill={theme.colors.gray[5]} />
               <Bar dataKey="model" name={benchmarkModel} fill={theme.colors.satim[6]} />
             </BarChart>
-          </ResponsiveContainer>
-        </Card>}
+          </ResponsiveContainer> : <Text size="sm" c="dimmed">{fr.ui.chart.noData}</Text>}
+        </Card>
 
         <Card withBorder radius="md" padding="md">
-          <Text fw={600} mb="xs">
+          <Text fw={600}>
             {fr.model.featureImportance} · {label("horizons", horizon)}
           </Text>
-          <Stack gap={6}>
+          <Text size="xs" c="dimmed" mb="sm">{fr.model.featureMethod}</Text>
+          <Stack gap={8}>
             {features.map((f) => (
               <Group key={f.feature} gap="xs" wrap="nowrap">
-                <Text size="sm" style={{ minWidth: 230 }}>
+                <Text size="xs" title={f.feature} style={{ flex: "1 1 55%" }}>
                   {featureLabel(f.feature)}
                 </Text>
-                <div style={{ flex: 1, background: theme.colors.gray[1], height: 10, borderRadius: 4 }}>
-                  <div
-                    style={{
-                      width: `${(f.gain / maxGain) * 100}%`,
-                      background: theme.colors.satim[5],
-                      height: 10,
-                      borderRadius: 4,
-                    }}
-                  />
-                </div>
-                <Text size="xs" c="dimmed" w={48} ta="right">
+                <Progress value={f.gain / maxGain * 100} color="satim" size="sm"
+                          style={{ flex: "1 1 28%" }} aria-hidden="true" />
+                <Text size="xs" c="dimmed" miw={48} ta="right">
                   {pct(f.gain)}
                 </Text>
               </Group>

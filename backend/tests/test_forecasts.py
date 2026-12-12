@@ -62,6 +62,20 @@ def test_other_bank_forecast_403():
     assert client.post("/api/forecasts/run", json={"bank_id": "BNK_01"}, headers=auth(B02)).status_code == 403
 
 
+def test_chart_alerts_match_the_selected_channel_and_run():
+    h = auth(B01)
+    response = client.get("/api/forecasts", params={"channel": "GAB"}, headers=h)
+    assert response.status_code == 200, response.text
+    forecast = response.json()
+    fields = ("bank_id", "channel", "start", "end", "priority", "capacity_pct")
+    expected = {
+        tuple(a[k] for k in fields) for a in client.get("/api/alerts", headers=h).json()
+        if a["run_id"] == forecast["run_id"] and a["channel"] == "GAB" and a["status"] != "remplacee"
+    }
+    assert expected
+    assert {tuple(a[k] for k in fields) for a in forecast["alert_windows"]} == expected
+
+
 def test_central_consolidated_is_sum_of_banks():
     h = auth(CENTRAL)
     total = client.get("/api/forecasts", params={"horizon": 24}, headers=h).json()
@@ -121,7 +135,10 @@ def test_start_date_and_hour_produce_full_window_across_month_end():
     assert all(p["observed"] is None for p in week["points"])
     response = client.get("/api/forecasts", params={**start, "horizon": 24}, headers=h)
     assert response.status_code == 200, response.text
-    assert response.json()["points"] == week["points"][:24]
+    day = response.json()
+    assert day["points"] == week["points"][:24]
+    assert all(a["bank_id"] == "BNK_01" for a in week["alert_windows"])
+    assert day["alert_windows"] == [a for a in week["alert_windows"] if a["start"] <= day["points"][-1]["ts"]]
 
 
 def test_creating_an_event_refreshes_the_dated_forecast():

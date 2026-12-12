@@ -144,10 +144,12 @@ export const fr = {
     selected: "Modèle retenu",
     mae: "Erreur moyenne (tx/h)",
     wape: "Erreur relative (WAPE)",
+    wapeByChannel: "WAPE par canal",
     peakRecall: "Pics détectés",
     falseAlarm: "Taux de fausses alertes",
     coverage: "Couverture P10–P90",
     featureImportance: "Facteurs les plus influents",
+    featureMethod: "Parts du score d’importance global de CatBoost pour cet horizon.",
     limits: "Limites connues",
     // BUG-04: French names of the model inputs (metrics.json feature_importance). Families use featureLabel() below.
     features: {
@@ -155,11 +157,15 @@ export const fr = {
       channel: "Canal",
       bank_channel: "Banque × canal",
       hour: "Heure de la journée",
+      hour_cat: "Heure de la journée (catégorie)",
       day_of_week: "Jour de la semaine",
+      weekday_cat: "Jour de la semaine (catégorie)",
       hour_of_week: "Heure de la semaine",
       is_friday: "Vendredi",
       is_weekend: "Week-end",
       day_of_month: "Jour du mois",
+      monthday: "Jour du mois",
+      business_day_position: "Jour de la semaine (départ dimanche)",
       month: "Mois",
       iso_week: "Semaine de l'année",
       days_to_month_end: "Jours avant la fin du mois",
@@ -169,6 +175,10 @@ export const fr = {
       hour_cos: "Heure de la journée (cycle)",
       weekday_sin: "Jour de la semaine (cycle)",
       weekday_cos: "Jour de la semaine (cycle)",
+      sin_day: "Cycle journalier (sinus)",
+      cos_day: "Cycle journalier (cosinus)",
+      sin_week: "Cycle hebdomadaire (sinus)",
+      sin_year: "Cycle annuel (sinus)",
       is_night: "Nuit",
       is_business_hour: "Heures ouvrables",
       log_normal: "Niveau habituel",
@@ -178,10 +188,17 @@ export const fr = {
       last_known_missing: "Dernière heure manquante",
       recent_vs_week_log_ratio: "Écart récent vs semaine précédente",
       recent_same_hour: "Même heure, jours récents",
+      relative_volume_at_origin: "Dernier volume relatif du canal",
+      relative_volume_last6h: "Volume relatif médian sur 6 h",
+      relative_volume_last24h: "Volume relatif médian sur 24 h",
+      bank_relative_volume_at_origin: "Volume relatif médian des canaux de la banque",
+      same_slot_past4_median: "Médiane du même créneau sur 4 semaines",
+      same_slot_past4_mean: "Moyenne du même créneau sur 4 semaines",
       seasonal_change: "Évolution saisonnière",
       weekly_level_change: "Évolution du niveau hebdomadaire",
       bank_type: "Type de banque",
       market_share: "Part de marché",
+      channel_share: "Part du canal dans les volumes de la banque",
       annual_growth_rate: "Croissance annuelle",
       weight_centre: "Poids région Centre",
       weight_ouest: "Poids région Ouest",
@@ -198,6 +215,12 @@ export const fr = {
       event_hours_until_end: "Heures avant la fin de l'événement",
       event_hours_before_next: "Heures avant le prochain événement",
       event_hours_since_end: "Heures depuis la fin de l'événement",
+      confidence_weighted_impact: "Impact des événements pondéré par la confiance",
+      has_estimated_event: "Présence d’un événement estimé",
+      is_ramadan: "Ramadan",
+      cal_1: "Fêtes religieuses (nombre)",
+      cal_2: "Événements liés au Ramadan (nombre)",
+      cal_6: "Soldes et campagnes commerciales (nombre)",
     },
     rollingStats: { mean: "moyenne", std: "variabilité", median: "médiane", max: "maximum", count: "heures observées" },
   },
@@ -396,6 +419,8 @@ export const fr = {
       title: "Volumes de transactions : observé et prévu",
       peakTip: "Pic de volume attendu",
       peakShort: "Pic",
+      alerts: "Alertes prévues",
+      alertCapacity: (pct) => `max. ${pct} % de la capacité nominale`,
       vsNormal: "vs habituel",
       events: "Événements",
       noData: "Aucune donnée pour cette sélection.",
@@ -492,7 +517,7 @@ export function featureLabel(name) {
   const f = fr.model.features;
   if (f[name]) return f[name];
   const hours = (h) => (h % 168 === 0 ? `${h / 168} sem.` : h % 24 === 0 ? `${h / 24} j` : `${h} h`);
-  let m = name.match(/^lag_(\d+)$/);
+  let m = name.match(/^(?:tx_)?lag_(\d+)$/);
   if (m) return `Volume il y a ${hours(Number(m[1]))}`;
   m = name.match(/^rolling_(mean|std|median|max|count)_(\d+)$/);
   if (m) return `Volume sur ${hours(Number(m[2]))} (${fr.model.rollingStats[m[1]]})`;
@@ -500,7 +525,7 @@ export function featureLabel(name) {
   if (m) return `${m[1] === "before" ? "Avant" : "Après"} un événement (${m[2]} h)`;
   m = name.match(/^event_(.+)$/);
   if (m && fr.admin.effectGroups[m[1]]) return `Événement : ${fr.admin.effectGroups[m[1]]}`;
-  return "Autre variable du modèle";
+  return name;
 }
 
 /** "2026-11-05T10:00:00+01:00" -> "05/11/2026 10:00". Pure string slicing: never converts to the browser's timezone. */

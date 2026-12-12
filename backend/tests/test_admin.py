@@ -184,5 +184,15 @@ def test_model_metrics_reads_saved_catboost_benchmark(tmp_path, monkeypatch):
     assert data["model_version"] == "stage6_catboost"
     assert [row["horizon"] for row in data["horizons"]] == ["1h", "24h", "168h"]
     assert all(row["selected"] == "catboost" for row in data["horizons"])
+    slices = data["by_channel"]
+    assert len(slices) == 15
+    assert {(row["horizon"], row["channel"]) for row in slices} == {
+        (horizon, channel)
+        for horizon in ("1h", "24h", "168h")
+        for channel in ("TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET")
+    }
+    gab = next(row for row in slices if row["channel"] == "GAB" and row["horizon"] == "24h")
+    assert gab["baseline_wape"] == pytest.approx(0.31642)
+    assert gab["model_wape"] == pytest.approx(0.193297, abs=1e-6)
     assert data["feature_importance"]
     assert client.get("/api/model/metrics").status_code == 401

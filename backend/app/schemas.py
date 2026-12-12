@@ -78,6 +78,15 @@ class ForecastPointOut(BaseModel):
     scenario_yhat: float | None  # "if approved" curve (scenario=true)
 
 
+class ForecastAlertWindow(BaseModel):
+    bank_id: str
+    channel: str | None
+    start: str
+    end: str  # last hour in the alert
+    priority: str
+    capacity_pct: float | None  # peak ratio within the alert window, bank total only
+
+
 class ForecastOut(BaseModel):
     run_id: str | None
     as_of: str
@@ -86,6 +95,7 @@ class ForecastOut(BaseModel):
     bank_id: str
     channel: str
     points: list[ForecastPointOut]
+    alert_windows: list[ForecastAlertWindow]
     explanations: list[dict]  # [{event_id, title, status, effect_pct, effect_lo_pct, effect_hi_pct, start, end, note}]
     capacity_tx_per_hour: int | None
 

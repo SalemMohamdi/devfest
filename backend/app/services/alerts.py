@@ -13,12 +13,15 @@ The system only SUGGESTS a verification ("Vérifier…"). A human acknowledges t
 - a new run marks the open ("nouvelle") alerts of the same banks as "remplacee"
 """
 from collections import defaultdict
+from datetime import datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
+from backend.app.config import settings
 from backend.app.models import Alert, AlertRule, Bank, Event, ForecastPoint, ForecastRun
 from backend.app.services.forecasting import _counting_events, is_peak, peak_rule
+from backend.app.timeutil import parse_iso, to_iso
 
 TITLE = "Pic de volume attendu"
 STATUS_FR = {"confirme": "confirmé", "estime": "estimé", "approuve": "approuvé"}
@@ -131,6 +134,39 @@ def build_alerts(points: list[dict], bank: Bank, rules: list[AlertRule], events:
     return out
 
 
+def _run_points(db: Session, run_id: str, bank_id: str) -> list[dict]:
+    rows = db.execute(
+        select(ForecastPoint.channel, ForecastPoint.ts, ForecastPoint.lead, ForecastPoint.yhat,
+               ForecastPoint.normal, ForecastPoint.hi)
+        .where(ForecastPoint.run_id == run_id, ForecastPoint.bank_id == bank_id)
+    )
+    return [dict(row) for row in rows.mappings()]
+
+
+def forecast_alert_windows(db: Session, runs: dict[str, str], channel: str,
+                           origin: datetime, horizon: int) -> list[dict]:
+    """Read live alerts for the selected bank runs or evaluate the same rules for a dated view."""
+    if not runs:
+        return []
+    end = to_iso(origin + timedelta(hours=horizon))
+    if origin == parse_iso(settings.as_of):
+        query = select(Alert.bank_id, Alert.channel, Alert.start, Alert.end, Alert.priority, Alert.capacity_pct).where(
+            or_(*[and_(Alert.bank_id == bank_id, Alert.run_id == run_id) for bank_id, run_id in runs.items()]),
+            Alert.status != "remplacee", Alert.start <= end,
+        )
+        if channel != "ALL":
+            query = query.where(Alert.channel == channel)
+        return [dict(row) for row in db.execute(query).mappings()]
+
+    rules = list(db.scalars(select(AlertRule)))
+    banks = db.scalars(select(Bank).where(Bank.bank_id.in_(runs)))
+    return [
+        window for bank in banks
+        for window in build_alerts(_run_points(db, runs[bank.bank_id], bank.bank_id), bank, rules, [])
+        if (channel == "ALL" or window["channel"] == channel) and window["start"] <= end
+    ]
+
+
 # ---------------------------------------------------------------- persistence
 def _next_alert_number(db: Session) -> int:
     last = db.scalar(select(func.max(Alert.alert_id)))
@@ -146,10 +182,7 @@ def generate_for_run(db: Session, run: ForecastRun) -> list[Alert]:
     n = _next_alert_number(db)
     created = []
     for bank in db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)):
-        rows = db.execute(select(ForecastPoint.channel, ForecastPoint.ts, ForecastPoint.lead, ForecastPoint.yhat,
-                                 ForecastPoint.normal, ForecastPoint.hi)
-                          .where(ForecastPoint.run_id == run.run_id, ForecastPoint.bank_id == bank.bank_id))
-        points = [dict(r._mapping) for r in rows]
+        points = _run_points(db, run.run_id, bank.bank_id)
         for a in build_alerts(points, bank, rules, _counting_events(db, bank.bank_id)):
             alert = Alert(alert_id=f"ALR_{n:04d}", run_id=run.run_id, **a)
             n += 1

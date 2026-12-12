@@ -15,6 +15,7 @@ from backend.app.schemas import ForecastOut, RunIn, RunOut, SummaryCard, Summary
 from backend.app.scope import resolve_bank_ids
 from backend.app.security import get_current_user
 from backend.app.services import forecasting as fc
+from backend.app.services.alerts import forecast_alert_windows
 from backend.app.timeutil import to_iso
 from ml.stage6 import MODEL_VERSION, RELEASE_ORIGIN
 
@@ -67,6 +68,7 @@ def get_forecast(
         bank_id=label,
         channel=channel,
         points=fc.read_points(db, runs, channel, horizon, label, origin, scenario=scenario),
+        alert_windows=forecast_alert_windows(db, runs, channel, origin, horizon),
         # forecast with vs without each event, per bank (ml.predict.explain), stored with the run.
         # Pending / proposed events only appear when the scenario is asked for.
         explanations=[x for x in fc.read_explanations(db, runs)
