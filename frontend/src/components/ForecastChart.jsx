@@ -207,7 +207,8 @@ export default function ForecastChart({
         <Tooltip content={<ChartTooltip events={events} daily={daily} comparison={comparison}
                                        forecastLabel={forecastLabel} scenarioLabel={scenarioLabel}
                                        alertDots={!comparison && alertDots} />} />
-        <Legend verticalAlign="bottom" height={28} iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+        <Legend verticalAlign="bottom" height={28} iconSize={10} wrapperStyle={{ fontSize: 12 }}
+                formatter={(text) => <span style={{ color: ink }}>{text}</span>} />
 
         {!comparison && firstForecast && (
           <ReferenceArea x1={firstForecast} x2={last} fill={brand.forecastZone} stroke="none" ifOverflow="hidden"

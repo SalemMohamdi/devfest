@@ -66,12 +66,16 @@ Every account uses the password `DEMO_PASSWORD` (`change-me` by default). The lo
 For the demo: `USR_ADM_00`, `USR_B01_U01` and `USR_B02_U01` (who must never see BNK_01's data). API documentation (Swagger): `/docs` on port 8080 with Docker, or http://localhost:8000/docs.
 
 ## A 5-minute tour
+Click by click with the numbers to expect: [docs/demo_script.md](docs/demo_script.md). Screens: [docs/screenshots/](docs/screenshots/).
+
+![Simulated approval: forecast with and without the event](docs/screenshots/07-validation-preview.png)
+
 1. **`USR_B01_U01` → Tableau de bord.** Forecast for the next 7 days with its 80 % range, the +1 h / +24 h / +7 jours cards, and the estimated effect of calendar events.
 2. **`USR_B01_U01` → Déclarer un événement:** *Billetterie en ligne*, Nov 5 10:00 → 22:00, channel E-commerce, impact *Élevé*, diffusion *Publié immédiatement*. The server forces it to **En attente**: a bank can't change the shared forecast on its own. The forecast doesn't change yet.
 3. **`USR_B02_U01` → Calendrier.** The BNK_01 event is not there (the API answers 404 for it, and 403 for BNK_01's forecast).
-4. **`USR_ADM_00` → Validation.** The card shows the estimated effect if approved. Rejecting needs a comment. Approve it.
+4. **`USR_ADM_00` → Validation.** **Simuler l'approbation** shows the estimated effect (13,964 → 19,265 transactions, +38 %). Rejecting needs a comment. Approve it. The alert thresholds are in **Administration**.
 5. **`USR_B01_U01` → Tableau de bord, then Alertes.** The forecast now rises on Nov 5 with "Effet estimé", and a "Pic de volume attendu" alert suggests what to check. Acknowledge it; the event's history and the audit log record who did what.
-6. **`USR_B01_U01` → Déclarer un événement**, category *Maintenance*, pick a channel, then **"Trouver le créneau le moins risqué"**: the three safest slots of the week.
+6. **`USR_B01_U01` → Déclarer un événement**, category *Maintenance* (channels are optional), then **"Trouver le créneau le moins risqué"**: the three safest slots of the week.
 7. **`USR_B01_U01` → Pics inexpliqués.** Last week's gaps between forecast and reality that no known event covers: declare the cause or dismiss it with a comment.
 
 ## Problem
@@ -223,6 +227,7 @@ It reads the JSON files in `frontend/src/api/mock/`. Filters are ignored and not
 | File | Content |
 |---|---|
 | [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) | The code as it runs, with diagrams |
+| [docs/demo_script.md](docs/demo_script.md) · [docs/slides/](docs/slides/) | Demo script with expected numbers, jury slides (open the HTML in a browser) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Design choices and full API contract |
 | [docs/model_card.md](docs/model_card.md) | Model protocol, metrics, known limits (French) |
 | [DATA_NOTES.md](DATA_NOTES.md) | Data quality and traps |

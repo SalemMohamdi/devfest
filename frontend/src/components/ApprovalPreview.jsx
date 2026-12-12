@@ -45,6 +45,7 @@ export function ApprovalComparison({ event, preview, comparisonLabel }) {
       {(preview.fallback || unchanged) && (
         <Text size="sm" c="dimmed">{preview.fallback ? copy.fallback : copy.unchanged}</Text>
       )}
+      <Text size="xs" c="dimmed">{copy.estimate}</Text>
       <ForecastChart forecast={preview} events={[event]} comparison comparisonLabel={comparisonLabel} height={300} />
     </Stack>
   );

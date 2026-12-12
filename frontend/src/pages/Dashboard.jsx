@@ -36,10 +36,12 @@ function ModelQualityLine({ metrics, hours }) {
   const h = metrics?.horizons?.find((x) => x.horizon === (hours === 24 ? "24h" : "168h"));
   if (!h) return null;
   const Q = fr.ui.quality;
+  // the test period depends on the served model (LightGBM: July-October, CatBoost: October)
+  const period = metrics.split?.test?.map((d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`).join(" au ");
   return (
     <Group gap="md" mt={6} wrap="wrap">
       <Text size="xs" fw={600}>
-        {Q.title(label("horizons", h.horizon))}
+        {Q.title(label("horizons", h.horizon), period)}
       </Text>
       <Text size="xs" className="tf-num">
         {Q.error} {pct0(h.model?.wape)} <Text span c="dimmed">({Q.baseline} {pct0(h.baseline?.wape)})</Text>

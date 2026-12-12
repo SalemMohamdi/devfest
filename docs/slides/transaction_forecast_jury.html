@@ -375,24 +375,24 @@
   <h2>Tester l'effet avant de décider</h2>
   <div class="body" style="align-items: center; gap: 70px">
     <div class="col" style="flex: 1; gap: 14px">
-      <div class="big num">+51,2&nbsp;%</div>
+      <div class="big num">+38&nbsp;%</div>
       <div style="font-size: 30px; font-weight: 750">d'effet estimé</div>
-      <div class="bign num" style="margin-top: 22px">10&#8239;341 <span class="muted" style="font-weight: 600">→</span> <span class="deep">15&#8239;634</span></div>
+      <div class="bign num" style="margin-top: 22px">13&#8239;964 <span class="muted" style="font-weight: 600">→</span> <span class="deep">19&#8239;265</span></div>
       <div style="font-size: 22px; font-weight: 600">transactions prévues</div>
-      <div class="small" style="font-size: 20px; margin-top: 10px">BNK_01 · E-commerce · 6 novembre 2026, 10 h–22 h</div>
+      <div class="small" style="font-size: 20px; margin-top: 10px">BNK_01 · E-commerce · 5 novembre 2026, 10 h–22 h</div>
       <div class="tags" style="margin-top: 14px"><span class="tag red">Effet estimé, pas une certitude</span></div>
     </div>
     <div class="col" style="flex: 1; gap: 8px">
-      <svg viewBox="0 0 560 440" width="100%" role="img" aria-label="Barres : prévision de référence 10 341 transactions, si approuvé 15 634 transactions, sur la fenêtre 10 h–22 h">
+      <svg viewBox="0 0 560 440" width="100%" role="img" aria-label="Barres : prévision actuelle 13 964 transactions, si approuvé 19 265 transactions, sur la fenêtre 10 h–22 h">
         <defs><pattern id="hatch" width="10" height="10" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#e8f0fa"/><line x1="0" y1="0" x2="0" y2="10" stroke="#b9cfea" stroke-width="5"/></pattern></defs>
         <g font-family="inherit">
           <line x1="40" y1="380" x2="540" y2="380" stroke="#1f2328" stroke-width="2"/>
           <text x="30" y="385" text-anchor="end" font-size="15" fill="#5f6670">0</text>
-          <rect x="100" y="181.6" width="150" height="198.4" rx="6" fill="#c8102e"/>
-          <text x="175" y="166" text-anchor="middle" font-size="30" font-weight="800" fill="#910a21">10&#8239;341</text>
+          <rect x="100" y="162.5" width="150" height="217.5" rx="6" fill="#c8102e"/>
+          <text x="175" y="147" text-anchor="middle" font-size="30" font-weight="800" fill="#910a21">13&#8239;964</text>
           <rect x="320" y="80" width="150" height="300" rx="6" fill="url(#hatch)" stroke="#2b6cb0" stroke-width="3" stroke-dasharray="10 7"/>
-          <text x="395" y="64" text-anchor="middle" font-size="30" font-weight="800" fill="#1d4f86">15&#8239;634</text>
-          <text x="175" y="412" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Prévision de référence</text>
+          <text x="395" y="64" text-anchor="middle" font-size="30" font-weight="800" fill="#1d4f86">19&#8239;265</text>
+          <text x="175" y="412" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Prévision actuelle</text>
           <text x="395" y="412" text-anchor="middle" font-size="18" font-weight="700" fill="#1d4f86">Si approuvé</text>
         </g>
       </svg>
@@ -401,9 +401,9 @@
     </div>
   </div>
   <aside class="notes">
-    <p>Dans le rejeu de l'API sur une base neuve, la prévision de référence est restée à 10 341,4 tant que la déclaration était en attente. Le scénario a atteint 15 633,8, et la prévision après approbation a ensuite atteint la même valeur.</p>
-    <p>L'explication recalcule la prévision avec et sans l'événement, sur les heures et canaux concernés. Le facteur historique livré pour la billetterie est ×1,512, sur la base de quatre événements, avec des quartiles historiques d'environ ×1,43 à ×1,76.</p>
-    <p>L'effet peut aussi être négatif : la maintenance planifiée est d'environ ×0,34, sur cinq événements. Ce sont des associations observées sur de petits échantillons, pas des causes. Quand plusieurs déclarations se chevauchent, on garde par heure le facteur applicable le plus fort, sans les multiplier.</p>
+    <p>Chiffres lus à l'écran « Simuler l'approbation » de la page Validation, sur une base neuve. Tant que la déclaration est en attente, la prévision ne bouge pas. Après l'approbation, la prévision servie prend la valeur du scénario.</p>
+    <p>L'effet est la différence entre la prévision avec et sans l'événement, sur ses heures et ses canaux. Sa fourchette est large, de −40 % à +115 % : l'historique contient peu d'événements de ce type. Elle est affichée au tableau de bord, dans « Événements à venir ».</p>
+    <p>L'effet peut aussi être négatif, par exemple pour une maintenance. Ce sont des associations observées, pas des causes.</p>
     <p class="tr">Transition : « Ce résultat dépend de notre capacité à distinguer un vrai signal d'un problème de données. »</p>
   </aside>
 </section>
@@ -458,28 +458,29 @@
     <div style="display: grid; grid-template-columns: 300px 1fr 300px; gap: 34px; align-items: center">
       <div class="card soft" style="padding: 20px 22px">
         <div class="caption" style="text-transform: uppercase; font-weight: 700; letter-spacing: .1em; margin-bottom: 8px">Entrées connues à l'origine</div>
-        <div style="font-size: 20px; font-weight: 700; line-height: 1.5">Historique connu<br>+ calendrier daté<br>+ profil banque/canal</div>
+        <div style="font-size: 20px; font-weight: 700; line-height: 1.5">Historique connu<br>+ calendrier et déclarations approuvées<br>+ profil banque/canal</div>
       </div>
       <div class="col" style="gap: 12px">
-        <div class="flow" style="flex-wrap: nowrap"><span class="arr">→</span><span class="step on" style="flex: 1">LightGBM direct · +1 h</span><span class="tag">retards ≥ 1 h</span></div>
-        <div class="flow" style="flex-wrap: nowrap"><span class="arr">→</span><span class="step on" style="flex: 1">LightGBM direct · +24 h</span><span class="tag">retards ≥ 24 h</span></div>
-        <div class="flow" style="flex-wrap: nowrap"><span class="arr">→</span><span class="step on" style="flex: 1">LightGBM direct · +168 h</span><span class="tag">retards ≥ 168 h</span></div>
+        <div class="flow" style="flex-wrap: nowrap"><span class="arr">→</span><span class="step on" style="flex: 1">CatBoost + LightGBM · +1 h</span><span class="tag">échéance 1</span></div>
+        <div class="flow" style="flex-wrap: nowrap"><span class="arr">→</span><span class="step on" style="flex: 1">CatBoost + LightGBM · +24 h</span><span class="tag">échéances 2–24</span></div>
+        <div class="flow" style="flex-wrap: nowrap"><span class="arr">→</span><span class="step on" style="flex: 1">CatBoost + LightGBM · +168 h</span><span class="tag">échéances 25–168</span></div>
       </div>
       <div class="col" style="gap: 12px">
-        <div class="card" style="border-color: #b9cfea; background: var(--scen-tint); padding: 16px 20px"><div style="font-size: 18px; font-weight: 750; color: #1d4f86">Ajustement des déclarations approuvées</div></div>
+        <div class="card" style="border-color: #b9cfea; background: var(--scen-tint); padding: 16px 20px"><div style="font-size: 18px; font-weight: 750; color: #1d4f86">Calibration de la fourchette par banque et canal</div></div>
         <div style="text-align: center; color: var(--gray); font-size: 24px; font-weight: 800; line-height: 1">↓</div>
         <div class="card" style="border-color: var(--red); background: var(--tint); padding: 16px 20px"><div style="font-size: 18px; font-weight: 800; color: var(--deep)">Prévision et fourchette à 80&nbsp;%</div></div>
       </div>
     </div>
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 8px">
       <div class="card"><h3><span class="lg-base legend" style="display: inline-flex"><i></i></span>Référence saisonnière</h3><p>Même heure la semaine précédente. C'est la prévision à battre.</p></div>
-      <div class="card"><h3><span class="lg-usual legend" style="display: inline-flex"><i></i></span>Niveau habituel</h3><p>Moyenne du même créneau sur quatre semaines. Il sert à normaliser, ce n'est pas une prévision.</p></div>
+      <div class="card"><h3><span class="lg-usual legend" style="display: inline-flex"><i></i></span>Niveau habituel</h3><p>Même créneau sur les quatre dernières semaines. Il sert à repérer les pics, ce n'est pas une prévision.</p></div>
     </div>
   </div>
   <aside class="notes">
-    <p>Trois modèles directs servent l'échéance 1, les échéances 2 à 24, et les échéances 25 à 168. Ils apprennent l'écart, en logarithme, par rapport au niveau saisonnier récent sur quatre semaines, puis reviennent à un volume positif. Le modèle apprend ainsi des relations non linéaires autour d'un niveau qui suit la série, ce qui compte quand les canaux croissent à des vitesses différentes.</p>
-    <p>Entrées : heure et jour, week-end algérien, période de paie, retards historiques, statistiques glissantes décalées, tendances récentes, identité banque/canal, ancienneté du canal, et pour les événements la catégorie, le moment, l'impact et la confiance. L'exposition régionale au calendrier utilise les métadonnées de la banque comme approximation, car les transactions n'ont pas de champ régional.</p>
-    <p>Le protocole de test reconstruit l'état des événements à partir du journal d'audit à chaque origine, et exclut les volumes futurs ainsi que les composantes contemporaines de la cible comme les acceptations et refus. La fourchette utilise les quantiles empiriques 10 % et 90 % des résidus de juin, par moteur, tranche d'horizon et canal, élargie pour les événements estimés. Le moteur choisit LightGBM ou la référence saisonnière horizon par horizon ; l'effet des déclarations est un ajustement séparé, estimé sur l'historique.</p>
+    <p>Le modèle servi dans l'application est un ensemble de l'équipe : CatBoost et LightGBM, en régression quantile, avec un poids de 0,1 et 0,9. Un modèle par horizon : échéance 1, échéances 2 à 24, échéances 25 à 168.</p>
+    <p>Chaque modèle donne la valeur centrale et une fourchette P10–P90. La fourchette est ensuite calibrée par banque et par canal (régression quantile conformalisée), pour contenir environ 80 % des valeurs observées.</p>
+    <p>Entrées : heure et jour, week-end algérien, période de paie, volumes passés, banque et canal, événements du calendrier et déclarations approuvées. Aucune donnée postérieure au moment de la prévision n'est utilisée. Une banque n'utilise que les événements qu'elle a le droit de voir.</p>
+    <p class="qa">Si le modèle ne peut pas répondre, l'application passe à notre LightGBM autonome, puis à la référence saisonnière. Le nom du modèle qui a répondu est affiché sur chaque prévision.</p>
     <p class="tr">Transition : « Voici ce que cette architecture apporte face à la référence hebdomadaire. »</p>
   </aside>
 </section>
@@ -490,37 +491,38 @@
   <h2>Moins d'erreur aux trois horizons</h2>
   <div class="col" style="margin-top: 26px; gap: 18px; flex: 1">
     <div class="pb">
-      <div class="hd">Horizon</div><div class="hd">WAPE · référence → LightGBM</div><div class="hd">MAE, tx/h</div><div class="hd">Couverture 80&nbsp;%</div>
+      <div class="hd">Horizon</div><div class="hd">WAPE · référence → notre modèle</div><div class="hd">MAE, tx/h</div><div class="hd">Couverture 80&nbsp;%</div>
       <div class="hz">+1 h</div>
-      <div class="bars"><div class="b base" style="width: 74.2%"><span>27,81&nbsp;%</span></div><div class="b lgb" style="width: 46.9%"><span>17,60&nbsp;%</span></div></div>
-      <div class="v"><small>262 →</small> <span class="deep">166</span></div><div class="v">83,01&nbsp;%</div>
+      <div class="bars"><div class="b base" style="width: 76.4%"><span>28,6&nbsp;%</span></div><div class="b lgb" style="width: 47.5%"><span>17,8&nbsp;%</span></div></div>
+      <div class="v"><small>257 →</small> <span class="deep">160</span></div><div class="v">80,0&nbsp;%</div>
       <div class="row-sep"></div>
       <div class="hz">+24 h</div>
-      <div class="bars"><div class="b base" style="width: 76.2%"><span>28,59&nbsp;%</span></div><div class="b lgb" style="width: 49.8%"><span>18,68&nbsp;%</span></div></div>
-      <div class="v"><small>273 →</small> <span class="deep">179</span></div><div class="v">81,81&nbsp;%</div>
+      <div class="bars"><div class="b base" style="width: 76.4%"><span>28,6&nbsp;%</span></div><div class="b lgb" style="width: 48.7%"><span>18,3&nbsp;%</span></div></div>
+      <div class="v"><small>257 →</small> <span class="deep">164</span></div><div class="v">80,5&nbsp;%</div>
       <div class="row-sep"></div>
       <div class="hz">+168 h</div>
-      <div class="bars"><div class="b base" style="width: 76.4%"><span>28,66&nbsp;%</span></div><div class="b lgb" style="width: 52.7%"><span>19,75&nbsp;%</span></div></div>
-      <div class="v"><small>271 →</small> <span class="deep">186</span></div><div class="v">81,87&nbsp;%</div>
+      <div class="bars"><div class="b base" style="width: 76.1%"><span>28,5&nbsp;%</span></div><div class="b lgb" style="width: 49.4%"><span>18,5&nbsp;%</span></div></div>
+      <div class="v"><small>256 →</small> <span class="deep">166</span></div><div class="v">81,4&nbsp;%</div>
     </div>
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 30px">
-      <div class="legend"><span class="lg-base"><i></i>Référence saisonnière</span><span class="lg-fc"><i></i>LightGBM</span><span class="small">WAPE : plus bas = meilleur · échelle 0–37,5&nbsp;%</span></div>
+      <div class="legend"><span class="lg-base"><i></i>Référence saisonnière</span><span class="lg-fc"><i></i>Ensemble CatBoost + LightGBM</span><span class="small">WAPE : plus bas = meilleur · échelle 0–37,5&nbsp;%</span></div>
     </div>
-    <div class="chrono"><div>Entraînement jusqu'en avril</div><div>Réglage en mai</div><div>Calibration en juin</div><div class="test">Rejeu de juillet à octobre</div></div>
-    <div class="caption">Rejeu rétrospectif · juil.–oct. 2026 · 164 origines · données synthétiques</div>
+    <div class="chrono"><div>Entraînement jusqu'au 30 septembre</div><div class="test">Test sur octobre 2026</div></div>
+    <div class="caption">Octobre 2026, jamais vu à l'entraînement · 17&#8239;915 heures mesurées par horizon · données synthétiques</div>
   </div>
   <aside class="notes">
-    <p>Le WAPE, c'est l'erreur absolue totale divisée par le volume observé total. Il supporte les heures à zéro sans diviser par chaque observation.</p>
-    <p>Les deux moteurs sont notés à l'échéance terminale, sur les mêmes cibles observées : 4 090, 4 085 et 4 075 points. Les deux reçoivent le même ajustement historique des déclarations. LightGBM a un WAPE plus bas aux trois horizons et a été retenu.</p>
-    <p>Honnêteté : la période juillet–octobre a été consultée pendant les itérations et la sélection. Ces scores décrivent les modèles de rejeu ; les modèles livrés ont été réentraînés jusqu'au 31 octobre et n'ont pas de score indépendant dans le dépôt. Novembre est réservé au jury. Sur les heures corrigées par un événement déclaré, la couverture observée était plus basse, environ 64 à 74 %.</p>
+    <p>Le WAPE, c'est l'erreur absolue totale divisée par le volume observé total. Il supporte les heures à zéro sans diviser par chaque observation. Ce sont les chiffres de la page « Qualité du modèle » de l'application.</p>
+    <p>Sur octobre, l'erreur baisse d'environ un tiers par rapport à la référence « même heure la semaine précédente », aux trois horizons. La fourchette à 80 % contient bien environ 80 % des valeurs.</p>
+    <p class="qa">Deuxième mesure, sur une période plus longue : notre LightGBM autonome, testé de juillet à octobre, passe de 27,8 à 17,6 %, de 28,6 à 18,7 % et de 28,7 à 19,7 %. La période est différente : ne pas comparer directement les deux modèles.</p>
+    <p>Honnêteté : les modèles livrés ont ensuite été réentraînés jusqu'au 31 octobre. Novembre est réservé au jury.</p>
     <p class="tr">Transition : « Une meilleure prévision du volume ne suffit pas à elle seule pour repérer les pics. »</p>
   </aside>
 </section>
 
 <!-- ============================ 9 ============================ -->
-<section class="slide" data-title="Des alertes réglées pour repérer davantage de pics" data-synth="1" data-time="0:35">
+<section class="slide" data-title="Repérer les pics : le point le plus difficile" data-synth="1" data-time="0:35">
   <div class="kicker">Alertes</div>
-  <h2>Des alertes réglées pour repérer davantage de pics</h2>
+  <h2>Repérer les pics : le point le plus difficile</h2>
   <div class="body" style="gap: 46px; margin-top: 26px">
     <div class="col" style="flex: 1.75; gap: 8px">
       <div class="dp">
@@ -536,8 +538,8 @@
         <div class="cell"><div class="track"><div class="seg" style="left: 55.3%; width: 30.8%"></div><div class="dot after" style="left: 55.3%"><b>38,7&nbsp;%</b></div><div class="dot before" style="left: 86.1%"><b>60,3&nbsp;%</b></div></div></div>
         <div></div><div></div><div class="axis"><span>0&nbsp;%</span><span>35&nbsp;%</span><span>70&nbsp;%</span></div><div class="axis"><span>0&nbsp;%</span><span>35&nbsp;%</span><span>70&nbsp;%</span></div>
       </div>
-      <div class="legend" style="margin-top: 6px"><span><i style="width: 16px; height: 16px; border-radius: 50%; border: 4px solid var(--gray); background: #fff"></i>Avant (seuil +30&nbsp;%)</span><span><i style="width: 16px; height: 16px; border-radius: 50%; background: var(--red)"></i>Après calibration (juin)</span><span class="small">Rejeu juil.–oct. 2026 · scores par heure</span></div>
-      <div class="tags" style="margin-top: 10px"><span class="tag red">Plus de pics repérés, davantage de vérifications</span></div>
+      <div class="legend" style="margin-top: 6px"><span><i style="width: 16px; height: 16px; border-radius: 50%; border: 4px solid var(--gray); background: #fff"></i>Avant (seuil +30&nbsp;%)</span><span><i style="width: 16px; height: 16px; border-radius: 50%; background: var(--red)"></i>Après calibration (juin)</span><span class="small">Moteur LightGBM · rejeu juil.–oct. 2026</span></div>
+      <div class="tags" style="margin-top: 10px"><span class="tag red">Modèle servi, seuil simple : 8 à 12&nbsp;% des pics repérés</span><span class="tag">Prochaine étape : le même calibrage</span></div>
     </div>
     <div class="col" style="flex: 1; gap: 16px">
       <div class="card" style="border-left: 6px solid var(--red); padding: 18px 22px">
@@ -561,6 +563,8 @@
     </div>
   </div>
   <aside class="notes">
+    <p><b>À dire honnêtement.</b> Le graphique mesure notre moteur LightGBM : un seuil d'annonce calibré en juin repère nettement plus de pics, en échange de plus de vérifications. Le modèle servi en direct, l'ensemble CatBoost, utilise pour l'instant le seuil simple de +30 %, réglable dans Administration. Mesuré sur octobre avec un seuil de +35 %, il repère 11,6 %, 7,8 % et 8,1 % des pics selon l'horizon, et environ une annonce sur deux est juste (53 %, 51 %, 57 %). Lui appliquer le même calibrage est la prochaine étape.</p>
+    <p>Pourquoi c'est difficile : une partie des pics du jeu de données est étiquetée « inexpliquée », sans événement connu. C'est la raison d'être des déclarations bancaires et de la page « Pics inexpliqués », où la banque indique après coup la cause d'un écart.</p>
     <p>Dans ce banc d'essai, un vrai pic, c'est au moins +30 % par rapport au niveau habituel et au moins 100 tx/h. Le calibrage de juin a choisi le seuil d'annonce par F1, avec une précision d'au moins 40 % en juin et un seuil minimal de +10 %. En test, la précision peut passer sous la cible du calibrage. Le plancher produit de +10 % a été fixé après examen de l'historique.</p>
     <p>F1 : 27,9 % → 44,6 %, 23,4 % → 41,4 % et 14,9 % → 38,4 %. Ce sont des scores par heure sur les tranches indiquées.</p>
     <p class="qa">Si le jury demande la comparaison avec la référence (résultats séparés, à l'échéance terminale, règle d'origine +30 %) : rappel référence → LightGBM 13,9 % → 19,0 %, 11,9 % → 15,1 %, 15,4 % → 8,7 %. Fausses alertes parmi les pics annoncés : 81,3 % → 47,3 %, 83,4 % → 38,5 %, 77,8 % → 35,3 %. Ne pas mélanger avec les scores calibrés ni avec le nombre de cartes d'alerte.</p>
@@ -577,7 +581,7 @@
     <div class="arch">
       <div class="blk"><h3>CSV synthétiques</h3><p>Pack de données du challenge, lu sans modification</p></div>
       <div class="blk"><h3>SQLite</h3><p>Base locale amorcée par script</p></div>
-      <div class="blk core"><h3>FastAPI + moteur LightGBM</h3><p>API authentifiée, prévisions, règles, audit</p></div>
+      <div class="blk core"><h3>FastAPI + moteur de prévision</h3><p>CatBoost + LightGBM, règles, accès, audit</p></div>
       <div class="blk"><h3>Interface React</h3><p>Mantine · Recharts · FullCalendar</p></div>
     </div>
     <div class="card soft" style="padding: 20px 26px">
@@ -586,13 +590,13 @@
     </div>
     <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap">
       <span class="tag red">Modèles versionnés</span><span class="tag red">Rejeu historique</span><span class="tag red">Repli saisonnier</span>
-      <span class="small" style="margin-left: auto">Build frontend réussi · 254 tests automatisés réussis sur une base SQLite neuve</span>
+      <span class="small" style="margin-left: auto">Une commande : docker compose up · 312 tests automatisés réussis</span>
     </div>
   </div>
   <aside class="notes">
     <p>Des scripts d'amorçage chargent les données dans SQLite. SQLAlchemy gère le schéma et l'accès aux données. FastAPI et Pydantic exposent des points d'accès JSON authentifiés : historique, événements, prévisions, alertes, administration, audit et métriques du modèle.</p>
-    <p>Python, pandas et LightGBM calculent les prévisions dans le processus de l'API. Chaque calcul enregistre l'identité du modèle, les points et les explications d'événements. Les artefacts versionnés permettent un démarrage local sans réentraînement. Le backend distingue les modèles finaux et les modèles de rejeu entraînés jusqu'au 30 avril, vérifie les empreintes des fichiers, et peut revenir à la référence saisonnière.</p>
-    <p>React et Vite portent l'interface, avec Mantine pour les composants, Recharts pour les graphiques et FullCalendar pour le calendrier. Le prototype crée les tables via l'ORM sur une base locale amorcée. Le build frontend passe et 254 tests automatisés passent sur une base SQLite neuve et isolée.</p>
+    <p>Python, CatBoost et LightGBM calculent les prévisions dans le processus de l'API. Chaque calcul enregistre l'identité du modèle, les points et les explications d'événements. Les artefacts versionnés permettent un démarrage local sans réentraînement. Le rejeu d'octobre utilise des modèles entraînés jusqu'au 30 septembre, donc sans avoir vu la période rejouée. En cas de problème, l'application revient au LightGBM autonome puis à la référence saisonnière.</p>
+    <p>React et Vite portent l'interface, avec Mantine pour les composants, Recharts pour les graphiques et FullCalendar pour le calendrier. Le prototype crée les tables via l'ORM sur une base locale amorcée. Le jury lance tout avec une seule commande, docker compose up. 312 tests automatisés passent, sur une base SQLite neuve et isolée.</p>
     <p class="tr">Transition : « La même API détermine aussi le périmètre de chaque utilisateur. »</p>
   </aside>
 </section>
@@ -634,59 +638,60 @@
     <p>Les mots de passe sont hachés avec bcrypt et les sessions utilisent des jetons JWT signés. Le serveur recharge le compte actif et applique le rôle et le périmètre de banque à chaque requête : rien ne repose sur le masquage côté interface.</p>
     <p>Les tests l'ont confirmé : BNK_02 reçoit 403 en demandant la prévision de BNK_01, et 404 en ouvrant la déclaration en attente de BNK_01. Après une approbation partagée, BNK_02 voit l'événement dans le calendrier, mais sa prévision reste identique. Un événement réellement privé de BNK_02 reste inaccessible à BNK_01.</p>
     <p>Le journal d'audit est en ajout seulement via l'API : acteurs, horodatages, changements, décisions et prises en compte d'alertes. L'administration centrale gère l'activation des comptes, les catégories, les règles de validation et les seuils d'alerte.</p>
-    <p class="tr">Transition : « En parallèle de ce parcours intégré, l'équipe a exploré une autre approche pour l'IA et les prévisions probabilistes. »</p>
+    <p class="tr">Transition : « Reste l'assistant : il aide à lire la prévision, sans jamais décider. »</p>
   </aside>
 </section>
 
 <!-- ============================ 12 ============================ -->
-<section class="slide" data-title="Gemini et prévision probabiliste en prototype séparé" data-time="0:20">
+<section class="slide" data-title="Gemini comprend, les données répondent, l'humain décide" data-time="0:20">
   <div class="kicker">IA et technologies Google</div>
-  <h2>Gemini et prévision probabiliste en prototype séparé</h2>
+  <h2>Gemini comprend, les données répondent, l'humain décide</h2>
   <div class="col" style="margin-top: 20px; gap: 30px; flex: 1; justify-content: center">
     <div class="proto">
-      <span class="ptitle">Prototype séparé · branche d'intégration · Streamlit / PostgreSQL</span>
-      <div class="lane"><div class="n">Texte libre</div><div class="a">→</div><div class="box">Gemini → brouillon structuré</div><div class="a">→</div><div class="box gate">Relecture et validation humaines</div></div>
-      <div class="lane"><div class="n">Questions métier</div><div class="a">→</div><div class="box">Gemini choisit un rapport prédéfini</div><div class="a">→</div><div class="box">Données lues en lecture seule</div></div>
-      <div class="lane"><div class="n">Prévision probabiliste</div><div class="a">→</div><div class="box">CatBoost + LightGBM</div><div class="a">→</div><div class="box">Quantiles calibrés et rejeu d'anomalies</div></div>
+      <span class="ptitle">Assistant intégré à l'application · ouvert depuis chaque page</span>
+      <div class="lane"><div class="n">« Quel est le prochain pic ? »</div><div class="a">→</div><div class="box">Gemini comprend la question</div><div class="a">→</div><div class="box">L'API répond avec les données de la banque, sources citées</div></div>
+      <div class="lane"><div class="n">« Maintenance des GAB le 4 novembre »</div><div class="a">→</div><div class="box">Gemini prépare un brouillon</div><div class="a">→</div><div class="box gate">Une personne relit et envoie</div></div>
+      <div class="lane"><div class="n">« Et si on décalait l'événement ? »</div><div class="a">→</div><div class="box">Le moteur de prévision compare</div><div class="a">→</div><div class="box gate">Rien n'est enregistré</div></div>
     </div>
-    <div class="tags"><span class="tag scen">Gemini vérifié avec des réponses simulées</span><span class="tag scen">PostgreSQL vérifié localement</span><span class="tag">La démo en direct reste sur l'application principale</span></div>
+    <div class="tags"><span class="tag scen">Les chiffres viennent de la plateforme, pas de Gemini</span><span class="tag scen">Même isolation entre banques</span><span class="tag">L'application fonctionne aussi sans assistant</span></div>
   </div>
   <aside class="notes">
-    <p>La branche non fusionnée utilise Gemini via le SDK google-genai de Google, avec Gemini 2.5 Flash par défaut. Dans le prototype Streamlit, un texte en français, en anglais ou en darija remplit un brouillon validé par un schéma. Pour les questions sur les pics, les alertes ou la qualité du modèle, Gemini choisit un rapport prédéfini, et c'est le code de l'application qui lit les données du périmètre, en lecture seule. Ce sont les utilisateurs qui soumettent et approuvent.</p>
-    <p>Les notebooks vérifient les réponses simulées et les contrôles d'accès ; Gemini en direct demande des identifiants. La branche utilise un sélecteur d'identité synthétique et la sécurité au niveau des lignes de PostgreSQL, en mode forcé. L'exécution documentée était sur PostgreSQL local ; Neon est prévu par configuration.</p>
-    <p>La même branche implémente un ensemble pondéré CatBoost MultiQuantile + LightGBM quantile, une régression quantile conformalisée, et l'attribution TreeSHAP. Elle a aussi un rejeu des écarts observés et un calcul de novembre de 54 000 estimations (c'est un nombre de prédictions, pas une précision). Son backtest glissant d'octobre, sur 17 915 heures banque-canal observées par horizon, mesure un WAPE de 17,82 %, 18,26 % et 18,51 %, avec une couverture P10–P90 de 80,04 %, 80,64 % et 81,32 %. Protocole différent de la diapo 8 : ne pas comparer directement.</p>
-    <p class="qa">Si on demande les outils d'IA : le README de cette branche déclare OpenAI Codex comme aide au développement. Gemini, lui, est une fonctionnalité du produit. Ce sont deux usages distincts.</p>
-    <p class="tr">Transition : « Revenons à l'application intégrée pour suivre une déclaration de bout en bout. »</p>
+    <p>Gemini reçoit la question et en extrait l'intention ou un brouillon structuré. C'est ensuite notre serveur qui applique le périmètre de la banque, lit la prévision, les alertes et les événements enregistrés, puis rédige la réponse avec ses sources. Gemini n'invente donc aucun chiffre de prévision.</p>
+    <p>L'assistant n'a aucun accès en écriture. Un brouillon s'ouvre dans le formulaire de déclaration : c'est la personne qui le complète et l'envoie, et il suit ensuite le circuit de validation normal.</p>
+    <p class="qa">Modèle par défaut : gemini-3.5-flash-lite. Groq est une alternative configurable. Sans clé ou sans connexion, tout le reste de l'application fonctionne.</p>
+    <p class="qa">Outils d'IA utilisés pour développer : voir la section « AI tools disclosure » du README. C'est un usage distinct de Gemini, qui est une fonctionnalité du produit.</p>
+    <p class="tr">Transition : « Passons à l'application pour suivre une déclaration de bout en bout. »</p>
   </aside>
 </section>
 
 <!-- ============================ 13 ============================ -->
-<section class="slide" data-title="Démo · Une billetterie, une alerte, une décision" data-time="2:30">
-  <div class="kicker">Démonstration en direct · ~2 min 30</div>
+<section class="slide" data-title="Démo · Une billetterie, une alerte, une décision" data-time="3:00">
+  <div class="kicker">Démonstration en direct · ~3 min</div>
   <h2>Une billetterie, une alerte, une décision</h2>
   <div class="col" style="margin-top: 10px; gap: 70px; flex: 1; justify-content: center">
     <div class="strip">
       <div data-n="1">Déclarer<small>Utilisateur BNK_01</small></div>
-      <div data-n="2">Simuler<small>« Si approuvé »</small></div>
+      <div data-n="2">Simuler<small>Administrateur central</small></div>
       <div data-n="3">Valider<small>Administrateur central</small></div>
       <div data-n="4">Prévoir<small>Nouveau calcul BNK_01</small></div>
       <div data-n="5">Prendre en compte<small>Alerte et audit</small></div>
     </div>
     <div style="display: flex; gap: 26px; justify-content: center">
-      <div class="card soft" style="text-align: center; flex: 1"><h3>BNK_01 · Billetterie en ligne · E-commerce</h3><p>6 novembre 2026, 10 h–22 h</p></div>
-      <div class="card" style="text-align: center; flex: 1; border-color: var(--red); background: var(--tint)"><h3 class="deep">+51,2&nbsp;% estimé · 1 alerte liée à l'événement</h3><p>Effet estimé, pas une certitude</p></div>
+      <div class="card soft" style="text-align: center; flex: 1"><h3>BNK_01 · Billetterie en ligne · E-commerce</h3><p>5 novembre 2026, 10 h–22 h</p></div>
+      <div class="card" style="text-align: center; flex: 1; border-color: var(--red); background: var(--tint)"><h3 class="deep">+38&nbsp;% estimé · 1 alerte liée à l'événement</h3><p>Effet estimé, pas une certitude</p></div>
     </div>
   </div>
   <aside class="notes">
+    <p>Le détail (clics, phrases, plan B) est dans <b>docs/demo_script.md</b>.</p>
     <ol>
-      <li><b>Préparation.</b> Base amorcée, vraie API, LightGBM. Horloge de démo : 31 octobre 2026, 23 h, heure d'Alger. Ouvrir à l'avance quatre sessions : utilisateur BNK_01, utilisateur BNK_02, administrateur central SATIM, administrateur BNK_01.</li>
-      <li><b>Utilisateur BNK_01.</b> Tableau de bord sur E-commerce. Dans « Déclarer un événement », soumettre « Billetterie en ligne » le 6 novembre, 10 h–22 h, impact Élevé, en demandant « Publié immédiatement ». Montrer la réponse du serveur : « En attente de validation » et « Soumis à validation ».</li>
-      <li>Retour au tableau de bord : cliquer « Générer la prévision », puis activer « Si approuvé ». La référence reste vers 10 341 ; le scénario monte vers 15 634 transactions sur la fenêtre.</li>
-      <li><b>Utilisateur BNK_02.</b> Montrer la vue séparée. Montrer ou décrire le 403 sur la prévision de BNK_01 et le 404 sur l'événement en attente. Ne jamais montrer de jeton de session.</li>
-      <li><b>Administrateur central.</b> Ouvrir Validation, regarder l'effet estimé, approuver. Revenir en utilisateur BNK_01 : prévision mise à jour et « Effet estimé des événements ». Ouvrir Alertes, choisir l'alerte E-commerce liée, « Prendre en compte » avec un court commentaire. Le rejeu sur base neuve a produit une alerte E-commerce liée, de 10 h à 22 h, priorité basse. Le +51,2 % est l'effet modélisé de l'événement ; la priorité de l'alerte suit d'autres règles (volume par rapport au niveau habituel, délai, capacité nominale le cas échéant).</li>
-      <li><b>Administrateur BNK_01.</b> Montrer l'historique de l'événement et l'audit de son périmètre. Finir dans Qualité du modèle avec l'origine de rejeu du 24 octobre 2026, 23 h : volume observé face aux sept jours de prévisions historiques. Le rejeu prouve la qualité sur octobre ; la billetterie de novembre montre le parcours d'événement.</li>
+      <li><b>Utilisateur BNK_01.</b> Tableau de bord, puis « Déclarer un événement » : « Billetterie en ligne : finale », 5 novembre 10 h–22 h, E-commerce, impact Élevé, « Publié immédiatement ». Le serveur répond « En attente de validation » : la prévision ne change pas.</li>
+      <li><b>Utilisateur BNK_02.</b> Calendrier : l'événement de BNK_01 n'apparaît pas.</li>
+      <li><b>Administrateur central.</b> Validation, « Simuler l'approbation » : 13 964 → 19 265, soit +38 %. Puis « Approuver » avec un commentaire. Montrer les seuils réglables dans Administration.</li>
+      <li><b>Utilisateur BNK_01.</b> Tableau de bord, canal E-commerce : la prévision monte le 5 novembre. Alertes : « Pic de volume attendu », +41 % vs habituel, priorité moyenne. « Prendre en compte » avec un commentaire.</li>
+      <li><b>Administrateur BNK_01.</b> Audit : création, approbation, prise en compte. Finir dans Qualité du modèle avec le rejeu : prévision du 24 octobre face au volume observé.</li>
     </ol>
-    <p class="qa">Plan B si l'application ne répond pas : dérouler les cinq étapes avec cette diapo, les barres vérifiées de la diapo 5 et les réponses 403/404 de la diapo 11.</p>
+    <p class="qa">+38 % est l'effet estimé de l'événement. +41 % est l'écart du pic par rapport au niveau habituel. Ce sont deux mesures différentes.</p>
+    <p class="qa">Plan B si l'application ne répond pas : lancer la vidéo de secours, ou dérouler les cinq étapes avec les captures de docs/screenshots.</p>
     <p class="tr">Transition : « On vient de voir le parcours complet, du signal bancaire jusqu'à la vérification consignée. »</p>
   </aside>
 </section>
@@ -717,7 +722,7 @@
   </div>
   <aside class="notes">
     <p>SATIM peut coordonner avec une vue consolidée. Une banque peut préparer ses équipes, sa surveillance et ses vérifications de capacité, canal par canal.</p>
-    <p>Un pilote pourrait mesurer le délai d'anticipation, les pics manqués, la charge d'alertes et le suivi des décisions. Pour un déploiement plus large : une base relationnelle gérée, des calculs de prévision en tâche de fond, une ingestion planifiée, et une surveillance de la dérive et des fourchettes. Le déploiement sur Google Cloud et l'intégration du flux Gemini prototypé à part sont des étapes futures.</p>
+    <p>Un pilote pourrait mesurer le délai d'anticipation, les pics manqués, la charge d'alertes et le suivi des décisions. Pour un déploiement plus large : une base relationnelle gérée, des calculs de prévision en tâche de fond, une ingestion planifiée, et une surveillance de la dérive et des fourchettes. Première amélioration prévue : calibrer le seuil d'alerte du modèle servi, pour repérer plus de pics.</p>
     <p>Conclure : « Sur le prochain pic de paiement, nos équipes savent plus tôt quoi vérifier, où, et pourquoi. »</p>
     <p class="tr">Fin : finir sur cette phrase, puis passer aux questions du jury.</p>
   </aside>
@@ -733,10 +738,10 @@
       <tr><td>Qualité des prévisions</td><td>20&nbsp;%</td><td>6–9</td><td>Comparaison à la référence sur les mêmes cibles, chronologie, couverture, compromis des pics</td></tr>
       <tr><td>Gestion des événements</td><td>15&nbsp;%</td><td>4–5, 13</td><td>Statuts, visibilité, scénario « Si approuvé », recalcul après approbation</td></tr>
       <tr><td>Utilité du tableau de bord</td><td>15&nbsp;%</td><td>3, 9, 13</td><td>Vues par périmètre, séries, calendrier, vérifications suggérées, rejeu observé</td></tr>
-      <tr><td>Innovation et explicabilité</td><td>15&nbsp;%</td><td>5, 7, 9, 12</td><td>Effets estimés, exposition régionale approchée, incertitude, détection calibrée, TreeSHAP (prototype séparé)</td></tr>
-      <tr><td>Faisabilité, démo et pitch</td><td>15&nbsp;%</td><td>10, 13, 14</td><td>Démo reproductible, modèles versionnés, repli, build, tests, piste de pilote</td></tr>
+      <tr><td>Innovation et explicabilité</td><td>15&nbsp;%</td><td>5, 7, 9, 12</td><td>Effets estimés, exposition régionale approchée, incertitude, créneau le moins risqué, pics inexpliqués</td></tr>
+      <tr><td>Faisabilité, démo et pitch</td><td>15&nbsp;%</td><td>10, 13, 14</td><td>Docker en une commande, modèles versionnés, repli, tests, piste de pilote</td></tr>
       <tr><td>Sécurité et accès</td><td>10&nbsp;%</td><td>4, 11, 13</td><td>Trois rôles, isolation à deux banques, réponses serveur, décisions auditées</td></tr>
-      <tr><td>IA et technologies Google</td><td>10&nbsp;%</td><td>12</td><td>Gemini implémenté sur la branche séparée, vérifié par réponses simulées, contrôle humain</td></tr>
+      <tr><td>IA et technologies Google</td><td>10&nbsp;%</td><td>12</td><td>Gemini intégré à l'application, réponses sourcées, brouillons relus par une personne</td></tr>
     </tbody>
   </table>
   <aside class="notes">
@@ -749,14 +754,14 @@
   <div class="kicker">Annexe B · pour les questions</div>
   <h2>Détails techniques à garder sous la main</h2>
   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 26px">
-    <div class="card"><h3>Développement du modèle</h3><p>Variantes comparées : LightGBM normalisé L1/L2, régularisation, tendance, Poisson sur volume brut, Optuna, pertes asymétriques, Huber, Tweedie, pondération des pics, quantiles hauts, ablation du calendrier. Modèles finaux : ×1,25 (+1 h), ×1,5 (+24 h) de poids de sous-prévision, L1 (+168 h) ; 380&#8239;248 lignes par horizon.</p></div>
+    <div class="card"><h3>Développement du LightGBM autonome</h3><p>Variantes comparées : LightGBM normalisé L1/L2, régularisation, tendance, Poisson sur volume brut, Optuna, pertes asymétriques, Huber, Tweedie, pondération des pics, quantiles hauts, ablation du calendrier. Modèles finaux : ×1,25 (+1 h), ×1,5 (+24 h) de poids de sous-prévision, L1 (+168 h) ; 380&#8239;248 lignes par horizon.</p></div>
     <div class="card"><h3>Apport du calendrier (mai, L1 fixe)</h3><p>WAPE 20,50 → 19,28&nbsp;% · 26,96 → 22,84&nbsp;% · 30,99 → 29,52&nbsp;% selon l'horizon. Poisson brut à +1 h : 18,71&nbsp;% contre 18,98&nbsp;% pour la recette normalisée dans cette comparaison.</p></div>
     <div class="card"><h3>Explicabilité et limites</h3><p>Importance globale par gain sur la page qualité ; effet d'un événement = comparaison avec et sans. Les retards récents pèsent à court terme ; l'identité banque/canal, la semaine de l'année et les événements pèsent à long terme. Capacité exprimée en part de la capacité nominale synthétique.</p></div>
-    <div class="card"><h3>Branche séparée · autre protocole</h3><p>Rejeu d'octobre à historique figé : WAPE 22,46 · 19,77 · 19,23&nbsp;% contre 28,72&nbsp;% pour la référence hebdomadaire figée ; glissant : 17,82 · 18,26 · 18,51&nbsp;%. Son banc d'anomalies observées a une autre classe positive : ne pas comparer.</p></div>
+    <div class="card"><h3>Les deux moteurs</h3><p>Ensemble CatBoost (servi) : WAPE 17,8 · 18,3 · 18,5&nbsp;%, octobre 2026. LightGBM autonome (repli, et rejeu avant le 30 septembre) : 17,6 · 18,7 · 19,7&nbsp;%, juillet–octobre 2026. Les périodes de test diffèrent : ne pas comparer directement.</p></div>
   </div>
   <aside class="notes">
-    <p>Statut pour les questions : prévision, scénario, calendrier, approbations, alertes, isolation, audit, rejeu qualité et mur d'exploitation sont sur la branche principale. Gemini, l'ensemble probabiliste, la sécurité au niveau des lignes PostgreSQL et le flux d'écarts observés sont sur le prototype séparé ; restent à faire : authentification de production pour Streamlit, vérification Gemini en direct, intégration dans la branche principale et hébergement.</p>
-    <p class="qa">Sources : ml/artifacts/metrics.json, peak_thresholds.json, quantiles.json, uplift.json (section release) ; data/raw/data_dictionary.md, scripts EDA, clean_report.json, docs/model_card.md ; rejeu API sur base neuve et docs/bugs.md ; branche d256900 : reports/observed_anomaly/forecast_metrics.csv, APPROACH.md, notebooks 3–7.</p>
+    <p>Statut pour les questions : tout ce qui est présenté fonctionne dans l'application livrée. Restent à faire pour un pilote : calibrer le seuil d'alerte du modèle servi, une base gérée, une ingestion planifiée et un hébergement.</p>
+    <p class="qa">Sources : ml_catboost/artifacts/metrics.json (modèle servi), ml/artifacts/metrics.json et peak_thresholds.json (LightGBM), docs/model_card.md, scripts EDA, parcours de démonstration rejoué sur une base neuve.</p>
   </aside>
 </section>
 
@@ -797,7 +802,7 @@
     const k = Math.min(r.width / 1600, r.height / 900) * 0.98;
     deck.style.transform = `translate(-50%, -50%) scale(${k})`;
   }
-  const key = i => `tf-jury-notes-${i}`;
+  const key = i => `tf-jury-notes-v2-${i}`;
   // localStorage can be blocked (sandboxed or data: pages): never let that break the notes
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },

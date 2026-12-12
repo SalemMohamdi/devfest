@@ -44,7 +44,7 @@
 - [x] DO-6 [P1] `docs/security_checklist.md` (10 checks)
 
 **🎤 Team demo session 1 (18:45, all)**
-- [ ] TM-1 Demo story + exact demo event + `docs/demo_script.md` v1
+- [x] TM-1 Demo story + exact demo event + `docs/demo_script.md` v1
 
 **🏁 End of Day 1 check**
 - [ ] Login works for central admin, BNK_01 user, BNK_02 user
@@ -126,5 +126,5 @@
 - [ ] README: **AI tools disclosure** (all tools + models used)
 - [ ] Docs: architecture, data, modeling choices, conditions of use, evaluation protocol, known limits
 - [ ] No personal data / PAN / individual transactions in the repo
-- [ ] `docs/demo_script.md` final
+- [x] `docs/demo_script.md` final
 - [ ] Tag **`final`** pushed before the deadline, visible on GitHub

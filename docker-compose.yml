@@ -14,7 +14,7 @@ services:
       FORECAST_MODEL: ${FORECAST_MODEL:-catboost}
       AS_OF: ${AS_OF:-2026-10-31T23:00:00+01:00}
       # Optional AI assistant: one key is enough (see README, "Enable the assistant")
-      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-groq}
+      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-gemini}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-AQ.Ab8RN6IRmOYytrYQ_w9HD1zmvWnSZOp4XA3n4JpS47LtgQ8jyg}

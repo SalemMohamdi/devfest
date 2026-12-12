@@ -65,7 +65,7 @@ export default function UpcomingEvents({ events, categories = [], explanations =
                 </Badge>
                 {e.impact && (
                   <Badge size="xs" variant="outline" color={colors.impact[e.impact] ?? "gray"}>
-                    {fr.eventForm.impact} : {label("impact", e.impact)}
+                    {fr.eventForm.fields.impact} : {label("impact", e.impact)}
                   </Badge>
                 )}
                 {peak && (
@@ -74,6 +74,13 @@ export default function UpcomingEvents({ events, categories = [], explanations =
                   </Badge>
                 )}
               </Group>
+              {fx && (
+                <Text size="xs" c="dimmed">
+                  {fx.effect_lo_pct == null
+                    ? fr.forecast.estimateNote
+                    : `${fr.forecast.effect(...[fx.effect_pct, fx.effect_lo_pct, fx.effect_hi_pct].map(Math.round))}. ${fr.forecast.estimateNote}`}
+                </Text>
+              )}
               {NOT_COUNTED.has(e.status) && (
                 <Text size="xs" c="dimmed" fs="italic">
                   {fr.ui.events.notCounted}

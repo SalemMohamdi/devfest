@@ -10,6 +10,7 @@ import FilterBar, { FilterSelect, FilterText, countActive } from "../components/
 import Icon from "../components/Icon.jsx";
 import ListPagination from "../components/ListPagination.jsx";
 import PageHeader from "../components/PageHeader.jsx";
+import { modelName } from "../utils/ops.js";
 
 const PAGE_SIZE = 25;
 const ACTION_COLOR = { CREATE: "blue", APPROVE: "green", REJECT: "red", CONFIRM_LUNAR: "teal", ACK: "grape", FORECAST_RUN: "gray" };
@@ -19,7 +20,19 @@ const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 function pretty(value) {
   if (value == null || value === "") return fr.common.none;
   if (ISO_RE.test(value)) return fmtDateTime(value);
-  return fr.eventStatus[value] ?? fr.impact[value] ?? fr.visibility[value] ?? value;
+  return fr.eventStatus[value] ?? fr.impact[value] ?? fr.visibility[value] ?? fr.alert.status[value]
+    ?? fr.deviations.status[value] ?? fr.roles[value] ?? value;
+}
+
+/** Forecast runs store a technical line ("auto (DEC_0051 : APPROVE) as_of=... banks=... model=... alerts=2"): show it in plain French. */
+function runComment(text) {
+  const get = (key) => text.match(new RegExp(`${key}=(\\S+)`))?.[1];
+  if (!get("as_of")) return text;
+  const cause = text.match(/^auto \((.*)\) as_of=/)?.[1];
+  return fr.audit.run({
+    cause: cause?.replace(/ : ([A-Z_]+)$/, (_, action) => ` : ${(fr.audit.actions[action] ?? action).toLowerCase()}`),
+    asOf: fmtDateTime(get("as_of")), banks: get("banks")?.replaceAll(",", ", "), model: modelName(get("model")), alerts: Number(get("alerts") ?? 0),
+  });
 }
 
 const EMPTY = { entity_id: "", actor: "", action: null, start: "", end: "" };
@@ -115,11 +128,11 @@ export default function AuditPage() {
                         {r.entity_id}
                       </Button>
                     </Table.Td>
-                    <Table.Td>{r.field_changed}</Table.Td>
+                    <Table.Td>{fr.audit.fields[r.field_changed] ?? r.field_changed}</Table.Td>
                     <Table.Td style={{ whiteSpace: "nowrap" }}>
                       <Text span c="dimmed" size="sm">{pretty(r.old_value)}</Text> → <b>{pretty(r.new_value)}</b>
                     </Table.Td>
-                    <Table.Td>{r.comment}</Table.Td>
+                    <Table.Td>{r.action === "FORECAST_RUN" && r.comment ? runComment(r.comment) : r.comment}</Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>
