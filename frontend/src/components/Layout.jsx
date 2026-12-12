@@ -6,7 +6,7 @@
 //   - desktop: expanded (labels) or collapsed (icons + tooltips); the choice is saved in localStorage
 //   - mobile : a Drawer (overlay, focus trap, Esc to close) opened from the burger
 //   - sections from routes.js (NAV_GROUPS), active item = gradient pill, user block + logout at the bottom
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActionIcon, AppShell, Avatar, Badge, Box, Burger, Drawer, Group, ScrollArea, Stack, Text, Tooltip, UnstyledButton,
 } from "@mantine/core";
@@ -133,6 +133,7 @@ export default function Layout() {
   const [drawerOpen, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure();
   const [collapsed, setCollapsed] = useLocalStorage({ key: "tf_sidebar_collapsed", defaultValue: false });
   const [asOf, setAsOf] = useState(null);
+  const [alertError, setAlertError] = useState(null);
   const [alertList, setAlertList] = useState(null); // open ("nouvelle") alerts in the user's scope
   const location = useLocation();
   const navigate = useNavigate();
@@ -141,18 +142,21 @@ export default function Layout() {
     api.getMeta().then((m) => setAsOf(m.as_of)).catch(() => setAsOf(null));
   }, []);
 
-  // Open ("nouvelle") alerts in the user's scope: refreshed on every page change and every minute,
-  // so alerts created by a new forecast run show up in the bell without reloading the page.
+  const loadAlerts = useCallback(() => {
+    api.getAlerts({ status: "nouvelle" })
+      .then((list) => {
+        setAlertList(list.filter((a) => a.status === "nouvelle"));
+        setAlertError(null);
+      })
+      .catch((error) => setAlertError(error.message));
+  }, []);
+
+  // Refresh after navigation, when opening the bell, and while the app stays on one page.
   useEffect(() => {
-    const load = () =>
-      api
-        .getAlerts({ status: "nouvelle" })
-        .then((list) => setAlertList(list.filter((a) => a.status === "nouvelle")))
-        .catch(() => setAlertList(null));
-    load();
-    const timer = setInterval(load, 60_000);
+    loadAlerts();
+    const timer = setInterval(loadAlerts, 60_000);
     return () => clearInterval(timer);
-  }, [location.pathname]);
+  }, [location.key, loadAlerts]);
   // Red badges (bell + sidebar) count alerts NOT SEEN yet. Opening the bell or the Alerts page marks them seen.
   // Same localStorage key as NotificationBell, so both badges clear together.
   const [seen, setSeen] = useLocalStorage({ key: `tf_seen_alerts_${user.user_id}`, defaultValue: [] });
@@ -206,7 +210,7 @@ export default function Layout() {
                 </Group>
               </Tooltip>
             )}
-            <NotificationBell userId={user.user_id} alerts={alertList} />
+            <NotificationBell userId={user.user_id} alerts={alertList} error={alertError} onOpened={loadAlerts} />
           </Group>
         </Group>
       </AppShell.Header>

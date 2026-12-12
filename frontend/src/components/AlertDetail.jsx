@@ -10,7 +10,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client.js";
 import { colors, fmtDateTime, fmtPeriod, fr, label } from "../i18n/fr.js";
-import { signedPct } from "../utils/ops.js";
+import { alertReason, signedPct } from "../utils/ops.js";
 import Icon from "./Icon.jsx";
 
 function Figure({ title, children }) {
@@ -138,7 +138,7 @@ export default function AlertDetail({ alert: a, onClose, onAcked }) {
           )}
 
           <Section icon="info" title={fr.alert.reason}>
-            <Text size="sm">{a.reason}</Text>
+            <Text size="sm">{alertReason(a)}</Text>
           </Section>
 
           {/* ---- linked events + calendar ---- */}

@@ -6,12 +6,13 @@ import { Link } from "react-router-dom";
 import { Badge, Box, Button, Card, Grid, Group, Loader, Stack, Text } from "@mantine/core";
 import { useAuth } from "../auth/AuthContext.jsx";
 import AlertItem from "../components/AlertItem.jsx";
+import LinkedEvents from "../components/LinkedEvents.jsx";
 import ForecastChart from "../components/ForecastChart.jsx";
 import Icon from "../components/Icon.jsx";
 import { PeakCastLogo } from "../components/Logo.jsx";
 import useOperationalData from "../hooks/useOperationalData.js";
 import { colors, fmtDateTime, fmtPeriod, fr, label } from "../i18n/fr.js";
-import { PRIORITY_ORDER, lastObserved, linkedIds, pctChange, peakVolume, signedPct, tx, upcomingPeaks } from "../utils/ops.js";
+import { PRIORITY_ORDER, lastObserved, pctChange, peakVolume, signedPct, tx, upcomingPeaks } from "../utils/ops.js";
 
 export default function Wall() {
   const { user } = useAuth();
@@ -100,9 +101,7 @@ export default function Wall() {
                     {next.channel ? label("channelsShort", next.channel) : fr.alert.bankTotal}
                     {peakVolume(next) != null && ` · ${tx(peakVolume(next))} ${fr.forecast.txPerHour}`}
                   </Text>
-                  {linkedIds(next).length > 0 && (
-                    <Text>{linkedIds(next).map((id) => byId[id]?.title ?? id).join(", ")}</Text>
-                  )}
+                  <LinkedEvents alert={next} eventsById={byId} compact />
                 </>
               ) : (
                 <Text fz={22} fw={700} c="green.7">

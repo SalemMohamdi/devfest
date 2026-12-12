@@ -5,7 +5,8 @@
 // the offset removed and tell it the zone is UTC, so 10:00 Algiers is always drawn at 10:00, on any laptop.
 //
 // Highlight from an alert (AlertDetail "Voir dans le calendrier"): /calendar?alert=ALR_…&date=…&focus=DEC_…
-// jumps to `date` and outlines the `focus` event; with from/to instead of focus, the alert period is shaded.
+// jumps to and outlines an event. Links can also supply ?event=… and let the calendar resolve its date.
+// With from/to instead of an event id, the alert period is shaded.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import FullCalendar from "@fullcalendar/react";
@@ -20,7 +21,8 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import EventDetail from "../components/EventDetail.jsx";
 import FilterBar, { FilterField, FilterSelect, countActive } from "../components/FilterBar.jsx";
 import Icon from "../components/Icon.jsx";
-import { colors, fr, label } from "../i18n/fr.js";
+import { alertPath } from "../routes.js";
+import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
 import { addDays, addHours } from "../utils/time.js";
 import "./Calendar.css";
 import PageHeader from "../components/PageHeader.jsx";
@@ -68,6 +70,7 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [openId, setOpenId] = useState(null);
+  const [linkedEventResult, setLinkedEventResult] = useState(null);
 
   // ---- highlight coming from an alert ----
   const [params, setParams] = useSearchParams();
@@ -75,15 +78,33 @@ export default function CalendarPage() {
   const calendarRef = useRef(null);
   const hl = {
     alert: params.get("alert"),
-    focus: params.get("focus"),
+    focus: params.get("event") ?? params.get("focus"),
     date: params.get("date"),
     from: params.get("from"),
     to: params.get("to"),
   };
-  const hasHighlight = Boolean(hl.alert && (hl.focus || (hl.from && hl.to)));
+  const linkedId = hl.focus;
+  const resolvedLink = linkedEventResult?.id === linkedId ? linkedEventResult : null;
+  const linkedEvent = resolvedLink?.event;
+  const highlightDate = linkedEvent?.start ?? hl.date;
+  const hasHighlight = Boolean(linkedId || (hl.alert && hl.from && hl.to));
+
   useEffect(() => {
-    if (hl.date) calendarRef.current?.getApi().gotoDate(naive(hl.date));
-  }, [hl.date]);
+    if (highlightDate) calendarRef.current?.getApi().gotoDate(naive(highlightDate));
+  }, [highlightDate, meta]);
+
+  useEffect(() => {
+    if (!linkedId) return;
+    let cancelled = false;
+    setOpenId(null);
+    setFilters(EMPTY_FILTERS);
+    api.getEvent(linkedId)
+      .then((event) => {
+        if (!cancelled) setLinkedEventResult({ id: linkedId, event: event.event_id === linkedId ? event : null });
+      })
+      .catch(() => !cancelled && setLinkedEventResult({ id: linkedId, event: null }));
+    return () => { cancelled = true; };
+  }, [linkedId]);
 
   useEffect(() => {
     Promise.all([api.getMeta(), isCentral ? api.getBanks() : Promise.resolve([])])
@@ -146,7 +167,7 @@ export default function CalendarPage() {
         ),
     [events, filters, hl.focus, hl.from, hl.to],
   );
-  const focusMissing = Boolean(hl.focus) && !loading && range && !fcEvents.some((e) => e.id === hl.focus);
+  const focusMissing = linkedEvent && !loading && range && !fcEvents.some((e) => e.id === linkedId);
 
   const set = (key) => (v) => setFilters((f) => ({ ...f, [key]: v }));
 
@@ -195,8 +216,15 @@ export default function CalendarPage() {
           <Group justify="space-between" gap="sm" wrap="wrap">
             <div>
               <Text size="sm" fw={600}>
-                {hl.focus ? fr.alert.highlightEvent(hl.alert, hl.focus) : fr.alert.highlightPeriod(hl.alert)}
+                {linkedEvent ? linkedEvent.title : linkedId ? (resolvedLink ? fr.ui.events.unavailable : fr.common.loading)
+                  : fr.alert.highlightPeriod(hl.alert)}
               </Text>
+              {linkedEvent && (
+                <Text size="xs" c="dimmed">{fmtPeriod(linkedEvent.start, linkedEvent.end)}</Text>
+              )}
+              {linkedEvent && !focusMissing && (
+                <Text size="xs" c="dimmed">{fr.ui.events.openHighlighted}</Text>
+              )}
               {focusMissing && (
                 <Text size="xs" c="dimmed">
                   {fr.alert.highlightMissing}
@@ -204,9 +232,11 @@ export default function CalendarPage() {
               )}
             </div>
             <Group gap="xs">
-              <Button size="xs" variant="default" onClick={() => navigate("/alerts")}>
-                {fr.alert.backToAlerts}
-              </Button>
+              {hl.alert && (
+                <Button size="xs" variant="default" onClick={() => navigate(alertPath(hl.alert))}>
+                  {fr.alert.backToAlerts}
+                </Button>
+              )}
               <Button size="xs" variant="subtle" onClick={() => setParams({}, { replace: true })}>
                 {fr.alert.clearHighlight}
               </Button>
@@ -216,19 +246,20 @@ export default function CalendarPage() {
       )}
 
       <Card withBorder radius="md" padding="md" className="tf-cal">
-        {meta ? (
+        {meta && (!linkedId || resolvedLink) ? (
           <FullCalendar
             ref={calendarRef}
             plugins={[dayGridPlugin, timeGridPlugin]}
             locale={frLocale}
             timeZone="UTC"
             now={naive(meta.as_of)}
-            initialDate={hl.date ? naive(hl.date) : naive(addDays(meta.as_of, 1))}
+            initialDate={highlightDate ? naive(highlightDate) : naive(addDays(meta.as_of, 1))}
             initialView="dayGridMonth"
             headerToolbar={{ left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek" }}
             height="auto"
             dayMaxEvents={false} /* every event stays visible in the grid, no "+ n more" link */
             eventDisplay="block"
+            eventInteractive
             dayHeaderFormat={{ weekday: "short" }}
             scrollTime="07:00:00" /* week view opens on the working day; night hours stay reachable */
             eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
@@ -252,9 +283,14 @@ export default function CalendarPage() {
             eventDidMount={(info) => {
               const e = events.find((x) => x.event_id === info.event.id);
               if (e) info.el.title = `${e.title}\n${label("eventStatus", e.status)} · ${categoryName(e.category)}${e.bank_id ? ` · ${e.bank_id}` : ""}`;
-              if (info.event.id === hl.focus || info.event.id === "__alert_period") {
-                const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-                info.el.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+              const isTarget = info.event.id === linkedId && info.isStart;
+              if (isTarget || info.event.id === "__alert_period") {
+                requestAnimationFrame(() => {
+                  if (!info.el.isConnected) return;
+                  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                  info.el.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+                  if (isTarget) info.el.focus({ preventScroll: true });
+                });
               }
             }}
           />
@@ -267,7 +303,8 @@ export default function CalendarPage() {
         {fr.impactHelp}
       </Text>
 
-      <EventDetail eventId={openId} onClose={() => setOpenId(null)} categories={meta?.categories ?? []} />
+      <EventDetail eventId={openId} onClose={() => setOpenId(null)} categories={meta?.categories ?? []}
+                   preferredAlertId={openId === linkedId ? hl.alert : null} />
     </Stack>
   );
 }

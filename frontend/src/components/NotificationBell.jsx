@@ -3,20 +3,23 @@
 // "Seen" is only a display state kept in this browser (localStorage, per user). It is NOT an acknowledgement:
 // acknowledging an alert stays a human action with a comment, on the Alerts page (CLAUDE.md §7.3).
 import { useEffect, useMemo, useState } from "react";
-import { ActionIcon, Anchor, Badge, Button, Group, Indicator, Popover, ScrollArea, Stack, Text, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Anchor, Badge, Button, Group, Indicator, Loader, Popover, ScrollArea, Stack, Text, UnstyledButton } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
 import Icon from "./Icon.jsx";
 
 const PRIORITY_ORDER = { haute: 0, moyenne: 1, basse: 2 };
 const MAX_SHOWN = 6;
 
-export default function NotificationBell({ userId, alerts }) {
+export default function NotificationBell({ userId, alerts, error, onOpened }) {
   const [opened, setOpened] = useState(false);
   const [seen, setSeen] = useLocalStorage({ key: `tf_seen_alerts_${userId}`, defaultValue: [] });
   const [freshWhenOpened, setFreshWhenOpened] = useState([]); // keeps the "Nouveau" dots visible while the pop-up is open
   const navigate = useNavigate();
+  const { key: locationKey } = useLocation();
+
+  useEffect(() => setOpened(false), [locationKey]);
 
   const list = useMemo(
     () => [...(alerts ?? [])].sort((a, b) =>
@@ -34,6 +37,7 @@ export default function NotificationBell({ userId, alerts }) {
 
   const onChange = (value) => {
     if (value) {
+      onOpened?.();
       setFreshWhenOpened(unseen.map((a) => a.alert_id));
       setSeen(list.map((a) => a.alert_id)); // opening = seen: the red dot goes away
     }
@@ -64,14 +68,18 @@ export default function NotificationBell({ userId, alerts }) {
         <Group justify="space-between" px="md" py="sm" className="tf-notif-head">
           <div>
             <Text fw={750} size="sm">{fr.notif.title}</Text>
-            <Text size="xs" c="dimmed">{fr.notif.subtitle(list.length)}</Text>
+            {alerts && !error && <Text size="xs" c="dimmed">{fr.notif.subtitle(list.length)}</Text>}
           </div>
           {freshWhenOpened.length > 0 && (
             <Badge color="satim" variant="light" size="sm">{fr.notif.newCount(freshWhenOpened.length)}</Badge>
           )}
         </Group>
 
-        {list.length === 0 ? (
+        {error || !alerts ? (
+          <Stack align="center" p="md">
+            {error ? <Text size="sm" c="dimmed">{error}</Text> : <Loader size="sm" aria-label={fr.common.loading} />}
+          </Stack>
+        ) : list.length === 0 ? (
           <Stack align="center" gap={6} py="xl" px="md">
             <Icon name="check" size={26} color="var(--mantine-color-green-6)" />
             <Text size="sm" c="dimmed" ta="center">{fr.notif.empty}</Text>

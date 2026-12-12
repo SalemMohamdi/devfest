@@ -4,6 +4,7 @@
 body { background: var(--tf-page); color: var(--tf-ink); }
 .tf-main { background: var(--tf-page); min-height: 100vh; }
 .tf-card-title { font-size: 0.95rem; font-weight: 600; }
+.tf-linked-event { width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
 .tf-num { font-variant-numeric: tabular-nums; }
 .tf-row { border-radius: var(--tf-radius-sm); transition: background-color var(--tf-motion-fast) ease; }
 .tf-row:hover { background: var(--mantine-color-gray-0); }
@@ -108,21 +109,26 @@ body { background: var(--tf-page); color: var(--tf-ink); }
 
 /* ---------------------------------------------------------------- alert cards (Alerts page) */
 .tf-alert-card {
-  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 14px; align-items: start; width: 100%;
-  padding: 14px 14px 14px 16px; background: var(--tf-surface); text-align: start;
+  width: 100%; background: var(--tf-surface);
   border: 1px solid var(--tf-line); border-inline-start: 4px solid var(--tf-alert-color);
   border-radius: var(--tf-radius-md); box-shadow: var(--tf-shadow-card);
   transition: box-shadow var(--tf-motion-fast) ease, transform var(--tf-motion-fast) var(--tf-ease), border-color var(--tf-motion-fast) ease;
 }
 .tf-alert-card:hover { box-shadow: var(--tf-shadow-raised); transform: translateY(-1px); }
-.tf-alert-card:focus-visible { outline: 2px solid var(--tf-brand); outline-offset: 2px; }
+.tf-alert-card-button {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 14px; align-items: start;
+  width: 100%; padding: 14px 14px 14px 16px; text-align: start; border-radius: inherit;
+}
+.tf-alert-links { padding: 0 14px 12px 16px; }
+.tf-alert-card[data-highlighted] { outline: 2px solid var(--tf-brand); outline-offset: 2px; }
+.tf-alert-card-button:focus-visible { outline: 2px solid var(--tf-brand); outline-offset: 2px; }
 .tf-alert-card[data-selected] { border-color: var(--tf-alert-color); box-shadow: var(--tf-shadow-raised); }
 .tf-alert-card[data-status="remplacee"] { opacity: 0.6; }
 .tf-alert-gap { text-align: center; padding-block-start: 2px; white-space: nowrap; }
 
 /* Calendar: event or alert period highlighted from an alert (/calendar?alert=…&focus=…) */
 .fc .ev-highlight {
-  outline: 3px solid var(--tf-brand); outline-offset: 1px; z-index: 5;
+  outline: 3px solid var(--tf-brand); outline-offset: 1px; z-index: 5; scroll-margin-top: 80px;
   box-shadow: 0 0 0 6px rgba(200, 16, 46, 0.18);
 }
 /* FullCalendar draws background events at 30 % opacity: override it so the alert period stays visible */
