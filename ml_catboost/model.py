@@ -180,7 +180,7 @@ def _explain(buckets, timeline, forecast, events, origin, overrides, pending=())
     return explanations
 
 
-def forecast(*, as_of, bank_id, calendar, declarations, audit, history=None):
+def forecast(*, as_of, bank_id, calendar, declarations, audit, history=None, event_preview=None):
     """Forecast + event effects of ONE bank for the 168 h after `as_of`.
 
     history (replay only): the bank's hourly rows (bank_id, channel, timestamp_hour, tx_count, declined_count) up
@@ -188,7 +188,9 @@ def forecast(*, as_of, bank_id, calendar, declarations, audit, history=None):
 
     calendar / declarations / audit: the events this bank may use, in the raw CSV vocabulary (columns of
     calendar_events.csv, declared_events.csv, event_audit_log.csv). The caller decides which events these are
-    (CLAUDE.md §7.5/§7.8: shared calendar + the bank's own declarations only)."""
+    (CLAUDE.md §7.5/§7.8: shared calendar + the bank's own declarations only).
+    event_preview (live comparison): one event id and its hypothetical EventVersion changes,
+    with None changes for removal."""
     origin = pd.Timestamp(as_of)
     buckets = _buckets(origin, bank_id, history)
     timeline = EventTimeline(calendar, declarations, audit, bank_metadata().loc[[bank_id]])
@@ -199,28 +201,43 @@ def forecast(*, as_of, bank_id, calendar, declarations, audit, history=None):
     overrides = {eid for eid, actions in timeline.actions.items()
                  if any(action["audit_id"] not in seeded for action in actions)} if is_live(origin) else set()
     official = _predict(buckets, timeline, overrides)
-    known = {}
-    for event_id, versions in timeline.versions.items():
-        event = versions[-1] if event_id in overrides and versions else timeline.at(event_id, origin)
-        if event is not None:
-            known[event_id] = event
-    pending = tuple(eid for eid, event in known.items() if event.status == "en_attente")
-    proposals = {eid for eid, event in known.items() if event.status == "proposé"}
-    scenario = timeline
-    if proposals:
-        confidence = calendar.set_index("event_id").confidence_level
-        scenario = copy(timeline)
-        scenario.versions = {
-            eid: tuple(replace(version, status="estimé", confidence=float(confidence.get(eid, version.confidence)))
-                       if version.status == "proposé" else version for version in versions)
-            if eid in proposals else versions for eid, versions in timeline.versions.items()
-        }
-    preview = _predict(buckets, scenario, overrides, pending) if pending or proposals else None
-    published = {eid: event for eid, event in known.items() if event.status in ("confirmé", "estimé", "approuvé")}
-    explanations = _explain(buckets, timeline, official, published, origin, overrides)
-    if preview is not None:
-        scenario_events = {eid: known[eid] for eid in (*pending, *sorted(proposals))}
-        explanations += _explain(buckets, scenario, preview, scenario_events, origin, overrides, pending)
+    if event_preview is not None:
+        event_id, changes = event_preview
+        versions = timeline.versions.get(event_id)
+        preview = official
+        explanations = []
+        if versions:
+            scenario = copy(timeline)
+            scenario.versions = timeline.versions.copy()
+            if changes is None:
+                del scenario.versions[event_id]
+            else:
+                scenario.versions[event_id] = (replace(versions[-1], **changes),)
+            # A hypothetical approval or edit is known at the live origin, just like a saved app change.
+            preview = _predict(buckets, scenario, overrides | {event_id})
+    else:
+        known = {}
+        for event_id, versions in timeline.versions.items():
+            event = versions[-1] if event_id in overrides and versions else timeline.at(event_id, origin)
+            if event is not None:
+                known[event_id] = event
+        pending = tuple(eid for eid, event in known.items() if event.status == "en_attente")
+        proposals = {eid for eid, event in known.items() if event.status == "proposé"}
+        scenario = timeline
+        if proposals:
+            confidence = calendar.set_index("event_id").confidence_level
+            scenario = copy(timeline)
+            scenario.versions = {
+                eid: tuple(replace(version, status="estimé", confidence=float(confidence.get(eid, version.confidence)))
+                           if version.status == "proposé" else version for version in versions)
+                if eid in proposals else versions for eid, versions in timeline.versions.items()
+            }
+        preview = _predict(buckets, scenario, overrides, pending) if pending or proposals else None
+        published = {eid: event for eid, event in known.items() if event.status in ("confirmé", "estimé", "approuvé")}
+        explanations = _explain(buckets, timeline, official, published, origin, overrides)
+        if preview is not None:
+            scenario_events = {eid: known[eid] for eid in (*pending, *sorted(proposals))}
+            explanations += _explain(buckets, scenario, preview, scenario_events, origin, overrides, pending)
     points = official.rename(columns={
         "timestamp_hour": "ts", "baseline_naive_tx": "baseline", "reference_tx": "normal",
         "p10": "lo", "p50": "yhat", "p90": "hi",

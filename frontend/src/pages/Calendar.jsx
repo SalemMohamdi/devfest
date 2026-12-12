@@ -16,8 +16,9 @@ import frLocale from "@fullcalendar/core/locales/fr";
 import {
   Alert, Button, Card, Group, Loader, SegmentedControl, Stack, Text, Tooltip,
 } from "@mantine/core";
-import { api } from "../api/client.js";
+import { api, calendarWhatIfActions } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import CalendarWhatIf from "../components/CalendarWhatIf.jsx";
 import EventDetail from "../components/EventDetail.jsx";
 import FilterBar, { FilterField, FilterSelect, countActive } from "../components/FilterBar.jsx";
 import Icon from "../components/Icon.jsx";
@@ -304,7 +305,11 @@ export default function CalendarPage() {
       </Text>
 
       <EventDetail eventId={openId} onClose={() => setOpenId(null)} categories={meta?.categories ?? []}
-                   preferredAlertId={openId === linkedId ? hl.alert : null} />
+                   preferredAlertId={openId === linkedId ? hl.alert : null}
+                   renderWhatIf={(event) => calendarWhatIfActions(event, user).length ? (
+                     <CalendarWhatIf key={event.event_id} event={event} user={user} banks={banks}
+                                     preferredBank={filters.bank_id} />
+                   ) : null} />
     </Stack>
   );
 }

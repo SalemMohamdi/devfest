@@ -63,6 +63,7 @@ EFFECT_GROUPS = ("ramadan", "pre_eid", "eid_day", "religious_minor", "public_hol
                  "tourism", "admin_deadline")
 EVENT_BEFORE_HOURS = (24, 48, 72)
 EVENT_AFTER_HOURS = (24, 48)
+DECLARED_PHASE_HOURS = 12  # hours in each of the lead-up and follow-on periods
 REGION_WEIGHTS = {
     "centre": "weight_centre", "ouest": "weight_ouest", "est": "weight_est",
     "sud": "weight_sud", "littoral": "weight_littoral", "grand_sud": "weight_grand_sud",

@@ -102,7 +102,7 @@
 
 ## Day 3 — polish & ship
 - [ ] Day 2 P0 bugs fixed first
-- [ ] [P2] Scenario curve in validation queue (FE-6 / BE-11)
+- [x] [P2] Scenario curve in validation queue (FE-6 / BE-11)
 - [ ] [P2] Replay: observed vs forecast + unusual-deviation markers
 - [ ] [P2] Admin page finished if not done on Day 2 (DO-7)
 - [ ] [P2] Capacity % on bank total

@@ -5,14 +5,15 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from ml.config import (ARTIFACTS, CHANNELS, FORECAST_DECIMALS, HORIZONS, KEY, ML4_REPORTS, MODELS, PEAK_MIN_VOLUME,
+from ml.config import (ARTIFACTS, CHANNELS, DECLARED_PHASE_HOURS, EVENT_AFTER_HOURS, EVENT_BEFORE_HOURS,
+                       FORECAST_DECIMALS, HORIZONS, KEY, ML4_REPORTS, MODELS, PEAK_MIN_VOLUME,
                        PEAK_PCT, PEAK_THRESHOLD_FILE, TZ)
 from ml.bands import band_metadata, bounds, load_bands
 from ml.clean import sha256
 from ml.events import EVENT_COLUMNS, EventHistory, build_event_matrix
 from ml.features import add_trends, build_inference_features, to_volume
 from ml.selection import json_fingerprint, selected_horizons, serving_metrics
-from ml.uplift import UPLIFT_FILE, declared_factors, historical_uplift
+from ml.uplift import PHASE_EFFECTS_FILE, UPLIFT_FILE, declared_factors, historical_uplift
 
 MODEL_VERSION = "ml9_per_horizon_selection"  # final boosters, trained through 2026-10-31
 REPLAY_LABEL = "ml8_replay_to_2026_04_30"  # boosters used for replays before the release cutoff
@@ -185,6 +186,24 @@ def _read_uplift(path, signature):
     return table, json_fingerprint(historical_uplift(table))
 
 
+@lru_cache(maxsize=4)
+def _read_phase_effects(path, signature):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _release_uplift(table, signature):
+    """Load the additional phase estimates only for the release they were fitted with."""
+    try:
+        data = _read_phase_effects(PHASE_EFFECTS_FILE, PHASE_EFFECTS_FILE.stat().st_mtime_ns)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return table
+    if (isinstance(data, dict) and data.get("hours") == DECLARED_PHASE_HOURS
+            and data.get("uplift_sha256") == signature and data.get("trained_through") == table["trained_through"]
+            and isinstance(data.get("by_type"), dict)):
+        return {**table, "by_phase": data["by_type"]}
+    return table
+
+
 @lru_cache(maxsize=12)
 def _load_booster(path, signature, expected_hash):
     try:
@@ -237,7 +256,7 @@ def _artifacts_with_source(origin):
                 and json_fingerprint(final_table) == release.get("uplift_sha256")):
             checksums = {h: model["sha256"] for h, model in release["models"].items()}
             models = _load_selected(ARTIFACTS, policy, checksums)
-            return final_table, models, True, "release" if models else None
+            return _release_uplift(final_table, release["uplift_sha256"]), models, True, "release" if models else None
     compatible = (current.get("uplift_sha256") == uplift_hash
                   and origin >= pd.Timestamp(current["calibrated_through"]))
     # Replays before the release cutoff use the boosters trained up to 30 April (no future data).
@@ -251,12 +270,15 @@ def model_label(as_of):
     """Name of the engine `forecast()` really serves at this origin, for the run record and the API.
 
     Never claims LightGBM when no booster is loaded (missing file, checksum mismatch, origin before calibration)."""
-    _, models, _, source = _artifacts_with_source(_hour(as_of, "as_of"))
+    table, models, _, source = _artifacts_with_source(_hour(as_of, "as_of"))
     if not models:
-        return BASELINE_LABEL
-    name = MODEL_VERSION if source == "release" else REPLAY_LABEL
-    if sorted(models) != list(HORIZONS):
+        name = BASELINE_LABEL
+    else:
+        name = MODEL_VERSION if source == "release" else REPLAY_LABEL
+    if models and sorted(models) != list(HORIZONS):
         name += "".join(f"_h{h}" for h in sorted(models))
+    if table and table.get("by_phase"):
+        name += "_phase_effects"
     return name
 
 
@@ -405,7 +427,15 @@ def explain(
     table, models, _ = _artifacts(origin)
     active = pd.concat([official, proposals], ignore_index=True)
     active = active.loc[active.start.notna() & active.end.notna()]
-    overlapping = active.loc[(active.start <= points.ts.max()) & (active.end >= points.ts.min())]
+    if active.empty:
+        return []
+    calendar = active.source.eq("calendar")
+    declaration_margin = DECLARED_PHASE_HOURS if table and table.get("by_phase") else 0
+    lead_up = pd.to_timedelta(np.where(calendar, max(EVENT_BEFORE_HOURS), declaration_margin), unit="h")
+    follow_on = pd.to_timedelta(np.where(calendar, max(EVENT_AFTER_HOURS), declaration_margin), unit="h")
+    first = active.start.dt.floor("h") - lead_up
+    last = active.end.dt.floor("h") + follow_on
+    overlapping = active.loc[(first <= points.ts.max()) & (last >= points.ts.min())]
     if overlapping.empty:
         return []
     scenario = not proposals.empty

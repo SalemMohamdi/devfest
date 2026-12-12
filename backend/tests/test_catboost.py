@@ -99,7 +99,8 @@ def test_output_follows_the_contract():
 def test_pending_is_scenario_only_then_approval_raises_own_bank_only():
     start, end = free_day()
     run()
-    before = sum(p["yhat"] for p in window(forecast(B01, channel="ECOMMERCE")["points"], start, end))
+    original = forecast(B01, channel="ECOMMERCE")["points"]
+    before = sum(p["yhat"] for p in window(original, start, end))
     other = [p["yhat"] for p in forecast(B02)["points"]]
     event_id = declare(start, end, "Test CatBoost billetterie")
 
@@ -110,14 +111,26 @@ def test_pending_is_scenario_only_then_approval_raises_own_bank_only():
     assert sum(p["scenario_yhat"] for p in hours) > before * 1.2
     assert event_id not in [x["event_id"] for x in forecast(B01)["explanations"]]
 
+    res = client.get(f"/api/events/{event_id}/approval-preview", headers=auth(CENTRAL))
+    assert res.status_code == 200, res.text
+    preview = res.json()["points"]
+    assert [p["yhat"] for p in preview] == [p["yhat"] for p in pending["points"]]
+
     r = client.post(f"/api/events/{event_id}/approve", json={}, headers=auth(CENTRAL))
     assert r.status_code == 200, r.text
     run("BNK_01")
     approved = forecast(B01, channel="ECOMMERCE")
     assert approved["model"] == cb.MODEL_VERSION
+    assert [p["scenario_yhat"] for p in preview] == [p["yhat"] for p in approved["points"]]
     assert sum(p["yhat"] for p in window(approved["points"], start, end)) > before * 1.2
     effect = next(x for x in approved["explanations"] if x["event_id"] == event_id)
     assert effect["effect_pct"] > 20 and effect["effect_lo_pct"] < effect["effect_pct"] < effect["effect_hi_pct"]
+
+    res = client.get(f"/api/events/{event_id}/what-if", params={"action": "remove"}, headers=auth(B01))
+    assert res.status_code == 200, res.text
+    removal = res.json()["points"]
+    assert [p["yhat"] for p in removal] == [p["yhat"] for p in approved["points"]]
+    assert [p["scenario_yhat"] for p in removal] == [p["yhat"] for p in original]
 
     run("BNK_02")  # another bank never sees nor uses BNK_01's declaration
     assert [p["yhat"] for p in forecast(B02)["points"]] == pytest.approx(other)

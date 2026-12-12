@@ -8,6 +8,7 @@
 // Paths and JSON keys follow ARCHITECTURE.md §7 exactly. Change them only with a contract PR.
 
 import { fr } from "../i18n/fr.js";
+import { parseIso, toIso } from "../utils/time.js";
 
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 
@@ -99,6 +100,61 @@ function mockUser() {
   return MOCKS.auth_demo_accounts.find((u) => u.user_id === id) ?? null;
 }
 
+function canMockValidate(user, event) {
+  return user?.role === "central_admin" || (
+    user?.role === "bank_admin" && user.bank_id === event.bank_id && event.visibility === "organisation_uniquement"
+  );
+}
+
+export function calendarWhatIfActions(event, user) {
+  if (event.source === "declared") {
+    const sameScope = user.role === "central_admin" || user.bank_id === event.bank_id;
+    return sameScope && event.status === "approuve" ? ["remove", "move"] : [];
+  }
+  if (event.status === "propose") return ["confirm"];
+  if (event.status === "estime") return ["remove", "move", "impact", "confirm"];
+  return event.status === "confirme" ? ["remove", "move", "impact"] : [];
+}
+
+function mockCalendarWhatIf(events, id, { action, bank_id, start, impact }) {
+  const user = mockUser();
+  if (!user) throw new ApiError(401);
+  const event = events.find((e) => e.event_id === id);
+  if (!event) throw new ApiError(404);
+  const central = user.role === "central_admin";
+  if (event.bank_id && event.bank_id !== user.bank_id && !central) {
+    const visible = event.status === "approuve" && event.visibility !== "organisation_uniquement";
+    throw new ApiError(visible ? 403 : 404);
+  }
+  if (!calendarWhatIfActions(event, user).includes(action)) throw new ApiError(409);
+  const bank = bank_id ?? event.bank_id ?? user.bank_id ?? MOCKS.banks[0].bank_id;
+  if (event.bank_id && bank !== event.bank_id) throw new ApiError(422);
+  if (!central && bank !== user.bank_id) throw new ApiError(403);
+
+  const variant = action === "remove" ? null : { ...event };
+  if (action === "move") {
+    variant.start = start;
+    variant.end = toIso(parseIso(start) + parseIso(event.end) - parseIso(event.start));
+  } else if (action === "impact") {
+    variant.impact = impact;
+  }
+  const fixture = MOCKS.forecasts_scenario;
+  const hasFixture = id === "CAL_0010" && bank === fixture.bank_id;
+  // The offline holiday example uses fixed mock reductions on the existing bank-total series.
+  const reductions = { faible: 0.04, moyen: 0.08, eleve: 0.12 };
+  const estimate = (p, e) => (
+    e && e.start.slice(0, 13) <= p.ts.slice(0, 13) && p.ts.slice(0, 13) <= e.end.slice(0, 13)
+      ? Math.round(p.yhat * (1 - reductions[e.impact])) : p.yhat
+  );
+  return {
+    as_of: fixture.as_of, bank_id: bank, channels: hasFixture ? event.channels : [], fallback: false,
+    scenario_period: variant ? [variant.start, variant.end] : null,
+    points: hasFixture ? fixture.points.map((p) => ({
+      ts: p.ts, lead: p.lead, yhat: estimate(p, event), scenario_yhat: estimate(p, variant),
+    })) : [],
+  };
+}
+
 // ------------------------------------------------------------------ the API (ARCHITECTURE.md §7)
 export const api = USE_MOCK
   ? {
@@ -140,7 +196,31 @@ export const api = USE_MOCK
       updateEvent: (id, body) => mock("event_detail", (e) => ({ ...e, ...body, event_id: id })),
       approveEvent: (id) => mock("event_detail", (e) => ({ ...e, event_id: id, status: "approuve" })),
       rejectEvent: (id) => mock("event_detail", (e) => ({ ...e, event_id: id, status: "rejete" })),
-      getPendingEvents: () => mock("events_pending"),
+      getPendingEvents: () => mock("events_pending", (events) => events.filter((e) => canMockValidate(mockUser(), e))),
+      getApprovalPreview: (id) =>
+        mock("events_pending", (events) => {
+          const user = mockUser();
+          if (!user) throw new ApiError(401);
+          const event = events.find((e) => e.event_id === id);
+          if (!event || (user.role !== "central_admin" && user.bank_id !== event.bank_id)) throw new ApiError(404);
+          if (!canMockValidate(user, event)) throw new ApiError(403);
+
+          // The existing single-event fixture compares bank totals for the demo ticketing event.
+          const { as_of, points: fixture } = MOCKS.forecasts_scenario;
+          const hours = fixture.filter(({ ts }) => event.start.slice(0, 13) <= ts.slice(0, 13)
+            && ts.slice(0, 13) <= event.end.slice(0, 13));
+          const window = hours.length ? [hours[0].ts, hours.at(-1).ts] : null;
+          const hasFixture = window && id === MOCKS.event_detail.event_id;
+          const points = hasFixture ? fixture.map(({ ts, lead, yhat, scenario_yhat }) => ({
+            ts, lead, yhat, scenario_yhat: scenario_yhat ?? yhat,
+          })) : [];
+          return {
+            as_of, bank_id: event.bank_id, window, phases: hasFixture ? { during: window } : {},
+            fallback: false, points,
+            channels: hasFixture ? MOCKS.meta.channels : [],
+          };
+        }),
+      getCalendarWhatIf: (id, params) => mock("events", (events) => mockCalendarWhatIf(events, id, params)),
       getEventHistory: () => mock("event_history"),
 
       // alerts
@@ -202,6 +282,8 @@ export const api = USE_MOCK
         http("POST", `/events/${encodeURIComponent(id)}/approve`, { body: comment ? { comment } : {} }),
       rejectEvent: (id, comment) => http("POST", `/events/${encodeURIComponent(id)}/reject`, { body: { comment } }),
       getPendingEvents: () => http("GET", "/events/pending"),
+      getApprovalPreview: (id) => http("GET", `/events/${encodeURIComponent(id)}/approval-preview`),
+      getCalendarWhatIf: (id, params) => http("GET", `/events/${encodeURIComponent(id)}/what-if`, { params }),
       getEventHistory: (id) => http("GET", `/events/${encodeURIComponent(id)}/history`),
 
       // alerts

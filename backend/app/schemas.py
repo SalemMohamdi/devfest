@@ -124,6 +124,30 @@ class RunOut(BaseModel):
 
 
 # ---------- events (§7.3) ----------
+class ForecastComparisonPoint(BaseModel):
+    ts: str
+    lead: int
+    yhat: float
+    scenario_yhat: float
+
+
+class ForecastComparisonOut(BaseModel):
+    as_of: str
+    bank_id: str
+    channels: list[str]
+    fallback: bool
+    points: list[ForecastComparisonPoint]
+
+
+class ApprovalPreviewOut(ForecastComparisonOut):
+    window: tuple[str, str] | None  # inclusive event hours within the forecast horizon
+    phases: dict[Literal["before", "during", "after"], tuple[str, str]]
+
+
+class CalendarWhatIfOut(ForecastComparisonOut):
+    scenario_period: tuple[str, str] | None  # declared dates of the hypothetical event, null on removal
+
+
 class EventIn(BaseModel):
     """POST /events. bank_id comes from the logged-in user, never from the body.
     status/confidence: central admin only (calendar events)."""

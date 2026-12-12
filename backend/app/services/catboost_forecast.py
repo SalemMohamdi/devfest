@@ -88,12 +88,28 @@ def model_inputs(db: Session, bank_id: str) -> tuple[pd.DataFrame, pd.DataFrame,
             pd.DataFrame(actions, columns=AUDIT_COLUMNS))
 
 
-def forecast_bank(db: Session, bank_id: str, as_of: datetime) -> tuple[pd.DataFrame, list[dict]]:
+def forecast_bank(
+    db: Session, bank_id: str, as_of: datetime, *, preview_event_id: str | None = None,
+    preview_changes: dict | None = None,
+) -> tuple[pd.DataFrame, list[dict]]:
     """Points + explanations of one bank. Raises ml_catboost.model.CatBoostUnavailable when the model can't
     answer (replay origin, missing file): the caller then uses LightGBM."""
     from ml_catboost import model as cb
+    from ml_catboost.events import IMPACT
 
     calendar, declarations, audit = model_inputs(db, bank_id)
+    event_preview = None
+    if preview_event_id is not None:
+        changes = None
+        if preview_changes is not None:
+            changes = {key: pd.Timestamp(preview_changes[key]).value for key in ("start", "end") if key in preview_changes}
+            if "status" in preview_changes:
+                changes["status"] = STATUSES_FR[preview_changes["status"]]
+            if "impact" in preview_changes:
+                changes["impact"] = IMPACT[IMPACTS_FR[preview_changes["impact"]]]
+            if "confidence" in preview_changes:
+                changes["confidence"] = preview_changes["confidence"]
+        event_preview = (preview_event_id, changes)
     history = None
     if not cb.is_live(as_of):  # replay: rebuild the features from the transactions known at the origin only
         tx = TransactionHourly
@@ -101,7 +117,7 @@ def forecast_bank(db: Session, bank_id: str, as_of: datetime) -> tuple[pd.DataFr
                                      tx.declined_count).where(tx.bank_id == bank_id, tx.ts <= to_iso(as_of)),
                               db.connection())
     points, effects = cb.forecast(as_of=pd.Timestamp(as_of), bank_id=bank_id, calendar=calendar,
-                                  declarations=declarations, audit=audit, history=history)
+                                  declarations=declarations, audit=audit, history=history, event_preview=event_preview)
     for effect in effects:  # accented status from the model -> DB/API code
         effect["status"] = STATUSES.get(effect["status"], effect["status"])
     return points, effects

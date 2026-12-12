@@ -1,6 +1,8 @@
 """BE-5 — /forecasts, /forecasts/summary, POST /forecasts/run. Needs a seeded DB, skipped otherwise.
 Done when: the dashboard gets 168 points + 3 cards for its bank.
 """
+import sys
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, select
@@ -9,6 +11,7 @@ from backend.app.config import settings
 from backend.app.db import SessionLocal, engine
 from backend.app.main import app
 from backend.app.models import AuditLog, ForecastRun, TransactionHourly as Tx
+from backend.app.services import forecasting
 
 if "transactions_hourly" not in inspect(engine).get_table_names():
     pytest.skip("database not seeded", allow_module_level=True)
@@ -23,6 +26,12 @@ def auth(user_id: str) -> dict:
         r = client.post("/api/auth/login", json={"user_id": user_id, "password": settings.demo_password})
         _tokens[user_id] = r.json()["access_token"]
     return {"Authorization": f"Bearer {_tokens[user_id]}"}
+
+
+def test_missing_catboost_does_not_block_the_fallback(monkeypatch):
+    monkeypatch.setattr(settings, "forecast_model", "catboost")
+    monkeypatch.setitem(sys.modules, "ml_catboost.model", None)
+    assert not forecasting.catboost_ready(forecasting.check_as_of(None))
 
 
 def test_dashboard_gets_168_points_and_3_cards():

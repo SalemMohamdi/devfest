@@ -62,6 +62,10 @@ def test_declare_then_central_approves_reruns_forecast():
     # its own bank can see it but not approve it
     assert client.post(f"/api/events/{eid}/approve", json={}, headers=auth(B01_ADM)).status_code == 403
     assert client.post(f"/api/events/{eid}/approve", json={}, headers=auth(B01)).status_code == 403
+    preview_path = f"/api/events/{eid}/approval-preview"
+    assert client.get(preview_path, headers=auth(B02_ADM)).status_code == 404
+    assert client.get(preview_path, headers=auth(B01_ADM)).status_code == 403
+    assert client.get(preview_path, headers=auth(B01)).status_code == 403
 
     run_before = latest_run("BNK_01")
     r = client.post(f"/api/events/{eid}/approve", json={"comment": "Vérifié avec la banque"}, headers=auth(CENTRAL))
@@ -87,6 +91,7 @@ def test_declare_then_central_approves_reruns_forecast():
     # now public: the other bank sees it, and it can't be decided twice
     assert client.get(f"/api/events/{eid}", headers=auth(B02)).status_code == 200
     assert client.post(f"/api/events/{eid}/approve", json={}, headers=auth(CENTRAL)).status_code == 409
+    assert client.get(preview_path, headers=auth(CENTRAL)).status_code == 409
     assert eid not in ids(client.get("/api/events/pending", headers=auth(CENTRAL)))
 
 
@@ -115,6 +120,28 @@ def test_org_only_is_validated_by_own_bank_admin():
     assert r.status_code == 200 and r.json()["status"] == "approuve"
     # approved org-only stays private to BNK_01
     assert client.get(f"/api/events/{eid}", headers=auth(B02)).status_code == 404
+
+
+def test_own_bank_admin_can_preview_and_outside_horizon_has_no_curve():
+    eid = declare(B01, visibility="organisation_uniquement", impact="moyen",
+                  start="2026-12-01T08:00:00+01:00", end="2026-12-01T20:00:00+01:00")
+    response = client.get(f"/api/events/{eid}/approval-preview", headers=auth(B01_ADM))
+    assert response.status_code == 200
+    assert response.json()["window"] is None
+    assert response.json()["phases"] == {}
+    assert response.json()["points"] == []
+
+
+def test_preview_with_historical_baseline_has_two_equal_curves(monkeypatch):
+    monkeypatch.setattr(settings, "forecast_model", "baseline")
+    eid = declare(B01, channels=["ECOMMERCE"])
+    response = client.get(f"/api/events/{eid}/approval-preview", headers=auth(CENTRAL))
+    assert response.status_code == 200
+    preview = response.json()
+    assert preview["fallback"]
+    assert preview["channels"] == ["ECOMMERCE"]
+    assert len(preview["points"]) == 168
+    assert all(p["yhat"] == p["scenario_yhat"] for p in preview["points"])
 
 
 def test_pending_queue_central_contains_seeded_pending():

@@ -38,6 +38,19 @@ def audit_rows(event_id: str) -> list[AuditLog]:
         return list(db.scalars(select(AuditLog).where(AuditLog.entity_id == event_id).order_by(AuditLog.audit_id)))
 
 
+def test_calendar_what_if_checks_event_visibility_bank_scope_and_inputs():
+    shared = "/api/events/CAL_0010/what-if"
+    assert client.get(shared, params={"action": "remove", "bank_id": "BNK_02"}, headers=auth(B01)).status_code == 403
+    assert client.get(shared, params={"action": "move"}, headers=auth(B01)).status_code == 422
+    assert client.get(shared, params={"action": "impact", "impact": "unknown"}, headers=auth(B01)).status_code == 422
+    assert client.get(shared, params={"action": "confirm"}, headers=auth(B01)).status_code == 409
+    assert client.get("/api/events/DEC_0014/what-if", params={"action": "remove"}, headers=auth(B02)).status_code == 403
+    assert client.get("/api/events/DEC_0004/what-if", params={"action": "remove"}, headers=auth(B02)).status_code == 404
+    pending_id = declare(B01).json()["event_id"]
+    pending = f"/api/events/{pending_id}/what-if"
+    assert client.get(pending, params={"action": "remove"}, headers=auth(CENTRAL)).status_code == 409
+
+
 # ---------- create + validation rules ----------
 def test_bank_user_moyen_publish_now_is_forced_to_validation():
     r = declare(B01, visibility="publie_immediatement", impact="moyen")

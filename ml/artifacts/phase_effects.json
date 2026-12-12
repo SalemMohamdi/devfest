@@ -1,0 +1,39 @@
+{
+  "trained_through": "2026-10-31T23:00:00+01:00",
+  "hours": 12,
+  "uplift_sha256": "6a978278aefee24cd896183a29ed15a8123c9a2b3873da74a2eb7df48f4b7f60",
+  "by_type": {
+    "campagne_de_souscription": {
+      "before": {
+        "factor": 1.1898084594436238,
+        "q25": 1.0617638983674662,
+        "q75": 1.3074129429659853,
+        "n_events": 6
+      }
+    },
+    "maintenance_ou_incident_planifie": {
+      "after": {
+        "factor": 0.8674290686472544,
+        "q25": 0.8344098449823225,
+        "q75": 0.9599348788456606,
+        "n_events": 5
+      }
+    },
+    "promotion_commercant": {
+      "before": {
+        "factor": 0.8692042017859379,
+        "q25": 0.8419857368124153,
+        "q75": 0.8963576650720906,
+        "n_events": 7
+      }
+    },
+    "tranche_aadl": {
+      "before": {
+        "factor": 0.9039203001681977,
+        "q25": 0.9024113028729301,
+        "q75": 0.909795000947816,
+        "n_events": 5
+      }
+    }
+  }
+}

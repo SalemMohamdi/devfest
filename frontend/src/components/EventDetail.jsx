@@ -1,7 +1,7 @@
 // EventDetail — side drawer with one event (GET /events/{id}) and its history (GET /events/{id}/history).
 // The server answers 404 for an event the user may not see: we just show the error, never guess.
 // Props: eventId (null = closed), onClose, categories (from /meta, for the French category name).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert, Badge, Button, Divider, Drawer, Group, Loader, SimpleGrid, Stack, Text, Timeline, Title, Tooltip,
 } from "@mantine/core";
@@ -43,14 +43,20 @@ function Field({ name, children }) {
   );
 }
 
-export default function EventDetail({ eventId, onClose, categories = [], preferredAlertId }) {
+export default function EventDetail({ eventId, onClose, categories = [], preferredAlertId, renderWhatIf }) {
   const [event, setEvent] = useState(null);
   const [history, setHistory] = useState([]);
   const [linkedAlerts, setLinkedAlerts] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [whatIfOpen, setWhatIfOpen] = useState(false);
+  const whatIfButton = useRef(null);
+  const backButton = useRef(null);
+  const restoreFocus = useRef(false);
 
   useEffect(() => {
+    setWhatIfOpen(false);
+    restoreFocus.current = false;
     if (!eventId) return;
     let cancelled = false;
     setLoading(true);
@@ -74,24 +80,46 @@ export default function EventDetail({ eventId, onClose, categories = [], preferr
     };
   }, [eventId]);
 
+  useEffect(() => {
+    if (whatIfOpen) backButton.current?.focus();
+    else if (restoreFocus.current) {
+      whatIfButton.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [whatIfOpen]);
+
   const categoryName = (code) => categories.find((c) => c.code === code)?.label_fr ?? code;
-  const e = event;
+  const e = event?.event_id === eventId ? event : null;
   const linkedAlert = linkedAlerts.find((alert) => alert.alert_id === preferredAlertId)
     ?? linkedAlerts.find((alert) => alert.status !== "remplacee")
     ?? linkedAlerts[0];
+  const whatIf = e && renderWhatIf?.(e);
+  const showWhatIf = whatIfOpen && whatIf;
 
   return (
     <Drawer
       opened={Boolean(eventId)}
       onClose={onClose}
       position="right"
-      size="lg"
-      title={<Text fw={600}>{fr.common.details}</Text>}
+      size={showWhatIf ? "xl" : "lg"}
+      title={<Text fw={600}>{showWhatIf ? fr.whatIf.title : fr.common.details}</Text>}
     >
       {loading && <Loader m="md" />}
       {error && <Alert color="red">{error}</Alert>}
 
-      {e && (
+      {showWhatIf ? (
+        <Stack gap="md">
+          <Button ref={backButton} variant="subtle" size="xs" w="fit-content"
+                  leftSection={<Icon name="chevronLeft" size={14} />}
+                  onClick={() => {
+                    restoreFocus.current = true;
+                    setWhatIfOpen(false);
+                  }}>
+            {fr.whatIf.back}
+          </Button>
+          {whatIf}
+        </Stack>
+      ) : e && (
         <Stack gap="md">
           <div>
             <Group gap="xs" mb={4}>
@@ -116,11 +144,21 @@ export default function EventDetail({ eventId, onClose, categories = [], preferr
             </Text>
           </div>
 
-          {linkedAlert && e.event_id === eventId && (
-            <Button component={Link} to={alertPath(linkedAlert.alert_id)} size="xs" variant="light" w="fit-content"
-                    leftSection={<Icon name="bell" size={16} />}>
-              {fr.alert.viewLinkedAlert}
-            </Button>
+          {(linkedAlert || whatIf) && (
+            <Group gap="xs">
+              {linkedAlert && (
+                <Button component={Link} to={alertPath(linkedAlert.alert_id)} size="xs" variant="light"
+                        leftSection={<Icon name="bell" size={16} />}>
+                  {fr.alert.viewLinkedAlert}
+                </Button>
+              )}
+              {whatIf && (
+                <Button ref={whatIfButton} variant="light" size="xs"
+                        leftSection={<Icon name="chart" size={16} />} onClick={() => setWhatIfOpen(true)}>
+                  {fr.whatIf.title}
+                </Button>
+              )}
+            </Group>
           )}
 
           {fr.eventStatusHelp[e.status] && (
