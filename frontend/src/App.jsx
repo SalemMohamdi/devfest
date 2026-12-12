@@ -14,6 +14,7 @@ import { MENU, WALL } from "./routes.js";
 const PAGES = {
   dashboard: lazy(() => import("./pages/Dashboard.jsx")),
   forecasts: lazy(() => import("./pages/Forecasts.jsx")),
+  assistant: lazy(() => import("./pages/Assistant.jsx")),
   banks: lazy(() => import("./pages/Banks.jsx")),
   calendar: lazy(() => import("./pages/Calendar.jsx")),
   declare: lazy(() => import("./pages/DeclareEvent.jsx")),

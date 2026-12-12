@@ -2,7 +2,7 @@
 // (hour or day granularity, 24 h / 7 days), short-term figures, a day-by-day table and the model's reliability
 // measured on the test months. Every value comes from /forecasts, /history and /model/metrics.
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, SimpleGrid, Stack, Table, Text, Tooltip,
 } from "@mantine/core";
@@ -167,16 +167,21 @@ function Reliability({ metrics, error }) {
 export default function Forecasts() {
   const { user } = useAuth();
   const isCentral = user.role === "central_admin";
-  const [bankId, setBankId] = useState(isCentral ? "ALL" : undefined);
-  const [channel, setChannel] = useState("ALL");
+  const [params] = useSearchParams();
+  const sourceBank = params.get("bank");
+  const sourceChannel = params.get("channel");
+  const sourceOrigin = params.get("as_of")?.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):00:00\+01:00$/);
+  const sourceHour = params.get("at");
+  const [bankId, setBankId] = useState(isCentral ? (sourceBank || "ALL") : undefined);
+  const [channel, setChannel] = useState(CHANNELS.includes(sourceChannel) ? sourceChannel : "ALL");
   const [hours, setHours] = useState(168);
   const [daily, setDaily] = useState(false);
   const [metrics, setMetrics] = useState(null);
   const [metricsError, setMetricsError] = useState(null);
   // Forecast origin: empty = now (demo clock). A past date + hour = replay mode (forecast made at that moment,
   // compared with what was observed next). Built as "…+01:00" text, never from the browser's clock.
-  const [originDate, setOriginDate] = useState("");
-  const [originHour, setOriginHour] = useState("23");
+  const [originDate, setOriginDate] = useState(sourceOrigin?.[1] ?? "");
+  const [originHour, setOriginHour] = useState(sourceOrigin?.[2] ?? "23");
   const asOf = originDate ? fromDateInput(originDate, `${originHour}:00`) : null;
 
   const { meta, banks, history, forecast, events, loading, error } = useOperationalData({ bankId, channel, hours, asOf });
@@ -205,7 +210,7 @@ export default function Forecasts() {
       <FilterBar title={fr.filters.scope}
                  active={(isCentral && bankId !== "ALL" ? 1 : 0) + (channel !== "ALL" ? 1 : 0) + (originDate ? 1 : 0)}
                  onReset={() => { if (isCentral) setBankId("ALL"); setChannel("ALL"); setOriginDate(""); }}
-                 actions={asOf && <Badge color="orange" variant="light">{P.replayBadge}</Badge>}>
+                 actions={asOf && asOf !== meta?.as_of && <Badge color="orange" variant="light">{P.replayBadge}</Badge>}>
         {isCentral && (
           <FilterSelect label={fr.filters.bank} value={bankId} clearable={false} allowDeselect={false} onChange={setBankId}
                         data={[{ value: "ALL", label: fr.filters.all }, ...banks.map((b) => ({ value: b.bank_id, label: b.bank_id }))]} />
@@ -251,7 +256,7 @@ export default function Forecasts() {
         </Group>
         {forecast ? (
           <ForecastChart history={history} forecast={forecast} events={shownEvents} hours={hours} daily={daily} height={380}
-                         alertDots={Boolean(asOf)} />
+                         focusAt={sourceHour} alertDots={Boolean(asOf && asOf !== meta?.as_of)} />
         ) : (
           <Group justify="center" h={380}>
             <Loader />

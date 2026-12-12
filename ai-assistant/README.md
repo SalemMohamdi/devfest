@@ -26,9 +26,9 @@ python3 -m unittest discover -s tests -v
 
 The tests use synthetic forecasts, alerts, and events. They require only Python's standard library.
 
-## Connect it to the app
+## Run it in the app
 
-The backend adapter resolves the requested scope using the signed-in user's permissions and supplies saved records the user may see. Use `ALL` only for an authorized consolidated view. The forecast snapshot uses the existing fields `run_id`, `bank_id`, `channel`, `as_of`, and `points`. Read it from saved data because the normal forecast route can generate a run when one is missing.
+Set `GROQ_API_KEY` in the root `.env`, restart FastAPI and open **Assistant** in the sidebar. Groq `openai/gpt-oss-120b` extracts an intent or draft from a synthetic question. FastAPI resolves bank and channel scope and supplies the facts. It uses the saved forecast when current and computes an in-memory forecast when a saved run is unavailable. The user opens the declaration form to submit a draft or starts a read-only comparison with the **Comparer les prévisions** button.
 
 ```python
 from forecast_assistant import answer_next_peak
@@ -50,7 +50,7 @@ For `find_event_overlaps`, pass a concrete authorized bank, the proposed `start`
 
 - `explain_forecast` returns the exact saved +1, +24 and +168 hour points, or a single point with `at`. Pass an `audience` of `operations`, `bank_admin`, `bank_user` or `manager` for different wording. Pass the saved model metrics and `history_span_hours` when known. Evaluation scores describe historical test points for the recorded engine, and limited evidence gets an explicit confidence note.
 - `hours[].attribution.top_drivers` and `hours[].attribution.breakdown` provide the data for a drivers tab. Pass `PointAttribution` records for the same run, bank, channel and hour. Their base and signed contributions are in tx/h. The reply checks that they add up to the saved estimate and reports discrepancies. The contribution percentages use the total forecast as the denominator.
-- The app currently stores seasonal references, event-level estimates and overall feature importance for each horizon. The hour-specific breakdown is available when the caller supplies additive contributions for that point. Historical model importance is returned separately. Event-level estimates carry their original period and cover the event's affected hours and channels.
+- The CatBoost adapter computes hourly contributions using the served ensemble and checks that they reconcile with the forecast. It shows signed shares for seasonal factors and event features. Individual event effects use a comparison with that event removed. Historical model importance and the recorded event-period effects remain available at their original level of detail.
 - `compare_past_event` takes a visible event ID and authorized hourly history for the same series. It matches a confirmed earlier occurrence with the same category and title apart from years. It pairs the saved forecast and observations at equal offsets from each event's start and reports the number of hours compared. Missing observations are skipped and observed zeros count.
 - `explain_deviation` uses the point's saved `observed` value. Its optional `labels` follow the column names in `peak_labels_train.csv`. It cites observations, visible rejected declarations, maintenance windows and historical annotations as evidence for hypotheses.
 - `interpret_event_date` supplies an `estime` hint for a calendar draft. For example, « vers le 15 » yields an indicative day of 15 and asks for confirmation of the month and hours. Persisting changes to a calendar entry or submitting a bank declaration uses the existing human-controlled workflow.

@@ -7,7 +7,7 @@
 //
 // Layout: numbered sections on the left, a live summary on the right (sticky on wide screens).
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   Alert, Badge, Button, Card, Chip, Grid, Group, Radio, Select, Slider, Stack, Text, Textarea, TextInput,
   ThemeIcon,
@@ -79,7 +79,17 @@ export default function DeclareEvent() {
   const { user } = useAuth();
   const isCentral = user.role === "central_admin";
   const [categories, setCategories] = useState([]);
-  const [form, setForm] = useState(EMPTY);
+  const { state } = useLocation();
+  const [assistantDraft, setAssistantDraft] = useState(state?.assistantDraft);
+  const [form, setForm] = useState(() => {
+    if (!assistantDraft) return EMPTY;
+    const { title, category, start, end, channels, impact, description, status } = assistantDraft;
+    return {
+      ...EMPTY, title, category, channels, description, impact: impact ?? "",
+      start: start?.slice(0, 16) ?? "", end: end?.slice(0, 16) ?? "",
+      status: status ?? EMPTY.status, confidence: assistantDraft.status ? null : EMPTY.confidence,
+    };
+  });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [apiError, setApiError] = useState(null);
@@ -128,6 +138,10 @@ export default function DeclareEvent() {
     { ok: Boolean(form.category), text: fr.eventForm.fields.category },
     { ok: Boolean(form.start && form.end && hours), text: fr.eventForm.period },
     { ok: form.channels.length > 0, text: fr.eventForm.fields.channels },
+    { ok: IMPACTS.includes(form.impact), text: fr.eventForm.fields.impact },
+    ...(isCentral && form.status === "estime"
+      ? [{ ok: form.confidence != null, text: fr.eventForm.fields.confidence }]
+      : []),
   ];
   const ready = checks.every((c) => c.ok);
 
@@ -140,6 +154,8 @@ export default function DeclareEvent() {
     if (!form.end) e.end = req;
     if (form.start && form.end && toIso(form.end) <= toIso(form.start)) e.end = fr.eventForm.errorEndBeforeStart;
     if (!form.channels.length) e.channels = req;
+    if (!IMPACTS.includes(form.impact)) e.impact = req;
+    if (isCentral && form.status === "estime" && form.confidence == null) e.confidence = req;
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -158,6 +174,7 @@ export default function DeclareEvent() {
       impact: form.impact,
       description: form.description.trim(),
       source_comment: form.source_comment.trim(),
+      ...(assistantDraft ? { assistant_draft: true } : {}),
       ...(isCentral
         ? { status: form.status, confidence: form.status === "estime" ? form.confidence : null }
         : { visibility: form.visibility }),
@@ -223,7 +240,7 @@ export default function DeclareEvent() {
                 {fr.eventForm.seeInCalendar}
               </Button>
               <Button variant="light" leftSection={<Icon name="plus" size={16} />}
-                      onClick={() => { setCreated(null); setForm(EMPTY); setErrors({}); }}>
+                      onClick={() => { setCreated(null); setForm(EMPTY); setErrors({}); setAssistantDraft(null); }}>
                 {fr.eventForm.declareAnother}
               </Button>
             </Group>
@@ -240,6 +257,12 @@ export default function DeclareEvent() {
       {apiError && <Alert color="red">{apiError}</Alert>}
       {fromDeviation && !created && (
         <Alert color="satim" variant="light" icon={<Icon name="info" size={16} />}>{fr.deviations.prefilled}</Alert>
+      )}
+      {assistantDraft && (
+        <Alert color="satim" variant="light" icon={<Icon name="sparkles" size={16} />}>
+          {fr.assistant.reviewNotice}
+          {assistantDraft.date_status === "estime" && ` ${fr.assistant.estimatedNotice}`}
+        </Alert>
       )}
 
       <Grid gutter="lg">
@@ -317,6 +340,7 @@ export default function DeclareEvent() {
                     ))}
                   </Grid>
                 </Radio.Group>
+                {errors.impact && <Text size="xs" c="red">{errors.impact}</Text>}
               </Section>
 
               <Section n={4} title={isCentral ? fr.eventForm.sections.status : fr.eventForm.sections.share}
@@ -329,10 +353,14 @@ export default function DeclareEvent() {
                     {form.status === "estime" && (
                       <div>
                         <Text size="sm" fw={500}>
-                          {fr.eventForm.fields.confidence} : {Math.round(form.confidence * 100)} %
+                          {form.confidence == null
+                            ? fr.assistant.confidenceNeeded
+                            : `${fr.eventForm.fields.confidence} · ${Math.round(form.confidence * 100)} %`}
                         </Text>
-                        <Slider min={0.1} max={1} step={0.05} value={form.confidence} onChange={set("confidence")}
+                        <Slider min={0.1} max={1} step={0.05} value={form.confidence ?? 0.5}
+                                onChange={set("confidence")} onChangeEnd={set("confidence")}
                                 label={(v) => `${Math.round(v * 100)} %`} mt={6} color="satim" />
+                        {errors.confidence && <Text size="xs" c="red">{errors.confidence}</Text>}
                       </div>
                     )}
                   </>
@@ -383,9 +411,11 @@ export default function DeclareEvent() {
                   : <Text size="sm" c="dimmed">{fr.eventForm.noChannel}</Text>}
               </Group>
               <Group gap={6}>
-                <Badge color={IMPACT_COLOR[form.impact]} variant="light">
-                  {fr.eventForm.fields.impact} : {label("impact", form.impact)}
-                </Badge>
+                {form.impact && (
+                  <Badge color={IMPACT_COLOR[form.impact]} variant="light">
+                    {fr.eventForm.fields.impact} : {label("impact", form.impact)}
+                  </Badge>
+                )}
                 {isCentral
                   ? <Badge color={colors.eventStatus[form.status] ?? "gray"} variant="outline">{label("eventStatus", form.status)}</Badge>
                   : <Badge color="gray" variant="outline">{label("visibility", form.visibility)}</Badge>}

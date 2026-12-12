@@ -7,6 +7,7 @@ const ADMINS = ["central_admin", "bank_admin"];
 export const MENU = [
   { key: "dashboard", path: "/", roles: ALL, icon: "dashboard", group: "pilotage" },
   { key: "forecasts", path: "/forecasts", roles: ALL, icon: "chart", group: "pilotage" },
+  { key: "assistant", path: "/assistant", roles: ALL, icon: "sparkles", group: "pilotage" },
   { key: "calendar", path: "/calendar", roles: ALL, icon: "calendar", group: "events" },
   { key: "declare", path: "/declare", roles: ALL, icon: "plus", group: "events" },
   { key: "validation", path: "/validation", roles: ADMINS, icon: "check", group: "events" },

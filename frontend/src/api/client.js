@@ -176,6 +176,7 @@ export const api = USE_MOCK
       // reference data
       getMeta: () => mock("meta"),
       getBanks: () => mock("banks"),
+      getAssistantStatus: () => Promise.resolve({ status: "live_only" }),
 
       // history + forecasts
       getHistory: () => mock("history"),
@@ -261,6 +262,8 @@ export const api = USE_MOCK
       // reference data
       getMeta: () => http("GET", "/meta"),
       getBanks: () => http("GET", "/banks"),
+      getAssistantStatus: () => http("GET", "/assistant/status"),
+      askAssistant: (body) => http("POST", "/assistant/ask", { body }),
 
       // history + forecasts. params: { bank_id, channel, start, end, freq } / { bank_id, channel, horizon, as_of, scenario }
       getHistory: (params) => http("GET", "/history", { params }),
@@ -282,7 +285,7 @@ export const api = USE_MOCK
         http("POST", `/events/${encodeURIComponent(id)}/approve`, { body: comment ? { comment } : {} }),
       rejectEvent: (id, comment) => http("POST", `/events/${encodeURIComponent(id)}/reject`, { body: { comment } }),
       getPendingEvents: () => http("GET", "/events/pending"),
-      getApprovalPreview: (id) => http("GET", `/events/${encodeURIComponent(id)}/approval-preview`),
+      getApprovalPreview: (id, params) => http("GET", `/events/${encodeURIComponent(id)}/approval-preview`, { params }),
       getCalendarWhatIf: (id, params) => http("GET", `/events/${encodeURIComponent(id)}/what-if`, { params }),
       getEventHistory: (id) => http("GET", `/events/${encodeURIComponent(id)}/history`),
 

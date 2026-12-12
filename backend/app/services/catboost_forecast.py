@@ -110,14 +110,18 @@ def forecast_bank(
             if "confidence" in preview_changes:
                 changes["confidence"] = preview_changes["confidence"]
         event_preview = (preview_event_id, changes)
-    history = None
-    if not cb.is_live(as_of):  # replay: rebuild the features from the transactions known at the origin only
-        tx = TransactionHourly
-        history = pd.read_sql(select(tx.bank_id, tx.channel, tx.ts.label("timestamp_hour"), tx.tx_count,
-                                     tx.declined_count).where(tx.bank_id == bank_id, tx.ts <= to_iso(as_of)),
-                              db.connection())
+    history = None if cb.is_live(as_of) else replay_history(db, bank_id, as_of)
     points, effects = cb.forecast(as_of=pd.Timestamp(as_of), bank_id=bank_id, calendar=calendar,
                                   declarations=declarations, audit=audit, history=history, event_preview=event_preview)
     for effect in effects:  # accented status from the model -> DB/API code
         effect["status"] = STATUSES.get(effect["status"], effect["status"])
     return points, effects
+
+
+def replay_history(db: Session, bank_id: str, as_of: datetime) -> pd.DataFrame:
+    """Transactions known at the replay origin, in the model's input format."""
+    tx = TransactionHourly
+    return pd.read_sql(
+        select(tx.bank_id, tx.channel, tx.ts.label("timestamp_hour"), tx.tx_count, tx.declined_count)
+        .where(tx.bank_id == bank_id, tx.ts <= to_iso(as_of)), db.connection(),
+    )

@@ -1,0 +1,57 @@
+.tf-assistant {
+  width: 100%;
+  max-width: 1100px;
+  margin-inline: auto;
+}
+
+.tf-assistant-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tf-assistant-question {
+  align-self: flex-end;
+  max-width: min(85%, 750px);
+  background: var(--mantine-primary-color-light);
+}
+
+.tf-assistant-prompt {
+  height: auto;
+  min-height: 40px;
+  padding-block: 8px;
+}
+
+.tf-assistant-prompt .mantine-Button-inner {
+  justify-content: flex-start;
+}
+
+.tf-assistant-prompt .mantine-Button-label,
+.tf-assistant-source .mantine-Button-label {
+  white-space: normal;
+  text-align: left;
+}
+
+.tf-assistant-detail,
+.tf-assistant-breakdown > div {
+  background: var(--mantine-color-default-hover);
+}
+
+.tf-assistant-breakdown > div {
+  padding: 8px;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.tf-assistant-sources {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.tf-assistant-source {
+  max-width: 100%;
+  height: auto;
+  min-height: 23px;
+}
+
+.tf-assistant-input {
+  flex: 1;
+  min-width: 0;
+}

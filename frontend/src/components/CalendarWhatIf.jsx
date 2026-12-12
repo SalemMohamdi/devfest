@@ -10,7 +10,7 @@ const copy = fr.whatIf;
 const impactOptions = Object.entries(fr.impact).map(([value, text]) => ({ value, label: text }));
 const selectProps = { allowDeselect: false, comboboxProps: { withinPortal: false } };
 
-function Comparison({ event, result, action }) {
+export function CalendarComparison({ event, result, action, comparisonLabel }) {
   if (!result.points.length) return <Alert color="gray">{fr.validation.preview.noData}</Alert>;
 
   const affected = result.points.filter((p) => p.yhat !== p.scenario_yhat);
@@ -51,7 +51,7 @@ function Comparison({ event, result, action }) {
       ) : (
         <Text size="sm" c="dimmed">{result.fallback ? fr.validation.preview.fallback : copy.noChange}</Text>
       )}
-      <ForecastChart forecast={result} events={[event]} comparison comparisonLabel={copy.curve[action]}
+      <ForecastChart forecast={result} events={[event]} comparison comparisonLabel={comparisonLabel ?? copy.curve[action]}
                      comparisonPeriod={shiftedPeriod} height={310} />
     </Stack>
   );
@@ -134,7 +134,7 @@ export default function CalendarWhatIf({ event, user, banks, preferredBank }) {
         </Stack>
       </form>
       {error && <Alert color="red">{error}</Alert>}
-      {result && <Comparison event={event} result={result} action={action} />}
+      {result && <CalendarComparison event={event} result={result} action={action} />}
     </Stack>
   );
 }

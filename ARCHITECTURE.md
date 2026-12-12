@@ -14,7 +14,7 @@
 | Timing | 3 working days (~10 h each). Deadline = end of Day 3 afternoon. Code freeze 3 hours before. |
 | Machines | Python 3.10+ and Node 18+ on every laptop. Plain commands. Docker is optional (Day 3, if time). |
 | Deployment | **Local demo on one laptop** = the plan. Google Cloud Run = nice-to-have (also earns points for Google tech). |
-| AI assistant | Gemini (Google AI Studio key) = **Day 3 extra**, only if the core demo is done. |
+| AI assistant | Optional Groq `openai/gpt-oss-120b` integration for the synthetic demo. |
 | Git | One GitHub repo, short-lived feature branches, pull requests, one person merges. |
 | Language | **UI in French** (data and jury are French-speaking; we show `confirmé`, `pic de volume attendu`). **Code, API and docs in English.** |
 
@@ -56,7 +56,7 @@ flowchart LR
 
     DB[(SQLite app.db<br/>banks, users, transactions,<br/>events, audit_log, alerts,<br/>forecast runs, rules)]
     CSV[(data/raw CSVs)]
-    GEM[[Gemini API<br/>optional]]
+    GROQ[[Groq API<br/>optional]]
 
     Browser -- "REST /api (JSON, JWT)" --> AUTH
     AUTH --> EVT & FC & AL & AUD & AI
@@ -70,7 +70,7 @@ flowchart LR
     CSV -- "seed.py (once)" --> DB
     CSV -- "clean.py" --> TRAIN
     TRAIN --> ART
-    AI -. "platform data only" .-> GEM
+    AI -. "synthetic questions and scoped catalog" .-> GROQ
 ```
 
 Same thing as ASCII, for the terminal:
@@ -121,7 +121,7 @@ Same thing as ASCII, for the terminal:
 | Charts | **Recharts** | `ComposedChart` = observed line + forecast line + **shaded band** in one component. | Chart.js (bands are harder), D3 (too low-level) |
 | Calendar | **FullCalendar** (month + list views) | A good-looking calendar in 30 lines, colors per status. | Writing our own grid |
 | Mobile | **Responsive web pages** (Mantine is responsive) | No second codebase. | Flutter/Android app (separate project, no time) |
-| AI (optional) | **Gemini** via `google-genai`, model name in `.env` (`GEMINI_MODEL`) | Fits criterion 7 (Google tech). Structured JSON output for event drafts. | Running a local LLM (heavy), letting the AI write to the DB (forbidden by the rules) |
+| AI (optional) | **Groq** via HTTPX, model name in `.env` (`GROQ_MODEL`) | Structured intent and event-draft fields. FastAPI resolves them against platform data. | A local LLM or model-controlled writes |
 | Hosting (optional) | **Google Cloud Run** (1 container: FastAPI serves the built React files) | One URL, free tier, Google tech. | Kubernetes, separate frontend hosting |
 | Background jobs | **None**: forecasts run on request (≈ 4,200 points in < 1 s) | Fewer moving parts. | Celery/Redis/Kafka (overkill) |
 
@@ -135,8 +135,8 @@ One Python environment at the repo root (backend imports `ml` directly). One Nod
 transaction-forecast/
 ├── README.md                 # setup, run, demo accounts, architecture summary, AI disclosure
 ├── UNDERSTANDING.md  DATA_NOTES.md  ARCHITECTURE.md  PLAN.md  TASKS.md  CLAUDE.md
-├── requirements.txt          # fastapi, uvicorn, sqlalchemy, pydantic, pyjwt, bcrypt, pandas, pyarrow, lightgbm, joblib, pytest, httpx, (google-genai)
-├── .env.example              # JWT_SECRET, AS_OF, DEMO_PASSWORD, GEMINI_API_KEY, GEMINI_MODEL
+├── requirements.txt          # API, forecasting and test dependencies
+├── .env.example              # JWT_SECRET, AS_OF, DEMO_PASSWORD, GROQ_API_KEY, GROQ_MODEL
 ├── data/
 │   ├── raw/                  # the 7 student-pack CSVs + data_dictionary.md (committed, read-only)
 │   └── processed/            # clean parquet files (git-ignored, produced by ml/clean.py)
@@ -490,18 +490,19 @@ The Calendar what-if compares one in-memory change at a time over the same 168-h
 ### 7.6 Optional
 | Method | Path | Who | Notes |
 |---|---|---|---|
+| GET | `/assistant/status` | any signed-in user | `{status}` reports availability for the synthetic demo. |
 | POST | `/assistant/parse-event` | any | `{text}` → `{draft: <event fields>, warnings[]}`. **Nothing is saved.** The user reviews it in the normal form, then calls `POST /events`. |
-| POST | `/assistant/ask` | any (scoped) | `{question}` → `{answer, sources:[{type, id}]}`. The context = only the forecasts/events/alerts this user may see. |
+| POST | `/assistant/ask` | any (scoped) | `{question, bank_id?, channel?, reference?}` → grounded answer and sources, with structured forecast details, a draft or a scenario when relevant. |
 | GET | `/wall` | any (scoped) | `{as_of, banks:[{bank_id, next_peak, alerts_open, max_capacity_pct}]}` for the wall display |
 
 ---
 
 ## 8. AI assistant (optional, Day 3) — guardrails
-1. **Input**: only platform data (synthetic), already filtered by `scope.py` for the current user. No other web/data source.
-2. **parse-event** returns a **draft**. The human edits and submits it through the normal form, so the normal validation rules + audit apply. Audit row `ASSISTANT_DRAFT`.
-3. **ask** answers from a JSON context (upcoming peaks, alerts, visible events) and must cite ids. If the answer is not in the context, it says "Je ne sais pas d'après les données de la plateforme".
-4. It can **never** call approve/reject/run endpoints. The backend gives it no tool that writes.
-5. If no `GEMINI_API_KEY` is set → the page shows "Assistant non configuré". The rest of the app is unaffected.
+1. Groq receives the synthetic question, the Algiers demo clock and scoped platform references. FastAPI gathers forecast, alert and event evidence for the signed-in user.
+2. The user edits and submits the draft through the existing declaration form. Normal validation rules apply, and submission records `ASSISTANT_DRAFT` in the audit log.
+3. The assistant cites platform data for its answers. A missing reference or inadequate evidence produces a clarification or an unavailable response.
+4. A user clicks **Comparer les prévisions** to run the existing read-only What-if routes for the event and their role. The pending approval preview accepts an optional simulated `impact`.
+5. The Assistant page reports configuration status using `DEMO_MODE` and `GROQ_API_KEY`.
 
 ---
 

@@ -14,7 +14,7 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from catboost import CatBoostRegressor
+from catboost import CatBoostRegressor, Pool
 
 from ml_catboost.features import CATEGORICALS, feature_columns
 
@@ -63,14 +63,37 @@ class ForecastModel:
             lgb.Booster(model_file=str(path / f"q{int(q * 100):02}.txt")) for q in QUANTILES
         ]
 
+    def _quantiles(self, cat, lgbm, magnitude):
+        primary = self.catboost.predict(cat, thread_count=2) * magnitude
+        secondary = np.column_stack([model.predict(lgbm, num_threads=2) for model in self.lightgbm]) * magnitude
+        return self.blend * primary + (1 - self.blend) * secondary
+
     def predictions(self, frame):
         """(n, 4) array of P10, P50, P90, P99 in tx/hour, calibrated; 0 when the channel is closed."""
         cat = model_inputs(frame, self.horizon)
         lgbm = model_inputs(frame, self.horizon, self.levels)
         magnitude = scale(frame)[:, None]
-        primary = self.catboost.predict(cat, thread_count=2) * magnitude
-        secondary = np.column_stack([model.predict(lgbm, num_threads=2) for model in self.lightgbm]) * magnitude
-        blended = self.blend * primary + (1 - self.blend) * secondary
+        blended = self._quantiles(cat, lgbm, magnitude)
         offsets = np.asarray([self.offsets.get((bank, channel), (0., 0.))
                               for bank, channel in zip(frame.bank_id, frame.channel)]) * magnitude
         return postprocess(blended, frame.is_closed, offsets[:, 0], offsets[:, 1])
+
+    def median_contributions(self, frame):
+        """Additive features and reference in tx/h for the quantile actually served as P50."""
+        cat = model_inputs(frame, self.horizon)
+        lgbm = model_inputs(frame, self.horizon, self.levels)
+        magnitude = scale(frame)[:, None]
+        raw = self._quantiles(cat, lgbm, magnitude)
+        # Postprocessing repairs quantile crossings by sorting. Explain the branch it selected.
+        quantile = np.argsort(raw, axis=1)[:, 1]
+        row = np.arange(len(frame))
+        shap = self.catboost.get_feature_importance(
+            data=Pool(cat, cat_features=list(CATEGORICALS)), type="ShapValues", thread_count=2,
+        )[row, quantile]
+        lightgbm = np.zeros_like(shap)
+        for index in np.unique(quantile):
+            selected = quantile == index
+            lightgbm[selected] = self.lightgbm[index].predict(lgbm.iloc[selected], pred_contrib=True, num_threads=2)
+        contributions = (self.blend * shap + (1 - self.blend) * lightgbm) * magnitude
+        contributions[np.asarray(frame.is_closed, dtype=bool) | (raw[row, quantile] <= 0)] = 0
+        return cat.columns, contributions

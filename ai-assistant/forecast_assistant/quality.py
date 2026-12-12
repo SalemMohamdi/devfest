@@ -8,11 +8,14 @@ from .formatting import number_label
 
 BENCHMARKED_HOURS = (1, 24, 168)
 _LIGHTGBM_RUNS = ("ml9_per_horizon_selection", "ml8_replay_to_2026_04_30")
+_CATBOOST_RUNS = ("catboost_ensemble", "catboost_ensemble_replay_to_2026_09_30")
 
 
 def _benchmark_engine(model: str, lead: int) -> str | None:
-    if model == "seasonal_baseline_with_uplift":
+    if model in ("seasonal_baseline_with_uplift", "baseline_seasonal_naive"):
         return "baseline"
+    if model in _CATBOOST_RUNS:
+        return "model"
     for name in _LIGHTGBM_RUNS:
         if model == name or (model.startswith(f"{name}_h") and f"h{lead}" in model[len(name) + 1:].split("_")):
             return "model"
@@ -38,7 +41,8 @@ def evaluation_context(
     if not isinstance(n, int) or n < 2 or not isinstance(wape, (int, float)) or not isfinite(wape) or wape < 0:
         return None
 
-    coverage = global_row.get("coverage_by_engine", {}).get(engine)
+    coverage = (global_row.get("coverage_80") if model in _CATBOOST_RUNS
+                else global_row.get("coverage_by_engine", {}).get(engine))
     result = {
         "horizon_hours": lead,
         "observations": n,

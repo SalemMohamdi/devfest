@@ -188,6 +188,9 @@ def create_event(body: EventIn, background: BackgroundTasks, db: Session = Depen
     audit.record(db, entity_type=_entity_type(e), entity_id=e.event_id, action="CREATE", actor_user_id=user.user_id,
                  field_changed=AUDIT_FIELD["status"], old_value=None, new_value=e.status,
                  comment=rule_applied or f"Création ({e.visibility}) : {e.title}")
+    if body.assistant_draft:
+        audit.record(db, entity_type=_entity_type(e), entity_id=e.event_id, action="ASSISTANT_DRAFT",
+                     actor_user_id=user.user_id, comment="Brouillon relu et soumis par l’utilisateur")
     db.commit()
     _refresh(background, db, user, e, "CREATE")
     return event_out(user, e, rule_applied)
@@ -270,20 +273,17 @@ def _refresh(background: BackgroundTasks, db: Session, user: User, e: Event, act
 
 
 @router.get("/{event_id}/approval-preview", response_model=ApprovalPreviewOut)
-def approval_preview(event_id: str, db: Session = Depends(get_db),
-                     user: User = Depends(get_current_user)) -> ApprovalPreviewOut:
+def approval_preview(event_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+                     impact: Literal["faible", "moyen", "eleve"] | None = None) -> ApprovalPreviewOut:
     """Forecast with and without approval of this pending declaration."""
-    return ApprovalPreviewOut(**forecasting.preview_approval(db, _validate(db, user, event_id)))
+    event = _validate(db, user, event_id)
+    return ApprovalPreviewOut(**forecasting.preview_approval(db, event, impact=impact))
 
 
-@router.get("/{event_id}/what-if", response_model=CalendarWhatIfOut)
-def calendar_what_if(
-    event_id: str, action: Literal["remove", "move", "impact", "confirm"],
-    bank_id: str | None = None, start: str | None = None, impact: str | None = None,
-    db: Session = Depends(get_db), user: User = Depends(get_current_user),
-) -> CalendarWhatIfOut:
-    """Compare the live forecast with one hypothetical change to a visible event."""
-    event = get_visible_event(db, user, event_id)
+def calendar_scenario(
+    user: User, event: Event, action: str, bank_id: str | None, start: str | None, impact: str | None,
+) -> tuple[str, dict | None]:
+    """The bank and hypothetical changes allowed by Calendar What-if."""
     shared = event.source == "calendar"
     active = event.status in ("confirme", "estime") if shared else event.status == "approuve"
     allowed = shared and event.status in ("estime", "propose") if action == "confirm" else (
@@ -318,7 +318,22 @@ def calendar_what_if(
         changes = {"impact": impact}
     elif action == "confirm":
         changes = {"status": "confirme", "confidence": 1.0}
+        if impact is not None:
+            _check_impact(impact)
+            changes["impact"] = impact
 
+    return selected_bank, changes
+
+
+@router.get("/{event_id}/what-if", response_model=CalendarWhatIfOut)
+def calendar_what_if(
+    event_id: str, action: Literal["remove", "move", "impact", "confirm"],
+    bank_id: str | None = None, start: str | None = None, impact: str | None = None,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> CalendarWhatIfOut:
+    """Compare the live forecast with one hypothetical change to a visible event."""
+    event = get_visible_event(db, user, event_id)
+    selected_bank, changes = calendar_scenario(user, event, action, bank_id, start, impact)
     return CalendarWhatIfOut(**forecasting.compare_calendar_event(db, event, selected_bank, changes))
 
 

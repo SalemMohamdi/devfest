@@ -11,7 +11,7 @@ from sqlalchemy import text
 from backend.app.config import ROOT, settings
 from backend.app import models  # noqa: F401  (registers every table on Base)
 from backend.app.db import Base, engine
-from backend.app.routers import admin, alerts, audit, auth, deviations, events, forecasts, history, meta, model
+from backend.app.routers import admin, alerts, assistant, audit, auth, deviations, events, forecasts, history, meta, model
 from backend.app.timeutil import to_iso
 
 app = FastAPI(
@@ -53,7 +53,6 @@ def health() -> dict:
     }
 
 
-# Routers (assistant / wall are P3, added in BE-12 if the team says go)
 api.include_router(auth.router)
 api.include_router(meta.router)
 api.include_router(history.router)
@@ -64,6 +63,7 @@ api.include_router(deviations.router)
 api.include_router(admin.router)
 api.include_router(audit.router)
 api.include_router(model.router)
+api.include_router(assistant.router)
 
 app.include_router(api)
 

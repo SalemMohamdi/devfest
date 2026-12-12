@@ -137,6 +137,7 @@ def summarize_alerts(
     authorized_bank_id: str,
     as_of: str,
     hours: int = 24,
+    limit: int | None = None,
 ) -> AlertAnswer:
     """Summarize new alerts that overlap the requested window, ordered by priority and time."""
     unavailable: AlertAnswer = {
@@ -172,7 +173,10 @@ def summarize_alerts(
     selected.sort(key=lambda entry: (PRIORITY_ORDER.get(entry[0]["priority"], 3), entry[1], entry[0]["alert_id"]))
     answer = [f"Brief de relève pour {selection} {window} (heure d’Alger)."]
     sources: list[AlertSource | EventSource | ForecastSource] = []
-    for alert, start, end in selected:
+    for alert, start, end in selected[:limit]:
         answer.append(f"- {_alert_description(alert, start, end)}")
         sources.append(_alert_source(alert))
+    if limit is not None and len(selected) > limit:
+        remaining = len(selected) - limit
+        answer.append(f"{remaining} autre(s) alerte(s) dans ce créneau. Consultez la page Alertes.")
     return {"status": "ok", "answer": "\n".join(answer), "sources": sources}

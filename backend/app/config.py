@@ -2,6 +2,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]  # repo root
@@ -21,8 +22,13 @@ class Settings(BaseSettings):
     as_of: str = "2026-10-31T23:00:00+01:00"  # demo clock = end of training data
     forecast_model: str = "lightgbm"  # catboost (team ensemble) | lightgbm (M1) | baseline (fallback)
 
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    groq_api_key: SecretStr = SecretStr("")
+    groq_model: str = "openai/gpt-oss-120b"
+
+    @field_validator("forecast_model")
+    @classmethod
+    def normalize_forecast_model(cls, value: str) -> str:
+        return value.strip().lower()
 
     @property
     def cors_list(self) -> list[str]:

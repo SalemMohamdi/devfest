@@ -180,6 +180,52 @@ def _explain(buckets, timeline, forecast, events, origin, overrides, pending=())
     return explanations
 
 
+def _event_context(origin, bank_id, calendar, declarations, audit):
+    timeline = EventTimeline(calendar, declarations, audit, bank_metadata().loc[[bank_id]])
+    # Live calls use recent app changes. Replays use the version known at the forecast origin.
+    seeded = _seed_audit_ids()
+    overrides = {eid for eid, actions in timeline.actions.items()
+                 if any(action["audit_id"] not in seeded for action in actions)} if is_live(origin) else set()
+    return timeline, overrides
+
+
+def hourly_contributions(*, as_of, bank_id, calendar, declarations, audit, hours, channel, history=None):
+    """Feature contributions for selected hours and per-event estimates from removing one event."""
+    origin = pd.Timestamp(as_of)
+    timeline, overrides = _event_context(origin, bank_id, calendar, declarations, audit)
+    for horizon, rows, model in _buckets(origin, bank_id, history):
+        rows = rows.loc[rows.timestamp_hour.isin(hours)]
+        if channel != "ALL":
+            rows = rows.loc[rows.channel.eq(channel)]
+        if rows.empty:
+            continue
+
+        features = attach_events(rows, timeline, overrides=overrides)
+        names, shap = model.median_contributions(features)
+        official = model.predictions(features)[:, 1]
+        effect_by_hour = {}
+        for event_id, versions in timeline.versions.items():
+            event = versions[-1] if event_id in overrides and versions else timeline.at(event_id, origin)
+            if event is None or event.status not in ("confirmé", "estimé", "approuvé"):
+                continue
+            selected = features.timestamp_hour.between(
+                pd.Timestamp(event.start, tz="UTC"), pd.Timestamp(event.end, tz="UTC"),
+            ) & features.channel.isin(event.channels)
+            if not selected.any():
+                continue
+            without = copy(timeline)
+            without.versions = {eid: value for eid, value in timeline.versions.items() if eid != event_id}
+            selected_rows = features.loc[selected, rows.columns]
+            reference = model.predictions(attach_events(selected_rows, without, overrides=overrides))[:, 1]
+            for ts, effect in zip(features.loc[selected, "timestamp_hour"], official[selected] - reference):
+                effects = effect_by_hour.setdefault(ts, {})
+                effects[event_id] = effects.get(event_id, 0.0) + float(effect)
+
+        for ts, group in features.groupby("timestamp_hour", sort=False).indices.items():
+            values = shap[group].sum(axis=0)
+            yield ts, float(values[-1]), dict(zip(names, map(float, values[:-1]))), effect_by_hour.get(ts, {})
+
+
 def forecast(*, as_of, bank_id, calendar, declarations, audit, history=None, event_preview=None):
     """Forecast + event effects of ONE bank for the 168 h after `as_of`.
 
@@ -193,13 +239,7 @@ def forecast(*, as_of, bank_id, calendar, declarations, audit, history=None, eve
     with None changes for removal."""
     origin = pd.Timestamp(as_of)
     buckets = _buckets(origin, bank_id, history)
-    timeline = EventTimeline(calendar, declarations, audit, bank_metadata().loc[[bank_id]])
-    # Live: events created or changed in the app carry the real wall-clock time (after the demo clock): use their
-    # latest version. Seeded events keep the availability recorded in the student pack's audit log.
-    # Replay: no override, every event is taken as it was known at the origin (point in time, no peeking).
-    seeded = _seed_audit_ids()
-    overrides = {eid for eid, actions in timeline.actions.items()
-                 if any(action["audit_id"] not in seeded for action in actions)} if is_live(origin) else set()
+    timeline, overrides = _event_context(origin, bank_id, calendar, declarations, audit)
     official = _predict(buckets, timeline, overrides)
     if event_preview is not None:
         event_id, changes = event_preview

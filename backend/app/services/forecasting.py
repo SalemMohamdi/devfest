@@ -369,7 +369,7 @@ def _comparison_totals(
     ]
 
 
-def preview_approval(db: Session, event: Event) -> dict:
+def preview_approval(db: Session, event: Event, impact: str | None = None) -> dict:
     """Compare hourly volumes on the event's channels using a single live origin. No stored run is needed."""
     as_of = check_as_of(None)
     start = parse_iso(event.start).replace(minute=0, second=0, microsecond=0)
@@ -396,9 +396,10 @@ def preview_approval(db: Session, event: Event) -> dict:
         return preview
 
     bank = db.get(Bank, event.bank_id)
-    result = _forecast_comparison(
-        db, bank, as_of, event, {"status": "approuve", "validated_at": to_iso(as_of)},
-    )
+    changes = {"status": "approuve", "validated_at": to_iso(as_of)}
+    if impact is not None:
+        changes["impact"] = impact
+    result = _forecast_comparison(db, bank, as_of, event, changes)
     preview["fallback"] = result is None
     if result is None:
         if preview["window"] is None:
@@ -457,6 +458,20 @@ def create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime, re
         return _create_run(db, user, bank_ids, as_of, reason)
 
 
+def calculate_forecast(
+    db: Session, banks: list[Bank], as_of: datetime, rules: list[AlertRule],
+) -> tuple[list[dict], list[dict], str]:
+    """Compute the forecast through the normal fallback chain, without saving a run."""
+    chosen = catboost_forecast(db, banks, as_of, rules)
+    if chosen is not None:
+        (points, explanations), model = chosen
+        return points, explanations, model
+    if (result := ml_forecast(db, banks, as_of)) is not None:
+        points, explanations = result
+        return points, explanations, ml_model_name(as_of)
+    return baseline_forecast(db, banks, as_of, rules), [], BASELINE_MODEL
+
+
 def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime, reason: str | None = None) -> ForecastRun:
     """Compute + store a run for these banks, generate its alerts, audit it, commit. Returns the run.
     Alerts only for runs at the demo clock (AS_OF): a replay run looks at the past and must not
@@ -470,13 +485,7 @@ def _create_run(db: Session, user: User, bank_ids: list[str], as_of: datetime, r
     banks = list(db.scalars(select(Bank).where(Bank.bank_id.in_(bank_ids)).order_by(Bank.bank_id)))
     rules = list(db.scalars(select(AlertRule)))
 
-    chosen = catboost_forecast(db, banks, as_of, rules)
-    if chosen is not None:
-        (points, explanations), model = chosen
-    elif (result := ml_forecast(db, banks, as_of)) is not None:
-        (points, explanations), model = result, ml_model_name(as_of)
-    else:
-        points, explanations, model = baseline_forecast(db, banks, as_of, rules), [], BASELINE_MODEL
+    points, explanations, model = calculate_forecast(db, banks, as_of, rules)
 
     run = ForecastRun(run_id=_next_run_id(db), as_of=to_iso(as_of), created_at=started,
                       created_by=user.user_id, bank_ids=",".join(bank_ids), model_version=model, scenario=False)

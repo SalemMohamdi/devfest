@@ -142,7 +142,7 @@ function ChartTooltip({ active, payload, events, daily, alertDots, comparison, f
 
 export default function ForecastChart({
   history, forecast, events = [], hours = 168, daily = false, height = 360, comparison = false,
-  comparisonLabel, comparisonPeriod, alertDots = false,
+  comparisonLabel, comparisonPeriod, focusAt, alertDots = false,
 }) {
   const theme = useMantineTheme();
   // Axis, grid and observed-line colors follow the color scheme (the wall screen is dark).
@@ -252,6 +252,9 @@ export default function ForecastChart({
         {asOf && asOf >= first && asOf <= last && (
           <ReferenceLine x={asOf} stroke={ink} strokeDasharray="4 3"
                          label={{ value: fr.ui.now, position: "top", fontSize: 11, fill: ink }} />
+        )}
+        {!daily && focusAt && rows.some((row) => row.ts === focusAt) && (
+          <ReferenceLine x={focusAt} stroke={theme.colors.orange[6]} strokeWidth={2} strokeDasharray="4 3" />
         )}
 
         {!comparison && !daily && (

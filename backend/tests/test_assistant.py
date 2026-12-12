@@ -1,0 +1,203 @@
+"""Exercise the application routes with a simulated Groq response and the synthetic database."""
+import json
+from functools import lru_cache
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+from sqlalchemy import func, select
+
+from backend.app.config import Settings, settings
+from backend.app.db import SessionLocal
+from backend.app.main import app
+from backend.app.models import Alert, AuditLog, Event, ForecastPoint, ForecastRun
+from backend.app.services import assistant_data, assistant_provider, forecasting
+
+client = TestClient(app)
+CENTRAL, BANK = "USR_ADM_00", "USR_B01_U01"
+
+
+@lru_cache
+def auth(user_id):
+    response = client.post("/api/auth/login", json={"user_id": user_id, "password": settings.demo_password})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def counts():
+    with SessionLocal() as db:
+        return [db.scalar(select(func.count()).select_from(table))
+                for table in (Event, ForecastRun, ForecastPoint, Alert, AuditLog)]
+
+
+@pytest.fixture
+def groq(monkeypatch):
+    calls = []
+    stub = {"intent": {"action": "next_peak"}, "status": 200}
+    monkeypatch.setattr(settings, "demo_mode", True)
+    monkeypatch.setattr(settings, "groq_api_key", SecretStr("test-double"))
+    monkeypatch.setattr(settings, "groq_model", "openai/gpt-oss-120b")
+
+    def post(url, **kwargs):
+        calls.append((url, kwargs))
+        return httpx.Response(
+            stub["status"], request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"content": json.dumps(stub["intent"])}}]},
+        )
+
+    monkeypatch.setattr(assistant_provider.httpx, "post", post)
+    return stub, calls
+
+
+def ask(question, user=CENTRAL, **scope):
+    return client.post("/api/assistant/ask", json={"question": question, **scope}, headers=auth(user))
+
+
+def test_assistant_requires_auth_and_demo_key(groq, monkeypatch):
+    _, calls = groq
+    assert client.post("/api/assistant/ask", json={"question": "Prochain pic ?"}).status_code == 401
+    assert client.get("/api/assistant/status", headers=auth(BANK)).json() == {"status": "ready"}
+    monkeypatch.setattr(settings, "groq_api_key", SecretStr(""))
+    assert ask("Prochain pic ?", BANK).status_code == 503
+    monkeypatch.setattr(settings, "demo_mode", False)
+    assert client.get("/api/assistant/status", headers=auth(BANK)).json() == {"status": "demo_only"}
+    assert not calls
+
+
+def test_provider_contract_and_bank_isolation(groq):
+    stub, calls = groq
+    stub["intent"] = {"action": "next_peak", "bank_id": "BNK_02"}
+    assert ask("Prochain pic ?", BANK).status_code == 403
+    assert ask("Prochain pic pour BNK_02 ?", BANK).status_code == 403
+    assert len(calls) == 1
+    url, request = calls[0]
+    assert url == "https://api.groq.com/openai/v1/chat/completions"
+    assert request["headers"]["Authorization"] == "Bearer test-double"
+    assert request["json"]["model"] == "openai/gpt-oss-120b"
+    assert request["json"]["response_format"] == {"type": "json_object"}
+    payload = json.loads(request["json"]["messages"][-1]["content"])
+    assert payload["question"] == "Prochain pic ?"
+    assert list(payload["platform"]["banks"]) == ["BNK_01"]
+    assert request["json"].get("tools") is None
+    assert "test-double" not in str(request["json"])
+
+
+def test_provider_errors_keep_the_app_session(groq):
+    stub, _ = groq
+    stub["status"] = 401
+    assert ask("Prochain pic ?", BANK).status_code == 503
+    stub["status"] = 429
+    assert ask("Prochain pic ?", BANK).status_code == 429
+    stub["status"] = 200
+    stub["intent"] = {"action": "publish_event", "event_ref": "DEC_0043"}
+    assert ask("Publie cet événement.", BANK).status_code == 502
+
+
+def test_approximate_draft_supplies_review_fields_without_writing(groq):
+    stub, _ = groq
+    stub["intent"] = {"action": "draft_event", "draft": {
+        "title": "Campagne de paiement AADL", "category": "tranche_aadl",
+        "start": "2026-11-15T10:00:00+01:00", "end": "2026-11-15T18:00:00+01:00",
+    }}
+    before = counts()
+    response = client.post("/api/assistant/parse-event", headers=auth(CENTRAL), json={
+        "text": "Campagne de paiement AADL vers le 15, à confirmer",
+    })
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["status"] == "draft"
+    assert result["draft"]["status"] == "estime"
+    assert result["draft"]["start"] is result["draft"]["end"] is None
+    assert result["draft"]["category"] is None  # tranche_aadl applies only to bank declarations
+    assert result["warnings"]
+    assert counts() == before
+
+
+def test_draft_checks_visible_declaration_conflicts(groq):
+    stub, _ = groq
+    stub["intent"] = {"action": "draft_event", "draft": {
+        "title": "Campagne test", "category": "billetterie_en_ligne",
+        "start": "2026-11-05T10:00:00+01:00", "end": "2026-11-05T19:00:00+01:00",
+        "channels": ["ECOMMERCE"], "impact": "eleve",
+    }}
+    before = counts()
+    result = ask("Prépare un brouillon pour le 5 novembre, de 10h à 19h, E-commerce, impact élevé.",
+                 bank_id="BNK_04").json()
+    assert result["draft"]["category"] is None
+    assert "DEC_0043" in [event["event_id"] for event in result["overlaps"]]
+    assert counts() == before
+
+
+def test_assistant_approval_preview_respects_visibility_and_uses_changed_impact(groq, monkeypatch):
+    stub, _ = groq
+    stub["intent"] = {"action": "what_if", "event_ref": "DEC_0043", "scenario": "approve", "impact": "eleve"}
+    assert ask("Et si on approuvait DEC_0043 ?", BANK).json()["status"] == "unavailable"
+
+    plan = ask("Et si on approuvait DEC_0043 avec un impact élevé ?").json()
+    assert plan["scenario"]["bank_id"] == "BNK_04"
+    assert plan["scenario"]["impact"] == "eleve"
+    assert plan["scenario"]["event"]["impact"] == "faible"
+
+    runs = []
+    original = forecasting._forecast_comparison
+
+    def compare(*args):
+        runs.append(args[-1].copy())
+        return original(*args)
+
+    monkeypatch.setattr(forecasting, "_forecast_comparison", compare)
+    before = counts()
+    url = "/api/events/DEC_0043/approval-preview"
+    assert client.get(url, headers=auth(BANK)).status_code == 404
+    normal = client.get(url, headers=auth(CENTRAL))
+    alternate = client.get(url, params={"impact": "eleve"}, headers=auth(CENTRAL))
+    assert normal.status_code == alternate.status_code == 200
+    assert normal.json()["points"] and alternate.json()["points"]
+    assert runs[1]["impact"] == "eleve"
+    assert normal.json()["points"][0]["yhat"] == alternate.json()["points"][0]["yhat"]
+    assert counts() == before
+
+
+def test_catboost_live_explanation_reconciles_read_only(groq, monkeypatch):
+    pytest.importorskip("catboost")
+    stub, _ = groq
+    monkeypatch.setattr(settings, "forecast_model", "catboost")
+    monkeypatch.setattr(assistant_data, "saved_runs", lambda *args: {})
+    stub["intent"] = {"action": "explain_forecast"}
+    before = counts()
+    response = ask("Explique les prévisions à +1 h, +24 h et +168 h.", BANK, channel="GAB")
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert [hour["lead_hours"] for hour in result["hours"]] == [1, 24, 168]
+    for hour in result["hours"]:
+        assert hour["range"]["lo"] <= hour["yhat"] <= hour["range"]["hi"]
+        assert hour["evaluation"]["coverage_pct"] > 0
+        assert hour["attribution"]["status"] == "ok"
+        contribution_total = sum(hour["attribution"]["breakdown"].values())
+        assert contribution_total == pytest.approx(hour["yhat"], abs=0.051)
+        assert hour["attribution"]["top_drivers"]
+    assert result["sources"][0]["calculated"]
+    assert any("hour_share_pct" in effect for hour in result["hours"] for effect in hour["event_effects"])
+    assert counts() == before
+
+
+def test_replay_and_past_comparison_use_platform_observations(groq, monkeypatch):
+    stub, _ = groq
+    monkeypatch.setattr(settings, "forecast_model", "baseline")
+    before = counts()
+    stub["intent"] = {"action": "explain_deviation", "at": "2026-10-28T17:00:00+01:00"}
+    replay = ask("Explique l’écart le 28 octobre à 17 h.", BANK, channel="GAB").json()
+    assert replay["status"] in ("ok", "no_deviation")
+    assert replay["deviation"]["observed"] is not None
+    assert replay["sources"][0]["bank_id"] == "BNK_01"
+
+    stub["intent"] = {"action": "compare_event", "event_ref": "CAL_0010"}
+    comparison = ask("Compare CAL_0010 à la même période l’an dernier.", BANK, channel="GAB").json()
+    assert comparison["comparison"]["matched_hours"] > 0
+    assert any(source["type"] == "history" for source in comparison["sources"])
+    assert counts() == before
+
+
+def test_uppercase_catboost_setting_is_normalized():
+    assert Settings(forecast_model=" CatBoost ").forecast_model == "catboost"

@@ -3,7 +3,7 @@
 // (the normal POST /events and its validation rules), "Ignorer" needs a comment and is audited.
 // Scope comes from the server (bank roles: own bank; central admin: all banks + per-bank counts).
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Alert, Badge, Button, Card, Center, Group, Loader, Modal, SegmentedControl, SimpleGrid, Stack, Text, Textarea,
 } from "@mantine/core";
@@ -21,10 +21,11 @@ const STATUSES = ["a_traiter", "explique", "ignore"];
 const STATUS_COLOR = { a_traiter: "orange", explique: "gray", ignore: "gray" };
 const dec = (x) => String(x).replace(".", ",");
 
-function DeviationCard({ d, canDeclare, onDeclare, onDismiss }) {
+function DeviationCard({ d, canDeclare, onDeclare, onDismiss, highlighted }) {
   const up = d.direction === "hausse";
   return (
-    <Card withBorder radius="md" padding="md">
+    <Card id={d.deviation_id} withBorder radius="md" padding="md"
+          style={highlighted ? { borderColor: "var(--mantine-color-orange-6)" } : undefined}>
       <Group justify="space-between" wrap="nowrap" gap="xs" mb={6}>
         <Group gap={8} wrap="nowrap">
           <Badge color={up ? "satim" : "blue"} variant="light">{t.direction[d.direction]}</Badge>
@@ -87,6 +88,8 @@ function DeviationCard({ d, canDeclare, onDeclare, onDismiss }) {
 export default function Deviations() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const highlight = params.get("deviation");
   const isCentral = user.role === "central_admin";
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -101,12 +104,23 @@ export default function Deviations() {
     api.getDeviations().then(setData).catch((err) => setError(err.message));
   }, []);
 
+  useEffect(() => {
+    const item = data?.items.find((d) => d.deviation_id === highlight);
+    if (!item) return;
+    setTab(item.status);
+    if (isCentral) setBank(item.bank_id);
+  }, [data, highlight, isCentral]);
+
   const totals = useMemo(() => {
     const c = { a_traiter: 0, explique: 0, ignore: 0 };
     (data?.items ?? []).forEach((d) => { if (!bank || d.bank_id === bank) c[d.status] += 1; });
     return c;
   }, [data, bank]);
   const shown = (data?.items ?? []).filter((d) => d.status === tab && (!bank || d.bank_id === bank));
+
+  useEffect(() => {
+    if (highlight) document.getElementById(highlight)?.scrollIntoView({ block: "nearest" });
+  }, [data, highlight, tab, bank]);
 
   const declare = (d) => {
     const p = new URLSearchParams({
@@ -174,6 +188,7 @@ export default function Deviations() {
             <SimpleGrid type="container" cols={{ base: 1, "820px": 2, "1240px": 3 }} spacing="sm">
               {shown.map((d) => (
                 <DeviationCard key={d.deviation_id} d={d} canDeclare={!isCentral} onDeclare={declare}
+                               highlighted={d.deviation_id === highlight}
                                onDismiss={(x) => { setDismissing(x); setComment(""); setDismissError(null); }} />
               ))}
             </SimpleGrid>

@@ -87,8 +87,6 @@ def point_drivers(
         volume = factor["tx_per_hour"]
         breakdown[factor["group"]] += volume
         label = factor["label"]
-        if factor["group"] == "event" and not factor.get("event_id"):
-            label = "Effets d’événements"
         share = round(100 * volume / yhat, 1) if yhat else None
         explanation = f"{label} représente {signed_label(volume)} tx/h"
         if factor["group"] == "event":

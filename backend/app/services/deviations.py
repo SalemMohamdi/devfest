@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from backend.app.models import AlertRule, DeviationReview, Event, ForecastPoint, TransactionHourly
 from backend.app.scope import bank_can_see_event
 from backend.app.services.alerts import _groups
-from backend.app.timeutil import parse_iso, to_iso
+from backend.app.timeutil import to_iso
 
 SPIKE_FACTOR = 1.8
 DROP_FACTOR = 0.5
@@ -88,7 +88,6 @@ def find(points: list[dict], bank_id: str, events: list[Event], min_vol: float) 
 
 def for_banks(db: Session, runs: dict[str, str], as_of) -> list[dict]:
     """All periods of these banks' replay runs, with their status (a_traiter / explique / ignore)."""
-    end = to_iso(as_of)
     events = list(db.scalars(select(Event)))
     reviews = {r.deviation_id: r for r in db.scalars(select(DeviationReview).where(DeviationReview.bank_id.in_(runs)))}
     min_vol = min_volume(db)
@@ -97,16 +96,7 @@ def for_banks(db: Session, runs: dict[str, str], as_of) -> list[dict]:
         points = [dict(r._mapping) for r in db.execute(
             select(ForecastPoint.channel, ForecastPoint.ts, ForecastPoint.lead, ForecastPoint.yhat, ForecastPoint.lo,
                    ForecastPoint.hi).where(ForecastPoint.run_id == run_id, ForecastPoint.bank_id == bank_id))]
-        if not points:
-            continue
-        first = min(p["ts"] for p in points)
-        observed = {(r.channel, r.ts): r.tx_count for r in db.execute(
-            select(TransactionHourly.channel, TransactionHourly.ts, TransactionHourly.tx_count)
-            .where(TransactionHourly.bank_id == bank_id, TransactionHourly.ts >= first, TransactionHourly.ts <= end))}
-        for p in points:
-            p["observed"] = observed.get((p["channel"], p["ts"]))
-        points = [p for p in points if parse_iso(p["ts"]) <= as_of]
-        for item in find(points, bank_id, events, min_vol):
+        for item in find_observed(db, points, bank_id, as_of, events, min_vol):
             review = reviews.get(item["deviation_id"])
             item["status"] = "ignore" if review else ("explique" if item["linked_event_ids"] else "a_traiter")
             item["review"] = ({"actor_user_id": review.actor_user_id, "reviewed_at": review.reviewed_at,
@@ -114,3 +104,18 @@ def for_banks(db: Session, runs: dict[str, str], as_of) -> list[dict]:
             items.append(item)
     order = {"a_traiter": 0, "explique": 1, "ignore": 2}
     return sorted(items, key=lambda i: (order[i["status"]], i["start"]), reverse=False)
+
+
+def find_observed(db: Session, points: list[dict], bank_id: str, as_of, events: list[Event],
+                  min_vol: float) -> list[dict]:
+    """Compare raw forecast points with observed hours, for either saved or in-memory runs."""
+    if not points:
+        return []
+    first, end = min(p["ts"] for p in points), to_iso(as_of)
+    observed = {(r.channel, r.ts): r.tx_count for r in db.execute(
+        select(TransactionHourly.channel, TransactionHourly.ts, TransactionHourly.tx_count)
+        .where(TransactionHourly.bank_id == bank_id, TransactionHourly.ts >= first, TransactionHourly.ts <= end))}
+    return find(
+        [{**p, "observed": observed.get((p["channel"], p["ts"]))} for p in points if p["ts"] <= end],
+        bank_id, events, min_vol,
+    )

@@ -42,6 +42,18 @@ cd frontend; npm run dev
 
 Mac / Linux: use `.venv/bin/python` instead of `.venv\Scripts\python.exe`. API documentation (Swagger): http://localhost:8000/docs.
 
+### Enable the assistant
+
+Add your Groq key to the repository-root `.env` and restart FastAPI. The model defaults to `openai/gpt-oss-120b`.
+
+```dotenv
+GROQ_API_KEY=your_groq_key
+GROQ_MODEL=openai/gpt-oss-120b
+DEMO_MODE=true
+```
+
+Open **Assistant** from the sidebar with the frontend connected to the API (`VITE_USE_MOCK=false`). Try **Facteurs de prévision**, **Brouillon AADL** or **Simuler une approbation** as a validator. The declaration form handles submission and approval. The What-if chart uses the app’s forecast engine and keeps the comparison in memory.
+
 **A 5-minute tour**
 1. **`USR_B01_U01` → Tableau de bord.** Forecast for the next 7 days with its 80 % range, the +1 h / +24 h / +7 jours cards, and the estimated effect of calendar events.
 2. **`USR_B01_U01` → Déclarer un événement:** *Billetterie en ligne*, Nov 5 10:00 → 22:00, channel E-commerce, impact *Élevé*, diffusion *Publié immédiatement*. The server forces it to **En attente**: a bank can't change the shared forecast on its own. On the dashboard, the "si approuvé" switch shows what it would change.
@@ -71,7 +83,7 @@ All data is synthetic. Details: [UNDERSTANDING.md](UNDERSTANDING.md).
 ## Current status
 | Area | Done | Left |
 |---|---|---|
-| Backend (FastAPI) | BE-1 → BE-11: login, isolation, history, events + validation, approve/reject, alerts, admin, audit, real ML plugged in | BE-12 (optional AI assistant) |
+| Backend (FastAPI) | BE-1 → BE-12: login, isolation, history, events + validation, approve/reject, alerts, admin, audit, forecasting and the optional Groq assistant | — |
 | ML | ML-1 → ML-10: cleaning, features, LightGBM ×3, calibrated bands, declared-event effects, per-horizon selection, final retrain, model card | — |
 | Frontend (React) | FE-1 → FE-8: layout, login, dashboard (with "Effet estimé" and "si approuvé"), calendar, declare form, validation queue, model quality · Alerts, Audit and Administration pages | — |
 | Tests & QA | 243 passing (`pytest backend/tests ml/tests`) · DO-8 QA pass with every role, bugs fixed ([docs/bugs.md](docs/bugs.md)) | manual UI pass of `docs/security_checklist.md` · fresh-clone test on a 2nd laptop |
@@ -203,4 +215,4 @@ LightGBM is served at a horizon only because it beats the baseline there. Limit 
 Peaks here use the team's rule (forecast ≥ 1.35 × usual level); the app alerts at +30 % (editable in Administration).
 
 ## AI tools disclosure
-_TODO: list every AI tool and model used during development (e.g. Claude Code with Claude Opus 5.5 for planning, data analysis and code; Gemini for the in-app assistant if built)._
+The in-app assistant uses Groq `openai/gpt-oss-120b` to interpret questions and structure event drafts. The app calculates forecast answers and attaches sources. _TODO: list other AI tools used during development._

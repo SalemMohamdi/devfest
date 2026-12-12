@@ -163,6 +163,7 @@ class EventIn(BaseModel):
     visibility: str = "soumis_validation"  # publie_immediatement | soumis_validation | organisation_uniquement
     confidence: float | None = Field(None, ge=0, le=1)
     status: str | None = None  # central admin: confirme | estime | propose
+    assistant_draft: bool = False
 
 
 class EventPatch(BaseModel):

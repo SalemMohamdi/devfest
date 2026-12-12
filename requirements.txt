@@ -20,9 +20,8 @@ catboost==1.2.8
 scikit-learn==1.9.1
 joblib==1.6.0
 
-# --- Tests ---
-pytest==9.2.0
+# --- HTTP client (Groq and tests) ---
 httpx==0.29.0
 
-# --- Optional AI assistant (P3) ---
-google-genai==3.9.0
+# --- Tests ---
+pytest==9.2.0

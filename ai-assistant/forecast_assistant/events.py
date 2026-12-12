@@ -25,6 +25,8 @@ class EventSource(TypedDict):
     type: Literal["event"]
     id: str
     bank_id: str | None
+    title: str
+    start: str
 
 
 class EventOverlap(TypedDict):
@@ -43,7 +45,8 @@ class OverlapAnswer(TypedDict):
 
 
 def event_source(event: VisibleEvent) -> EventSource:
-    return {"type": "event", "id": event["event_id"], "bank_id": event["bank_id"]}
+    return {"type": "event", "id": event["event_id"], "bank_id": event["bank_id"],
+            "title": event["title"], "start": event["start"]}
 
 
 def event_matches_selection(event: VisibleEvent, bank_id: str, channel: str) -> bool:

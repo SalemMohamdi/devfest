@@ -37,6 +37,7 @@ class ForecastSnapshot(TypedDict):
     points: list[ForecastPoint]
     explanations: NotRequired[list[ForecastEffect]]
     model: NotRequired[str]
+    calculated: NotRequired[bool]
 
 
 class ForecastSource(TypedDict):
@@ -46,6 +47,7 @@ class ForecastSource(TypedDict):
     channel: str
     as_of: str
     ts: NotRequired[str]
+    calculated: NotRequired[bool]
 
 
 class ForecastAnswer(TypedDict):
@@ -56,15 +58,18 @@ class ForecastAnswer(TypedDict):
 
 def forecast_source(forecast: ForecastSnapshot) -> ForecastSource | None:
     run_id = forecast["run_id"]
-    if not run_id:
+    if not run_id and not forecast.get("calculated"):
         return None
-    return {
+    source: ForecastSource = {
         "type": "forecast",
-        "id": run_id,
+        "id": run_id or forecast["as_of"],
         "bank_id": forecast["bank_id"],
         "channel": forecast["channel"],
         "as_of": forecast["as_of"],
     }
+    if forecast.get("calculated"):
+        source["calculated"] = True
+    return source
 
 
 def saved_forecast_points(

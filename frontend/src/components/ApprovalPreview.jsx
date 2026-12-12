@@ -7,7 +7,7 @@ import ForecastChart from "./ForecastChart.jsx";
 
 const copy = fr.validation.preview;
 
-function Comparison({ event, preview }) {
+export function ApprovalComparison({ event, preview, comparisonLabel }) {
   const phases = Object.entries(preview.phases ?? (preview.window ? { during: preview.window } : {}));
   if (!preview.window && !phases.length) return <Alert color="gray">{copy.outsideHorizon}</Alert>;
   if (!preview.points.length) return <Alert color="gray">{copy.noData}</Alert>;
@@ -33,7 +33,7 @@ function Comparison({ event, preview }) {
               <Text size="sm" fw={600}>{copy.phases[phase]}</Text>
               <Text size="xs" c="dimmed">{fmtPeriod(first, last)}</Text>
               <Group gap="xs">
-                <Text fw={700} aria-label={`${copy.current} ${tx(current)}, ${copy.approved} ${tx(approved)}`}>
+                <Text fw={700} aria-label={`${copy.current} ${tx(current)}, ${comparisonLabel ?? copy.approved} ${tx(approved)}`}>
                   {tx(current)} → {tx(approved)}
                 </Text>
                 {change != null && <Badge color="orange" variant="light">{signedPct(change, 1)}</Badge>}
@@ -45,7 +45,7 @@ function Comparison({ event, preview }) {
       {(preview.fallback || unchanged) && (
         <Text size="sm" c="dimmed">{preview.fallback ? copy.fallback : copy.unchanged}</Text>
       )}
-      <ForecastChart forecast={preview} events={[event]} comparison height={300} />
+      <ForecastChart forecast={preview} events={[event]} comparison comparisonLabel={comparisonLabel} height={300} />
     </Stack>
   );
 }
@@ -86,7 +86,7 @@ export default function ApprovalPreview({ event, onQueueChanged }) {
         </Center>
       )}
       {error && <Alert color="red">{error}</Alert>}
-      {preview && <Comparison event={event} preview={preview} />}
+      {preview && <ApprovalComparison event={event} preview={preview} />}
     </Stack>
   );
 }
