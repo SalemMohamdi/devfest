@@ -33,9 +33,9 @@ def use_lightgbm():
     settings.forecast_model = "lightgbm"
     yield
     settings.forecast_model = previous
-CENTRAL, B01, B02 = "USR_ADM_00", "USR_B01_U01", "USR_B02_U01"
-def _free_window() -> tuple[str, str]:
-    """A 10:00-22:00 slot inside the 168 h after AS_OF where BNK_01 has no other declared event (pending or
+CENTRAL, B01, B02, B05 = "USR_ADM_00", "USR_B01_U01", "USR_B02_U01", "USR_B05_U01"
+def _free_window(bank_id: str = "BNK_01") -> tuple[str, str]:
+    """A 10:00-22:00 slot inside the 168 h after AS_OF where the bank has no other declared event (pending or
     approved). The test DB is a copy of app.db, which may hold manual test events; ml.predict keeps the
     strongest declared factor per hour, so an overlapping event would hide this test's effect."""
     from sqlalchemy import select
@@ -45,13 +45,13 @@ def _free_window() -> tuple[str, str]:
 
     with SessionLocal() as db:
         taken = db.execute(select(Event.start, Event.end).where(
-            Event.source == "declared", Event.bank_id == "BNK_01",
+            Event.source == "declared", Event.bank_id == bank_id,
             Event.status.in_(["en_attente", "approuve"]))).all()
     for day in range(2, 8):
         start, end = f"2026-11-{day:02d}T10:00:00+01:00", f"2026-11-{day:02d}T22:00:00+01:00"
         if not any(s <= end and e >= start for s, e in taken):
             return start, end
-    pytest.skip("no free day for BNK_01 in the forecast week: reseed the database")
+    pytest.skip(f"no free day for {bank_id} in the forecast week: reseed the database")
 
 
 START, END = _free_window()  # inside the 168 h after AS_OF
@@ -79,10 +79,10 @@ def on_event(points: list[dict], key: str = "yhat") -> float:
     return sum(p[key] for p in points if START <= p["ts"] <= END)
 
 
-def declare(title: str, **overrides) -> str:
+def declare(title: str, *, user_id: str = B01, **overrides) -> str:
     body = {"title": title, "category": "billetterie_en_ligne", "start": START, "end": END,
             "channels": ["ECOMMERCE"], "impact": "eleve", "visibility": "soumis_validation", **overrides}
-    r = client.post("/api/events", json=body, headers=auth(B01))
+    r = client.post("/api/events", json=body, headers=auth(user_id))
     assert r.status_code == 201 and r.json()["status"] == "en_attente"
     return r.json()["event_id"]
 
@@ -213,8 +213,9 @@ def test_approval_preview_matches_approval_with_overlapping_events():
 def test_preview_includes_phase_effects_when_event_dates_are_outside_horizon(
     category, start, end, phase, first, last, direction,
 ):
+    # Other model tests approve BNK_01 declarations at both ends of the forecast week.
     headers = auth(CENTRAL)
-    event_id = declare("Événement hors horizon", category=category, start=start, end=end)
+    event_id = declare("Événement hors horizon", user_id=B05, category=category, start=start, end=end)
     path = f"/api/events/{event_id}"
     response = client.get(f"{path}/approval-preview", headers=headers)
     assert response.status_code == 200, response.text
@@ -227,7 +228,7 @@ def test_preview_includes_phase_effects_when_event_dates_are_outside_horizon(
     assert all(p["scenario_yhat"] == p["yhat"] for p in points if not first <= p["ts"] <= last)
 
     assert client.post(f"{path}/approve", headers=headers).status_code == 200
-    after = forecast(B01)
+    after = forecast(B05)
     assert [(p["ts"], p["scenario_yhat"]) for p in points] == [(p["ts"], p["yhat"]) for p in after["points"]]
     assert event_id in [effect["event_id"] for effect in after["explanations"]]
 
@@ -235,28 +236,28 @@ def test_preview_includes_phase_effects_when_event_dates_are_outside_horizon(
 def test_calendar_what_if_removes_and_moves_only_the_selected_approved_event(monkeypatch):
     # Check the served volumes across three runs without recomputing the separate per-event explanations.
     monkeypatch.setattr(mp, "explain", lambda **kwargs: [])
-    start, end = _free_window()
+    start, end = _free_window("BNK_05")
     headers = auth(CENTRAL)
-    run(CENTRAL, "BNK_01")
-    without = forecast(B01)["points"]
-    event_id = declare("Billetterie à déplacer", start=start, end=end)
+    run(CENTRAL, "BNK_05")
+    without = forecast(B05)["points"]
+    event_id = declare("Billetterie à déplacer", user_id=B05, start=start, end=end)
     path = f"/api/events/{event_id}"
     assert client.post(f"{path}/approve", headers=headers).status_code == 200
-    current = forecast(B01)["points"]
+    current = forecast(B05)["points"]
     assert any(p["yhat"] != q["yhat"] for p, q in zip(current, without, strict=True))
     event = client.get(path, headers=headers).json()
     state = saved_state()
 
-    removed = client.get(f"{path}/what-if", params={"action": "remove"}, headers=auth(B01))
+    removed = client.get(f"{path}/what-if", params={"action": "remove"}, headers=auth(B05))
     assert removed.status_code == 200, removed.text
     removed = removed.json()
-    assert removed["bank_id"] == "BNK_01"
+    assert removed["bank_id"] == "BNK_05"
     assert removed["channels"] == ["ECOMMERCE"]
     assert removed["scenario_period"] is None
     assert [(p["ts"], p["yhat"]) for p in removed["points"]] == [(p["ts"], p["yhat"]) for p in current]
     assert [(p["ts"], p["scenario_yhat"]) for p in removed["points"]] == [(p["ts"], p["yhat"]) for p in without]
 
-    new_start, new_end = _free_window()
+    new_start, new_end = _free_window("BNK_05")
     moved = client.get(f"{path}/what-if", params={"action": "move", "start": new_start}, headers=headers)
     assert moved.status_code == 200, moved.text
     moved = moved.json()
@@ -265,8 +266,8 @@ def test_calendar_what_if_removes_and_moves_only_the_selected_approved_event(mon
     assert client.get(path, headers=headers).json() == event
 
     assert client.patch(path, json={"start": new_start, "end": new_end}, headers=headers).status_code == 200
-    run(CENTRAL, "BNK_01")
-    after = forecast(B01)["points"]
+    run(CENTRAL, "BNK_05")
+    after = forecast(B05)["points"]
     assert [(p["ts"], p["scenario_yhat"]) for p in moved["points"]] == [(p["ts"], p["yhat"]) for p in after]
 
 
