@@ -152,6 +152,14 @@ Password = `DEMO_PASSWORD` from your `.env`. With `DEMO_MODE=true` the login pag
 
 Demo script accounts: `USR_ADM_00`, `USR_B01_U01` / `USR_B01_ADM`, `USR_B02_U01`.
 
+## Innovation: Smart Window Advisor (decision support)
+Most forecasting tools stop at a passive alert ("Pic de volume attendu mardi"). Ours also helps a bank **plan around** the peaks. On **Déclarer un événement**, when a bank picks a movable event (**maintenance, campagne de factures, promotion commerçant**) and its channels, the button **"Trouver le créneau le moins risqué"** scans the bank's **+168 h forecast** (the same model, ranges and event effects as the dashboard) and proposes the **3 safest non-overlapping slots**:
+- **Maintenance** (measured effect ×0.31, volume drops): fewest transactions exposed on the chosen channels.
+- **Campaigns / promotions** (volume rises): lowest projected peak, using the prudent end of the 80 % range plus the category's measured effect, shown as a **% of nominal capacity**.
+- Each option shows the gain vs the slot the user typed (e.g. "−80 % vs votre créneau"), and whether it crosses any expected peak hour.
+
+Human in the loop: "Utiliser ce créneau" only fills the form's dates; the user reviews and submits through the normal validation rules. The route `GET /api/forecasts/windows` is read-only, scoped to the user's own bank (403 otherwise), and covered by `backend/tests/test_advisor.py`.
+
 ## Architecture · Forecasting approach · Results
 See [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_NOTES.md](DATA_NOTES.md), [docs/model_card.md](docs/model_card.md), [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 

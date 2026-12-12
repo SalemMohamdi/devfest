@@ -1,0 +1,73 @@
+{
+  "run_id": "RUN_0009",
+  "model": "catboost_ensemble",
+  "bank_id": "BNK_01",
+  "category": "maintenance_ou_incident_planifie",
+  "channels": [
+    "GAB",
+    "TPE"
+  ],
+  "duration_hours": 4,
+  "mode": "reduction",
+  "factor": 0.313,
+  "factor_lo": 0.26746082507195396,
+  "factor_hi": 0.3454682918169827,
+  "capacity_tx_per_hour": 21200,
+  "horizon_start": "2026-11-01T00:00:00+01:00",
+  "horizon_end": "2026-11-07T23:00:00+01:00",
+  "requested": {
+    "start": "2026-11-05T12:00:00+01:00",
+    "end": "2026-11-05T15:00:00+01:00",
+    "volume": 23061.9,
+    "peak_channels": 6005.1,
+    "projected_peak": 5128.2,
+    "capacity_pct": 24.2,
+    "peak_hours": 0,
+    "rank": null,
+    "is_requested": false,
+    "change_pct": null,
+    "capacity_points": null
+  },
+  "windows": [
+    {
+      "start": "2026-11-06T02:00:00+01:00",
+      "end": "2026-11-06T05:00:00+01:00",
+      "volume": 4512.7,
+      "peak_channels": 1238.7,
+      "projected_peak": 1534.6,
+      "capacity_pct": 7.2,
+      "peak_hours": 0,
+      "rank": 1,
+      "is_requested": false,
+      "change_pct": -80.4,
+      "capacity_points": -17.0
+    },
+    {
+      "start": "2026-11-07T01:00:00+01:00",
+      "end": "2026-11-07T04:00:00+01:00",
+      "volume": 4567.0,
+      "peak_channels": 1278.8,
+      "projected_peak": 1683.3,
+      "capacity_pct": 7.9,
+      "peak_hours": 0,
+      "rank": 2,
+      "is_requested": false,
+      "change_pct": -80.2,
+      "capacity_points": -16.3
+    },
+    {
+      "start": "2026-11-05T01:00:00+01:00",
+      "end": "2026-11-05T04:00:00+01:00",
+      "volume": 4980.3,
+      "peak_channels": 1448.7,
+      "projected_peak": 1597.2,
+      "capacity_pct": 7.5,
+      "peak_hours": 0,
+      "rank": 3,
+      "is_requested": false,
+      "change_pct": -78.4,
+      "capacity_points": -16.7
+    }
+  ],
+  "note": "Suggestion : estimation, pas une certitude. La décision reste à l'utilisateur."
+}

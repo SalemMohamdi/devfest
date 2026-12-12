@@ -230,3 +230,7 @@ body { background: var(--tf-page); color: var(--tf-ink); }
   flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--mantine-color-gray-4);
 }
 .tf-checklist [data-ok] .tf-check-dot { border-color: var(--mantine-color-green-6); background: var(--mantine-color-green-6); box-shadow: inset 0 0 0 2px var(--tf-surface); }
+
+/* Smart Window Advisor (declare form): highlighted as decision support, the chosen option stands out */
+.tf-advisor { border-color: var(--mantine-color-satim-3); border-left: 4px solid var(--mantine-color-satim-6); }
+.tf-advisor-option[data-picked] { border-color: var(--mantine-color-green-6); background: var(--mantine-color-green-0); }

@@ -206,6 +206,34 @@ export const fr = {
   },
 
   // Event form
+  advisor: {
+    badge: "Innovation · Aide à la décision",
+    title: "Trouver le créneau le moins risqué",
+    intro: "Analyse les 7 prochains jours de prévision de votre banque et propose les 3 créneaux les plus sûrs pour cet événement. Vous restez libre de votre choix.",
+    button: "Trouver le créneau le moins risqué",
+    again: "Relancer l'analyse",
+    duration: "Durée de l'événement",
+    hours: (n) => `${n} h`,
+    needChannels: "Choisissez d'abord les canaux concernés.",
+    criterion: {
+      reduction: (f) => `Critère : le moins de transactions exposées sur les canaux choisis (effet mesuré de cette catégorie : ×${f}).`,
+      addition: (f) => `Critère : le pic de volume projeté le plus bas, avec l'effet mesuré de cette catégorie (×${f}) et le haut de la fourchette 80 %.`,
+    },
+    yours: "Votre créneau",
+    yoursOutside: "Votre créneau est hors de l'horizon de prévision (7 jours) : comparaison impossible.",
+    yoursNone: "Indiquez début et fin pour comparer avec votre créneau.",
+    rank: (n) => `Option ${n}`,
+    exposed: (v) => `${v} transactions exposées`,
+    projected: (v) => `Pic projeté : ${v} % de la capacité nominale`,
+    vsYours: (p) => `${p} vs votre créneau`,
+    points: (p) => `${p} points de capacité`,
+    peaks: (n) => (n ? `${n} h de pic de volume attendu` : "Aucun pic de volume attendu"),
+    alreadyBest: "C'est déjà votre créneau",
+    use: "Utiliser ce créneau",
+    used: "Créneau repris dans le formulaire : vérifiez puis envoyez.",
+    note: "Suggestion : estimation, pas une certitude. Aucune décision n'est prise automatiquement : le formulaire n'est envoyé que par vous.",
+    model: (m) => `Prévision utilisée : ${m}`,
+  },
   eventForm: {
     title: "Déclarer un événement",
     fields: {

@@ -401,6 +401,7 @@ The live, exact version is FastAPI's **`/docs`** (Swagger). This section is the 
 | POST | `/forecasts/run` | any (scoped) | `{bank_id?: "BNK_01", as_of?: ts}` | `{run_id, as_of, created_at, alerts_created, alerts:[alert]}` |
 | GET | `/forecasts` | any (scoped) | `?bank_id&channel=ALL&horizon=168&as_of&scenario=false` | see below |
 | GET | `/forecasts/summary` | any (scoped) | `?bank_id` | `{as_of, cards:[{horizon:"1h"\|"24h"\|"168h", yhat, lo, hi, normal, pct_vs_normal, next_peak:{ts, yhat}\|null}]}` |
+| GET | `/forecasts/windows` | any (scoped, one bank) | `?category&channels=GAB,TPE&duration_hours&start?&bank_id?` | Smart Window Advisor, read-only: `{run_id, model, bank_id, mode:"reduction"\|"addition", factor, factor_lo, factor_hi, capacity_tx_per_hour, horizon_start, horizon_end, requested:window\|null, windows:[window ×3], note}`, `window = {start, end, volume, peak_channels, projected_peak, capacity_pct, peak_hours, rank, is_requested, change_pct, capacity_points}`. Category must be a declared one (422). Central admin must give `bank_id` (400). |
 
 `GET /forecasts` response (`alert_series` = how many bank × channel series of the total reach the alert rule at that hour: the "Alertes prévues" dots of the replay chart; `is_peak` = the total itself reaches it):
 ```json

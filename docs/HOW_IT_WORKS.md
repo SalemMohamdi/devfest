@@ -341,6 +341,28 @@ Suggested actions are suggestions only ("Vérifier…"), one per channel:
 
 **Alert volume.** With the stub forecast ("same hour last week"), one run for all banks gave **321** alerts, 95 of them at night. The team decided not to tune anything until LightGBM was served. Counted again with LightGBM: **24 alerts** for all 5 banks, all linked to an event. QA then showed that one 12-hour event could still make several alerts when the forecast dipped for an hour, so peak hours separated by a dip of up to 2 hours now stay in one alert (`MAX_GAP_HOURS` in `services/alerts.py`). Last count: **14 alerts** for all 5 banks, 3 starting at night, all linked to an event. No threshold change was needed.
 
+### 7b. From alerting to decision support: Smart Window Advisor
+
+Alerts say *when* a peak is expected. The advisor answers the next question a bank asks: *when should I schedule my maintenance or my campaign so it hurts least?*
+
+```mermaid
+flowchart LR
+  F["Declare form<br/>category + channels + duration"] -->|GET /forecasts/windows| S{"scope.py<br/>own bank only"}
+  S -->|403 other bank| X[refused]
+  S --> R["bank's live run<br/>(same model as dashboard)"]
+  R --> E["uplift.json<br/>measured effect of the category"]
+  E --> M{"effect < 1 ?"}
+  M -->|maintenance ×0.31| A["minimise transactions exposed<br/>Σ yhat on chosen channels"]
+  M -->|campaign / promotion| B["minimise projected peak<br/>P90 + effect, % of capacity"]
+  A --> T["top 3 non-overlapping slots<br/>+ gain vs the user's slot"]
+  B --> T
+  T -->|"Utiliser ce créneau" fills dates only| F
+```
+
+- **Same numbers as the rest of the app.** It reads the bank's stored forecast run (`ensure_runs`), so the slots match the dashboard and alerts.
+- **Two criteria, chosen from data, not by hand.** The category's effect comes from M1's measured table (`ml/artifacts/uplift.json`): maintenance divides volume by about 3 (×0.31), so what matters is how many transactions are exposed. Campaigns raise volume, so what matters is the resulting peak, taken prudently at the top of the 80 % range and shown only as a ratio to nominal capacity.
+- **Suggests, never decides.** Nothing is written; the user still submits the event through the normal validation rules. `test_advisor.py` checks scope, ranking, no overlap, read-only behaviour and wording.
+
 ---
 
 ## 8. Demo story: declare → approve → new forecast

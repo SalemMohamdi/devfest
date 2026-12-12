@@ -1,4 +1,6 @@
 """Pydantic request/response shapes (ARCHITECTURE.md §7). JSON keys are snake_case."""
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -295,3 +297,37 @@ class ValidationRuleIO(BaseModel):
     visibility: str
     max_impact_auto: str | None  # faible | moyen | eleve | None (= never automatic)
     validator_role: str  # central_admin | bank_admin
+
+
+# ---------- Smart Window Advisor (GET /forecasts/windows) ----------
+class AdviceWindow(BaseModel):
+    start: str  # first hour of the slot, +01:00
+    end: str  # last hour of the slot (inclusive)
+    volume: float  # forecast transactions on the concerned channels over the slot (exposed to the event)
+    peak_channels: float  # highest forecast hour on the concerned channels
+    projected_peak: float  # prudent bank peak with the event's measured effect (P90 based), tx/h
+    capacity_pct: float | None  # projected_peak as % of the nominal capacity (ratio only, CLAUDE.md §7.1)
+    peak_hours: int  # hours of the slot already flagged "Pic de volume attendu" on these channels
+    rank: int | None = None
+    is_requested: bool = False
+    change_pct: float | None = None  # vs the slot the user chose: volume (reduction) or projected peak (addition)
+    capacity_points: float | None = None  # capacity_pct difference vs the chosen slot
+
+
+class WindowAdviceOut(BaseModel):
+    run_id: str
+    model: str
+    bank_id: str
+    category: str
+    channels: list[str]
+    duration_hours: int
+    mode: Literal["reduction", "addition"]  # the event lowers (maintenance) or raises (campaign) volume
+    factor: float  # measured effect of the category (ml/artifacts/uplift.json), x volume
+    factor_lo: float | None
+    factor_hi: float | None
+    capacity_tx_per_hour: int | None
+    horizon_start: str | None
+    horizon_end: str | None
+    requested: AdviceWindow | None  # the slot chosen in the form, when it is inside the 7-day horizon
+    windows: list[AdviceWindow]  # top 3 non-overlapping slots, best first
+    note: str = "Suggestion : estimation, pas une certitude. La décision reste à l'utilisateur."

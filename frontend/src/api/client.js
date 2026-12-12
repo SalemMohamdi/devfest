@@ -126,6 +126,7 @@ export const api = USE_MOCK
       getForecast: (params = {}) =>
         mock(params.bank_id === "BNK_02" ? "forecasts_bnk02" : params.scenario ? "forecasts_scenario" : "forecasts"),
       getForecastSummary: () => mock("forecasts_summary"),
+      getWindowAdvice: () => mock("forecast_windows"),
       runForecast: () => mock("forecast_run"),
 
       // events
@@ -181,6 +182,8 @@ export const api = USE_MOCK
       getHistory: (params) => http("GET", "/history", { params }),
       getForecast: (params) => http("GET", "/forecasts", { params }),
       getForecastSummary: (params) => http("GET", "/forecasts/summary", { params }),
+      // Smart Window Advisor. params: { category, channels: "GAB,TPE", duration_hours, start?, bank_id? }
+      getWindowAdvice: (params) => http("GET", "/forecasts/windows", { params }),
       runForecast: (body = {}) => http("POST", "/forecasts/run", { body }),
 
       // events

@@ -17,6 +17,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { colors, fmtPeriod, fr, label } from "../i18n/fr.js";
 import Icon from "../components/Icon.jsx";
 import PageHeader from "../components/PageHeader.jsx";
+import WindowAdvisor, { ADVISOR_DEFAULT_HOURS } from "../components/WindowAdvisor.jsx";
 
 const CHANNELS = ["TPE", "GAB", "ECOMMERCE", "MOBILE", "GUICHET"];
 const IMPACTS = ["faible", "moyen", "eleve"];
@@ -272,6 +273,13 @@ export default function DeclareEvent() {
 
                 <TextInput label={fr.eventForm.fields.scope} value={form.scope} onChange={setText("scope")} maxLength={120}
                            description={fr.eventForm.scopeHelp} />
+
+                {/* Smart Window Advisor: movable bank events only (maintenance, campaigns). Suggests, never decides. */}
+                {!isCentral && ADVISOR_DEFAULT_HOURS[form.category] && (
+                  <WindowAdvisor category={form.category} channels={form.channels} start={form.start}
+                                 durationFromForm={hours}
+                                 onPick={(start, end) => setForm((f) => ({ ...f, start, end }))} />
+                )}
               </Section>
 
               <Section n={3} title={fr.eventForm.sections.impact} hint={fr.impactHelp}>

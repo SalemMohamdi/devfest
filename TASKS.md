@@ -106,6 +106,7 @@
 - [ ] [P2] Replay: observed vs forecast + unusual-deviation markers
 - [ ] [P2] Admin page finished if not done on Day 2 (DO-7)
 - [ ] [P2] Capacity % on bank total
+- [x] [P2] Innovation: Smart Window Advisor on the declare form (`GET /forecasts/windows`, `WindowAdvisor.jsx`, `test_advisor.py`)
 - [ ] Go/no-go at 09:00 for P3 → decision: ______
 - [ ] [P3] Gemini assistant (BE-12 / FE-10)
 - [ ] [P3] Wall display page (DO-10)
