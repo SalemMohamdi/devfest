@@ -1,4 +1,4 @@
-# SATIM Pulse · Fiche modèle
+# PeakCast · Fiche modèle
 
 ## Résumé pour le jury (lecture : 2 minutes)
 
@@ -156,11 +156,13 @@ Les deux exécutions finales de `ml.clean` ont pris 4,90 s et 5,20 s. Les 15 tes
 
 ### Graphiques
 
-- [Heatmap des 168 cases heure × jour](../data/processed/eda/02_heatmap_hour_weekday.png)
-- [Volumes mensuels et couverture des heures-séries](../data/processed/eda/02_monthly_volume.png)
-- [Profils horaires normalisés par série](../data/processed/eda/02_channel_profiles.png)
-- [Volumes moyens par banque × canal](../data/processed/eda/03_bank_channel.png)
-- [Associations aux événements et support](../data/processed/eda/04_event_effects.png)
+Fichiers produits localement par les scripts `eda/` (non versionnés) :
+
+- Heatmap des 168 cases heure × jour (`data/processed/eda/02_heatmap_hour_weekday.png`)
+- Volumes mensuels et couverture des heures-séries (`data/processed/eda/02_monthly_volume.png`)
+- Profils horaires normalisés par série (`data/processed/eda/02_channel_profiles.png`)
+- Volumes moyens par banque × canal (`data/processed/eda/03_bank_channel.png`)
+- Associations aux événements et support (`data/processed/eda/04_event_effects.png`)
 
 ## ML-2 · Référence saisonnière et contrat d’intégration
 
@@ -255,7 +257,7 @@ Le test compare les deux moteurs sur les mêmes cibles valides. Le point termina
 | +24 h | 11 585 | 28,80 % | 19,56 % | 270,34 | 183,55 | 19,20 % |
 | +168 h | 11 585 | 28,93 % | 20,04 % | 271,90 | 188,35 | 19,61 % |
 
-La MAE est exprimée en transactions par heure-série. Sur les points terminaux, LightGBM réduit la part des fausses alertes aux trois horizons, de **84,25 % à 32,18 %**, **82,60 % à 38,46 %**, puis **83,73 % à 36,21 %**. Le rappel monte de **9,59 % à 14,62 %** à +1 h, puis recule de **10,53 % à 5,43 %** à +24 h et de **10,22 % à 2,54 %** à +168 h. La décision opérationnelle dépend donc aussi du coût des pics manqués. Les scores de la baseline concordent avec ceux du rejeu précédent sur les mêmes origines et points observés. [Graphique du benchmark](../data/processed/ml4/benchmark_terminal.png)
+La MAE est exprimée en transactions par heure-série. Sur les points terminaux, LightGBM réduit la part des fausses alertes aux trois horizons, de **84,25 % à 32,18 %**, **82,60 % à 38,46 %**, puis **83,73 % à 36,21 %**. Le rappel monte de **9,59 % à 14,62 %** à +1 h, puis recule de **10,53 % à 5,43 %** à +24 h et de **10,22 % à 2,54 %** à +168 h. La décision opérationnelle dépend donc aussi du coût des pics manqués. Les scores de la baseline concordent avec ceux du rejeu précédent sur les mêmes origines et points observés. Graphique du benchmark (`data/processed/ml4/benchmark_terminal.png`)
 
 Les deux commandes ont pris **235,19 s** pour l’entraînement et **105,03 s** pour l’évaluation réussie, soit **5 min 40 s** au total. Le premier essai d’évaluation a rencontré un conflit entre l’option pandas `observed` et la colonne de même nom au moment de calculer les totaux bancaires. L’accès explicite à la colonne et un test dédié corrigent le problème. Le rejeu a ensuite été exécuté sur les mêmes boosters. La suite complète donne **107 tests réussis**.
 

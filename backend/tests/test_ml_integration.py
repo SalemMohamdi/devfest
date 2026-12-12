@@ -1,5 +1,5 @@
 """BE-11 — the real ml.predict plugged in: event effects, "si approuvé" scenario, explanations, replay.
-Done when (TASKS.md Day 2 check): BNK_01 declares → pending → central admin approves → re-run →
+Done when (docs/team/TASKS.md Day 2 check): BNK_01 declares → pending → central admin approves → re-run →
 BNK_01 forecast rises on those hours, effect explained. BNK_02's forecast never moves.
 Runs on the test DB copy (conftest.py). Skipped when FORECAST_MODEL=baseline or ml.predict has no explain().
 """

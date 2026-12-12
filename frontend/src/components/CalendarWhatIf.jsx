@@ -31,7 +31,7 @@ export function CalendarComparison({ event, result, action, comparisonLabel }) {
         <Text size="sm"><b>{copy.shiftedPeriod}</b> · {fmtPeriod(...shiftedPeriod)}</Text>
       )}
       {affected.length > 0 ? (
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <SimpleGrid type="container" cols={{ base: 1, "480px": 2 }} spacing="sm">
           <div>
             <Text size="xs" c="dimmed">{copy.volume}</Text>
             <Group gap="xs">

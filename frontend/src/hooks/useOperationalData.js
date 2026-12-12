@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client.js";
 import { addDays } from "../utils/time.js";
 
-export default function useOperationalData({ bankId, channel = "ALL", hours = 168, scenario = false, refreshMs = 0,
+export default function useOperationalData({ bankId, channel = "ALL", hours = 168, refreshMs = 0,
                                              asOf: origin = null }) {
   const [meta, setMeta] = useState(null);
   const [banks, setBanks] = useState([]);
@@ -37,7 +37,7 @@ export default function useOperationalData({ bankId, channel = "ALL", hours = 16
     // so the alerts must be read after it (otherwise the first load shows no alert).
     Promise.all([
       api.getHistory({ bank_id: bankId, channel, start: addDays(asOf, hours === 24 ? -2 : -7), end: asOf, freq: "hour" }),
-      api.getForecast({ bank_id: bankId, channel, horizon: 168, scenario, ...(origin ? { as_of: origin } : {}) }),
+      api.getForecast({ bank_id: bankId, channel, horizon: 168, ...(origin ? { as_of: origin } : {}) }),
     ])
       .then(([history, forecast]) =>
         Promise.all([api.getAlerts({ bank_id: scopedBank }), api.getEvents({ start: asOf, end: addDays(asOf, 8) })]).then(
@@ -52,7 +52,7 @@ export default function useOperationalData({ bankId, channel = "ALL", hours = 16
     return () => {
       cancelled = true;
     };
-  }, [meta, bankId, channel, hours, scenario, origin, reloadKey]);
+  }, [meta, bankId, channel, hours, origin, reloadKey]);
 
   useEffect(() => {
     if (!refreshMs) return undefined;

@@ -2,7 +2,7 @@
 // Asks GET /forecasts/windows for the 3 lowest-risk slots in the bank's +168 h forecast and shows how each one
 // compares with the slot typed in the form. "Utiliser ce créneau" only fills the form's dates: the user still
 // reviews and submits (no automated decision, CLAUDE.md §7.3). Every figure comes from the API.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Badge, Button, Card, Group, Loader, SegmentedControl, Stack, Text } from "@mantine/core";
 import { api } from "../api/client.js";
 import { fmtPeriod, fr, num } from "../i18n/fr.js";
@@ -17,40 +17,63 @@ export const ADVISOR_DEFAULT_HOURS = {
   promotion_commercant: 48,
 };
 const DURATIONS = [2, 4, 6, 8, 12, 24, 48, 72];
+const HORIZON_HOURS = 168; // the forecast the advisor scans
 
 const toLocal = (iso) => iso.slice(0, 16); // "…T10:00:00+01:00" -> datetime-local value, no browser time zone
 const toIso = (local) => (local ? `${local.slice(0, 16)}:00+01:00` : null);
 
-export default function WindowAdvisor({ category, channels, start, durationFromForm, onPick }) {
+// Rendered with key={category}: another category starts again with its own default length.
+export default function WindowAdvisor({ category, channels, allChannels, start, durationFromForm, onPick }) {
   const [duration, setDuration] = useState(String(durationFromForm || ADVISOR_DEFAULT_HOURS[category] || 4));
   const [advice, setAdvice] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [picked, setPicked] = useState(null);
 
-  // A new category / channel set / typed duration makes the previous answer stale.
+  const request = useRef(0); // only the latest request may fill the panel
+
+  // The length typed in the form wins, whatever it is (5 h, 30 h...), up to the forecast horizon.
+  const fits = (h) => h >= 1 && h <= HORIZON_HOURS;
   useEffect(() => {
-    if (durationFromForm && DURATIONS.includes(durationFromForm)) setDuration(String(durationFromForm));
+    if (fits(durationFromForm)) setDuration(String(durationFromForm));
   }, [durationFromForm]);
-  useEffect(() => {
+  const durations = [...new Set([...DURATIONS, Number(duration)])].sort((a, b) => a - b);
+
+  // Other channels, length or start (unless it is the slot just picked here) make the previous answer stale.
+  const clear = () => {
+    request.current += 1;
     setAdvice(null);
     setPicked(null);
-  }, [category, channels.join(","), duration]);
+    setError(null);
+    setLoading(false);
+  };
+  useEffect(clear, [channels.join(","), duration]);
+  useEffect(() => {
+    if (toIso(start) !== picked) clear();
+  }, [start]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = () => {
+    const id = ++request.current;
+    const mine = (fn) => (value) => id === request.current && fn(value);
     setLoading(true);
     setError(null);
+    setPicked(null);
     api
-      .getWindowAdvice({ category, channels: channels.join(","), duration_hours: Number(duration), start: toIso(start) || undefined })
-      .then(setAdvice)
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .getWindowAdvice({
+        category,
+        channels: (channels.length ? channels : allChannels).join(","), // no channel chosen yet: the whole bank
+        duration_hours: Number(duration),
+        start: toIso(start) || undefined,
+      })
+      .then(mine(setAdvice))
+      .catch(mine((err) => setError(err.message)))
+      .finally(mine(() => setLoading(false)));
   };
 
   const pick = (w) => {
     const startIso = w.start;
-    onPick(toLocal(startIso), toLocal(addHours(startIso, advice.duration_hours)));
     setPicked(w.start);
+    onPick(toLocal(startIso), toLocal(addHours(startIso, advice.duration_hours)));
   };
 
   const reduction = advice?.mode === "reduction";
@@ -73,14 +96,15 @@ export default function WindowAdvisor({ category, channels, start, durationFromF
         <div>
           <Text size="xs" fw={600} mb={4}>{fr.advisor.duration}</Text>
           <SegmentedControl size="xs" value={duration} onChange={setDuration}
-                            data={DURATIONS.map((h) => ({ value: String(h), label: fr.advisor.hours(h) }))} />
+                            data={durations.map((h) => ({ value: String(h), label: fr.advisor.hours(h) }))} />
         </div>
-        <Button onClick={run} loading={loading} disabled={!channels.length} variant={advice ? "light" : "filled"}
+        <Button onClick={run} loading={loading} variant={advice ? "light" : "filled"}
                 leftSection={<Icon name="search" size={15} />}>
           {advice ? fr.advisor.again : fr.advisor.button}
         </Button>
       </Group>
-      {!channels.length && <Text size="xs" c="dimmed" mt={6}>{fr.advisor.needChannels}</Text>}
+      {!channels.length && <Text size="xs" c="dimmed" mt={6}>{fr.advisor.noChannels}</Text>}
+      {durationFromForm > HORIZON_HOURS && <Text size="xs" c="orange.8" mt={6}>{fr.advisor.tooLong}</Text>}
       {error && <Alert color="red" mt="sm">{error}</Alert>}
       {loading && !advice && <Loader size="sm" mt="sm" />}
 
@@ -103,6 +127,7 @@ export default function WindowAdvisor({ category, channels, start, durationFromF
             )}
           </Card>
 
+          {!advice.windows.length && <Text size="sm">{fr.advisor.noSlot}</Text>}
           {advice.windows.map((w) => (
             <Card key={w.start} withBorder radius="sm" padding="xs" className="tf-advisor-option"
                   data-picked={picked === w.start || undefined}>

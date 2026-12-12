@@ -1,0 +1,22 @@
+# Keep secrets, local databases and heavy folders out of the image
+**/.env
+**/.env.*
+.git
+.github
+.claude
+.vscode
+.venv
+**/node_modules
+**/__pycache__
+**/*.pyc
+.pytest_cache
+frontend/dist
+frontend/.vite
+backend/*.db*
+data/processed
+ml/artifacts/tmp
+docs
+eda
+scripts
+*.md
+*.pdf

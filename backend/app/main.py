@@ -7,6 +7,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.app.config import ROOT, settings
 from backend.app import models  # noqa: F401  (registers every table on Base)
@@ -67,7 +68,22 @@ api.include_router(assistant.router)
 
 app.include_router(api)
 
-# Production / Cloud Run: serve the built React app from the same server (after `npm run build`).
+
+class WebApp(StaticFiles):
+    """The built React app. Its pages (/calendar, /alerts...) only exist in the browser, so reloading one must
+    return index.html. A missing API route or a missing file (with an extension) stays a real 404."""
+
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            url = scope["path"]
+            if exc.status_code == 404 and not url.startswith("/api") and not Path(url).suffix:
+                return await super().get_response("index.html", scope)
+            raise
+
+
+# Docker: serve the built React app from the same server (after `npm run build`).
 _dist = ROOT / "frontend" / "dist"
 if Path(_dist).is_dir():
-    app.mount("/", StaticFiles(directory=_dist, html=True), name="frontend")
+    app.mount("/", WebApp(directory=_dist, html=True), name="frontend")

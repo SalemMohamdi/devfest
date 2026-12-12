@@ -316,8 +316,8 @@ export default function DeclareEvent() {
 
                 {/* Smart Window Advisor: movable bank events only (maintenance, campaigns). Suggests, never decides. */}
                 {!isCentral && ADVISOR_DEFAULT_HOURS[form.category] && (
-                  <WindowAdvisor category={form.category} channels={form.channels} start={form.start}
-                                 durationFromForm={hours}
+                  <WindowAdvisor key={form.category} category={form.category} channels={form.channels} allChannels={CHANNELS}
+                                 start={form.start} durationFromForm={hours}
                                  onPick={(start, end) => setForm((f) => ({ ...f, start, end }))} />
                 )}
               </Section>

@@ -1,6 +1,6 @@
 # PLAN.md — 3-day team plan
 
-> Read with [ARCHITECTURE.md](ARCHITECTURE.md) (what we build) and [TASKS.md](TASKS.md) (the checklist we tick).
+> Read with [ARCHITECTURE.md](../../ARCHITECTURE.md) (what we build) and [TASKS.md](TASKS.md) (the checklist we tick).
 > Times assume a **09:00 start** each day and a **deadline at the end of Day 3 afternoon**. Shift all times if the real schedule differs.
 > Members: **M1** = data/ML · **M2** = backend (+ integrator/merger) · **M3** = frontend (core screens) · **M4** = frontend #2 (admin/ops screens) + UI wording + QA + README.
 > **Demo, pitch, slides, backup video and rehearsals are done by the whole team together** in fixed slots (§3 "Team demo sessions").

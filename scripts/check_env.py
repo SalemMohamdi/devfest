@@ -17,7 +17,7 @@ def report(good, msg):
 
 report(sys.version_info[:2] == (3, 11), f"Python {sys.version.split()[0]} (expected 3.11)")
 report(sys.prefix != sys.base_prefix, f"running inside a virtual env ({sys.prefix})")
-for mod in ["fastapi", "uvicorn", "sqlalchemy", "pydantic", "jwt", "bcrypt", "pandas", "pyarrow", "lightgbm", "pytest", "httpx"]:
+for mod in ["fastapi", "uvicorn", "sqlalchemy", "pydantic", "jwt", "bcrypt", "pandas", "pyarrow", "lightgbm", "catboost", "pytest", "httpx"]:
     try:
         m = importlib.import_module(mod)
         report(True, f"{mod} {getattr(m, '__version__', '')}")

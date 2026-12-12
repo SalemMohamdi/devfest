@@ -4,10 +4,13 @@
 const ALL = ["central_admin", "bank_admin", "bank_user"];
 const ADMINS = ["central_admin", "bank_admin"];
 
+export const ASSISTANT_PATH = "/assistant";
+
 export const MENU = [
   { key: "dashboard", path: "/", roles: ALL, icon: "dashboard", group: "pilotage" },
   { key: "forecasts", path: "/forecasts", roles: ALL, icon: "chart", group: "pilotage" },
-  { key: "assistant", path: "/assistant", roles: ALL, icon: "sparkles", group: "pilotage" },
+  // nav: false = no sidebar entry. The assistant opens from its floating button (components/AssistantWidget.jsx).
+  { key: "assistant", path: ASSISTANT_PATH, roles: ALL, icon: "sparkles", group: "pilotage", nav: false },
   { key: "calendar", path: "/calendar", roles: ALL, icon: "calendar", group: "events" },
   { key: "declare", path: "/declare", roles: ALL, icon: "plus", group: "events" },
   { key: "validation", path: "/validation", roles: ADMINS, icon: "check", group: "events" },

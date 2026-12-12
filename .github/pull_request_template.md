@@ -1,5 +1,5 @@
 ## What
-<!-- One line: what this PR does. Task ID from TASKS.md, e.g. BE-6 -->
+<!-- One line: what this PR does. Task ID from docs/team/TASKS.md, e.g. BE-6 -->
 
 ## How to test
 <!-- Commands or clicks. Which role(s) did you test with? -->

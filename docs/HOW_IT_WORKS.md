@@ -6,7 +6,7 @@ Everything here was checked against the source files named in each section.
 
 **Contents**
 1. [Big picture](#1-big-picture)
-2. [What is live, what is still missing](#2-what-is-live-what-is-still-missing)
+2. [What is live](#2-what-is-live)
 3. [One request, from click to database](#3-one-request-from-click-to-database)
 4. [Bank isolation](#4-bank-isolation-scopepy)
 5. [Event lifecycle and validation rules](#5-event-lifecycle-and-validation-rules)
@@ -26,7 +26,7 @@ Everything here was checked against the source files named in each section.
 ```mermaid
 flowchart LR
     subgraph Browser["Browser · React 18 + Vite (port 5173)"]
-        Pages["Pages<br/>Dashboard · Calendar · Declare<br/>Validation · Alerts · Audit"]
+        Pages["Pages<br/>Dashboard · Calendar · Declare<br/>Validation · Alerts · Audit<br/>Pics inexpliqués · Assistant"]
         Client["api/client.js<br/>(the only file that calls the API)"]
         Mock[("api/mock/*.json")]
         Pages --> Client
@@ -36,15 +36,15 @@ flowchart LR
     subgraph API["FastAPI (port 8000) · backend/app"]
         Sec["security.py<br/>JWT check → current user"]
         Scope["scope.py<br/>which banks / events<br/>this user may see"]
-        Routers["routers/<br/>auth · meta · history · forecasts<br/>events · alerts · admin · audit · model"]
-        Services["services/<br/>validation · forecasting<br/>alerts · audit"]
+        Routers["routers/<br/>auth · meta · history · forecasts<br/>events · alerts · deviations · assistant<br/>admin · audit · model"]
+        Services["services/<br/>validation · forecasting<br/>alerts · advisor · deviations<br/>assistant · audit"]
         Sec --> Routers
         Routers --> Scope
         Routers --> Services
     end
 
     DB[("SQLite<br/>backend/app.db")]
-    ML["ml/predict.py<br/>forecast()"]
+    ML["ml_catboost/ · ml/predict.py<br/>forecast()"]
     Metrics[("ml/artifacts/<br/>metrics.json")]
 
     Client -- "/api/* + Bearer token<br/>(Vite proxy → :8000)" --> Sec
@@ -55,12 +55,13 @@ flowchart LR
 
 - The browser never talks to the database or to the ML code. Everything goes through the API.
 - In development, Vite serves the React app on port 5173 and forwards every `/api/...` call to FastAPI on port 8000 ([vite.config.js](../frontend/vite.config.js)). So the browser sees a single address and there's no CORS problem.
+- **With Docker** there is no Vite server: FastAPI serves the built website and the API from one address, http://localhost:8080 ([Dockerfile](../Dockerfile), [docker-compose.yml](../docker-compose.yml)). Reloading a page such as `/calendar` returns the app (`WebApp` in `main.py`); an unknown `/api/...` address stays a 404.
 - **Mock mode** (`VITE_USE_MOCK=true`): `client.js` answers from the JSON files in `frontend/src/api/mock/` and never calls the API. It lets the frontend run without the backend. Filters are ignored and nothing is saved.
 - `backend/app.db` is built by `python -m backend.scripts.seed` from the CSVs in `data/raw/`.
 
 ---
 
-## 2. What is live, what is still missing
+## 2. What is live
 
 | Part | State today | Where |
 |---|---|---|
@@ -69,12 +70,15 @@ flowchart LR
 | History per bank × channel, feed gaps as `null` | **Live** | `routers/history.py` |
 | Events: declare, edit, approve, reject, history | **Live** | `routers/events.py`, `services/validation.py` |
 | Append-only audit log | **Live** | `services/audit.py`, `routers/audit.py` |
-| Forecast model that is **served** | **Live: LightGBM** at +1 h, +24 h and +168 h (`ml9_per_horizon_selection`), trained up to 2026-10-31 | `ml/predict.py`, `ml/artifacts/model_h*.txt` |
+| Model chosen by `FORECAST_MODEL` | **`catboost`** in `.env.example` and Docker (team ensemble); falls back to `lightgbm`, then `baseline` | `services/catboost_forecast.py`, `ml_catboost/` |
+| LightGBM models | **Live** at +1 h, +24 h and +168 h (`ml9_per_horizon_selection`), trained up to 2026-10-31 | `ml/predict.py`, `ml/artifacts/model_h*.txt` |
 | Replay before the release date | **Live**: models trained only up to 2026-04-30 (`ml8_replay_to_2026_04_30`) | `ml/artifacts/replay/` |
 | Calibrated 80 % bands | **Live** (`quantiles.json`): real coverage on the test set 82–83 % | `ml/calibrate_bands.py`, `ml/bands.py` |
-| Event effect in the numbers, "si approuvé" curve, "Effet estimé" explanations | **Live** (BE-11): dashboard panel + scenario switch (FE-7), validation queue (FE-6) | `services/forecasting.py`, `ml/uplift.py`, `EventEffects.jsx` |
+| Event effect in the numbers, "si approuvé" curve, "Effet estimé" explanations | **Live** (BE-11): effects in the dashboard's event list, "si approuvé" comparison in the validation queue (FE-6) and the assistant | `services/forecasting.py`, `ml/uplift.py`, `EventEffects.jsx` |
 | Forecast runs (168 h), cards, alerts | **Live** | `services/forecasting.py`, `services/alerts.py` |
-| Pages: Login, Dashboard, Calendar, Declare, Validation, Alerts, Audit, Model quality, Administration | **Live** | `frontend/src/pages/` |
+| Smart Window Advisor (7b), Pics inexpliqués (7c) | **Live** | `services/advisor.py`, `services/deviations.py` |
+| AI assistant (Gemini or Groq): answers from platform data, event drafts | **Optional**, needs an API key; never writes | `routers/assistant.py`, `ai-assistant/` |
+| Pages: Login, Dashboard, Forecasts, Calendar, Declare, Validation, Alerts, Pics inexpliqués, Banks, Assistant, Audit, Model quality, Administration, Wall | **Live** | `frontend/src/pages/` |
 
 **Safe fallback.** If the model files are missing or don't match their fingerprints, `ml/predict.py` serves "same hour last week + declared-event effects" and the run is labelled `seasonal_baseline_with_uplift`. If `ml/predict.py` itself fails, the backend uses its own baseline (`baseline_seasonal_naive`). The demo never breaks, and the label always says what really ran.
 
@@ -361,6 +365,7 @@ flowchart LR
 
 - **Same numbers as the rest of the app.** It reads the bank's stored forecast run (`ensure_runs`), so the slots match the dashboard and alerts.
 - **Two criteria, chosen from data, not by hand.** The category's effect comes from M1's measured table (`ml/artifacts/uplift.json`): maintenance divides volume by about 3 (×0.31), so what matters is how many transactions are exposed. Campaigns raise volume, so what matters is the resulting peak, taken prudently at the top of the 80 % range and shown only as a ratio to nominal capacity.
+- **Works as soon as the category is chosen.** With no channel selected yet, it analyses the whole bank and says so. Changing the channels, length or start clears the previous answer.
 - **Suggests, never decides.** Nothing is written; the user still submits the event through the normal validation rules. `test_advisor.py` checks scope, ranking, no overlap, read-only behaviour and wording.
 
 ### 7c. After the fact: "Pics inexpliqués" (learning loop)
@@ -623,6 +628,8 @@ flowchart TD
     LAY --> DE["/declare DeclareEvent"]
     LAY --> VA["/validation Validation"]
     LAY --> AL["/alerts Alerts (M4)"]
+    LAY --> DV["/deviations Pics inexpliqués"]
+    LAY --> AS["AssistantWidget: round button, bottom right<br/>opens a chat panel (full page: /assistant)"]
     LAY --> AU["/audit Audit (M4)"]
     LAY --> MQ["/model ModelQuality<br/>(reads /api/model/metrics)"]
     LAY --> AD["/admin Admin (central admin only)<br/>alert rules · validation rules ·<br/>categories · accounts"]
@@ -632,17 +639,17 @@ Which roles see which page ([frontend/src/routes.js](../frontend/src/routes.js))
 
 | Page | central_admin | bank_admin | bank_user |
 |---|:-:|:-:|:-:|
-| Tableau de bord, Prévisions, Calendrier, Déclarer, Alertes, Banques, Qualité du modèle, Mur d'exploitation | ✓ | ✓ | ✓ |
+| Tableau de bord, Prévisions, Assistant (round button), Calendrier, Déclarer, Alertes, Pics inexpliqués, Banques, Qualité du modèle, Mur d'exploitation | ✓ | ✓ | ✓ |
 | Validation, Audit | ✓ | ✓ | — |
 | Administration | ✓ | — | — |
 
 This menu filter only keeps the screens tidy. **Security is on the server.** A bank user who types `/audit` sees "Accès refusé", and even a hand-made API call gets 403.
 
 What each page does:
-- **Visual identity** ([theme.js](../frontend/src/theme.js)): SATIM-inspired deep red on white and light grey. Red marks what matters (forecast, peaks, active menu); green = normal, orange = warning. A plain "TF" monogram, not an official logo. Icons are drawn in `components/Icon.jsx` (no icon package added).
+- **Visual identity** ([theme.js](../frontend/src/theme.js)): SATIM-inspired deep red on white and light grey. Red marks what matters (forecast, peaks, active menu); green = normal, orange = warning. The PeakCast logo is our own, not an official SATIM one. Icons are drawn in `components/Icon.jsx` (no icon package added).
 - **Dashboard** (data from `hooks/useOperationalData.js`; the forecast is read first, then alerts and events, because the first GET of a forecast creates the run and its alerts):
   - 4 key figures: latest observed hour (vs the same hour a week earlier), expected volume over 24 h or 7 days (vs the usual level), **next expected peak** (date, % vs usual, channel, expected tx/h, linked event), alerts to handle (count, highest priority);
-  - the chart: history flowing into the forecast, a "Maintenant" line, the forecast zone tinted, 80 % band, red dots on peak hours with the highest one labelled, shaded events; 24 h / 7 days switch and the "si approuvé" scenario;
+  - the chart: history flowing into the forecast, a "Maintenant" line, the forecast zone tinted, 80 % band, red dots on peak hours with the highest one labelled, shaded events; 24 h / 7 days switch;
   - "Prochains pics": the next peak periods = the alerts of the latest run (same peak rule as the chart);
   - "Événements à venir": next 7 days, with status, impact, the estimated effect from the forecast's explanations (hidden in the all-banks view, where each bank has its own), and a badge when the event overlaps a peak;
   - "Alertes à traiter": open alerts, highest priority first.
@@ -654,7 +661,8 @@ What each page does:
   - filters and a legend;
   - a click opens the event's details and its audit history.
 - **Declare:** the form, with the visibility choices explained. After submitting, it shows the status the **server** decided and why.
-- **Validation:** the pending queue, Approve (comment optional) or Reject (reason required). It will show "si approuvé : +X %" once the scenario curve exists.
+- **Assistant** (`AssistantWidget.jsx`, `AssistantChat.jsx`, state in `hooks/useAssistant.js`): one conversation shared by the floating panel and the full page. It survives changing pages and is cleared at logout. The suggested questions stay above the input.
+- **Validation:** the pending queue, Approve (comment optional) or Reject (reason required), with the estimated effect if approved.
 
 `api/client.js`:
 - holds the token in `localStorage` (`tf_token`);
@@ -694,6 +702,10 @@ All UI text comes from `i18n/fr.js` (M4).
 | `test_ml_integration.py` | the real model: pending → only "si approuvé" moves; approved → +20 % or more on the event hours only; BNK_02 unchanged; rejected never counts; honest model label; calendar effects explained; replay stays point-in-time |
 | `test_alerts.py` / `test_alert_wording.py` | peak, grouping and priority rules, the wording rule |
 | `test_admin.py` / `test_audit.py` | admin routes, append-only audit |
+| `test_catboost.py` / `test_auto_refresh.py` | the CatBoost engine and its fallbacks; a forecast is recomputed when an event changes |
+| `test_advisor.py` / `test_deviations.py` | safest slots, unexplained deviations, their scope and audit |
+| `test_assistant.py` | assistant answers stay in the user's scope and write nothing |
+| `test_web_app.py` | the website served by FastAPI: page reload works, real 404s stay 404s |
 | `ml/tests/` | cleaning counts, no future data in features, `predict()` output, model selection and fingerprints |
 
-Last full run: **241 passed**.
+Last full run (2026-12-12): **312 passed**. The assistant package has its own 42 tests: `cd ai-assistant`, then `python -m unittest discover -s tests`.

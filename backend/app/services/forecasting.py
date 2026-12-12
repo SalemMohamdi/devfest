@@ -3,7 +3,7 @@
 Model choice (FORECAST_MODEL in .env, switch any time and restart the API):
 - catboost -> the team's CatBoost ensemble (ml_catboost/, via services/catboost_forecast.py) for the live demo
   clock. When it can't answer (replay date, missing file, error) the run falls back to LightGBM below.
-- lightgbm -> M1's LightGBM model through `ml.predict.forecast` (M1 contract, PLAN.md §2).
+- lightgbm -> M1's LightGBM model through `ml.predict.forecast` (M1 contract, docs/team/PLAN.md §2).
 - baseline, or if the ML call fails -> the built-in seasonal-naive baseline below. This is the
   required safe fallback (CLAUDE.md §12), so the demo always has a forecast.
 The model that really ran is stored on each run (model_version) and shown in the UI.

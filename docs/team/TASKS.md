@@ -11,17 +11,17 @@
 - [x] ML-1 [P0] `clean.py` → `tx_clean.parquet` (392,352 rows, no dupes, no pre-launch rows)
   - Verified with `python -m ml.clean` twice. Parquet SHA-256 matched, all seven CSVs and the dictionary retained their original hashes, and all four deduplicated source measures matched the Parquet exactly by key.
   - `python -m pytest ml/tests -q` passed 15 tests covering the active grid, source gaps and zeros, invalid rows, inclusive label windows and national labels. The four EDA scripts completed and generated CSV/JSON reports and five PNGs. The event study produced identical outputs when all transaction values after the training cutoff were replaced.
-  - Results, assumptions, known limits and reproduction commands are in [the ML-1 data report](docs/model_card.md).
+  - Results, assumptions, known limits and reproduction commands are in [the ML-1 data report](../model_card.md).
 - [x] ML-2 [P0] `predict.py` stub (baseline, final signature) — **by 13:00**
   - `python -m pytest ml/tests -q` passed 27 tests. The Parquet smoke test returned 840 points for BNK_01 and 4,200 for all banks, with 4,185 using lag 168 h and 15 using lag 336 h. Replay ignored future volumes and returned 672 points before the BNK_02/MOBILE launch.
-  - The read-only SQLite smoke test matched all 840 BNK_01 Parquet points. See [the integration example](docs/model_card.md#ml-2--référence-saisonnière-et-contrat-dintégration) for the input and output contract and fallback policy.
+  - The read-only SQLite smoke test matched all 840 BNK_01 Parquet points. See [the integration example](../model_card.md#ml-2--référence-saisonnière-et-contrat-dintégration) for the input and output contract and fallback policy.
 - [x] ML-3 [P1] `features.py` + `events.py` (effect groups, status weights)
   - Built 392,352 hourly rows for each bucket, with 87 / 84 / 81 model columns for H1 / H24 / H168. Terminal offline features matched online results after replacing future volumes. A read-only SQLite check matched all 840 feature rows for BNK_01 against raw CSV/Parquet inputs.
   - Event replay compiled 249 versions, kept 151 events at the October cutoff, and withheld unavailable historical confidence for 16 lunar estimates. Tests covered event changes after the origin, regional and channel exposure, pending scenarios, private declarations, and status isolation.
-  - `python -m pytest ml/tests backend/tests -q` passed 101 tests. The manifest is produced in `data/processed/feature_manifest.json`. See [the ML-3 report](docs/model_card.md#ml-3--features-causales-et-calendrier) for timings, constraints, and the runnable example.
+  - `python -m pytest ml/tests backend/tests -q` passed 101 tests. The manifest is produced in `data/processed/feature_manifest.json`. See [the ML-3 report](../model_card.md#ml-3--features-causales-et-calendrier) for timings, constraints, and the runnable example.
 - [x] ML-4 [P1] `train.py` + `evaluate.py`, H168 first → `metrics.json`
-  - Running `python -m ml.train` (235.19 s) and `python -m ml.evaluate` (105.03 s) produced three benchmark boosters and [metrics.json](ml/artifacts/metrics.json). Terminal baseline → LightGBM WAPE was 28.17% → 17.96% (H1), 28.80% → 19.56% (H24), and 28.93% → 20.04% (H168) across 465 shared test origins. Baseline scores matched the prior replay for both terminal points and trajectories.
-  - `python -m pytest ml/tests backend/tests -q` passed 107 tests. Reloaded boosters reproduced their control outputs, and a 4,200-point replay with modified future volumes matched the explicit history cutoff by series and hour. See [the ML-4 report](docs/model_card.md#ml-4--entraînement-et-benchmark-lightgbm) for ablation, peak metrics, and reproducible commands.
+  - Running `python -m ml.train` (235.19 s) and `python -m ml.evaluate` (105.03 s) produced three benchmark boosters and [metrics.json](../../ml/artifacts/metrics.json). Terminal baseline → LightGBM WAPE was 28.17% → 17.96% (H1), 28.80% → 19.56% (H24), and 28.93% → 20.04% (H168) across 465 shared test origins. Baseline scores matched the prior replay for both terminal points and trajectories.
+  - `python -m pytest ml/tests backend/tests -q` passed 107 tests. Reloaded boosters reproduced their control outputs, and a 4,200-point replay with modified future volumes matched the explicit history cutoff by series and hour. See [the ML-4 report](../model_card.md#ml-4--entraînement-et-benchmark-lightgbm) for ablation, peak metrics, and reproducible commands.
 
 **M2 — Backend**
 - [x] BE-1 [P0] Repo skeleton, `.gitignore`, `requirements.txt`, `.env.example`, branch protection
@@ -93,25 +93,25 @@
 - [ ] TM-2 Pitch slides v1 + one dry run on the real app
 
 **🏁 End of Day 2 check (= P0 minimum demo)**
-- [ ] BNK_01 user declares event → status `en_attente`, global calendar unchanged
-- [ ] BNK_02 user cannot see it (UI **and** API: 404) nor BNK_01 forecasts (403)
-- [ ] Central admin approves → audit shows create + approve
-- [ ] Forecast re-run → BNK_01 forecast rises on those hours, effect explained
-- [ ] Alert "Pic de volume attendu" with priority, horizon, reason, action
-- [ ] LightGBM beats the baseline on the test set (or baseline served + stated)
+- [x] BNK_01 user declares event → status `en_attente`, global calendar unchanged
+- [x] BNK_02 user cannot see it (UI **and** API: 404) nor BNK_01 forecasts (403)
+- [x] Central admin approves → audit shows create + approve
+- [x] Forecast re-run → BNK_01 forecast rises on those hours, effect explained
+- [x] Alert "Pic de volume attendu" with priority, horizon, reason, action
+- [x] LightGBM beats the baseline on the test set (or baseline served + stated)
 
 ## Day 3 — polish & ship
 - [ ] Day 2 P0 bugs fixed first
 - [x] [P2] Scenario curve in validation queue (FE-6 / BE-11)
-- [ ] [P2] Replay: observed vs forecast + unusual-deviation markers
-- [ ] [P2] Admin page finished if not done on Day 2 (DO-7)
+- [x] [P2] Replay: observed vs forecast (Model page) + unusual deviations ("Pics inexpliqués")
+- [x] [P2] Admin page finished if not done on Day 2 (DO-7)
 - [ ] [P2] Capacity % on bank total
 - [x] [P2] Innovation: "Pics inexpliqués" learning loop (`GET /deviations`, `Deviations.jsx`, `test_deviations.py`)
 - [x] [P2] Innovation: Smart Window Advisor on the declare form (`GET /forecasts/windows`, `WindowAdvisor.jsx`, `test_advisor.py`)
 - [ ] Go/no-go at 09:00 for P3 → decision: ______
-- [ ] [P3] Gemini assistant (BE-12 / FE-10)
-- [ ] [P3] Wall display page (DO-10)
-- [ ] [P3] Cloud Run deployment / Docker
+- [x] [P3] Gemini assistant (BE-12 / FE-10)
+- [x] [P3] Wall display page (DO-10)
+- [x] [P3] Docker (`docker compose up --build`); Cloud Run not done, by choice
 - [ ] **12:00 feature freeze**
 - [x] ML-9 Réentraînement arrêté au 31 octobre. Trois boosters versionnés (380 248 cibles chacun), chargement vérifié depuis un clone propre sans `data/processed/` et 840 points valides pour BNK_01. Suite complète du clone après préparation des données de test **232 réussites**.
 - [ ] ML-10 Model card final (M4 proofreads)

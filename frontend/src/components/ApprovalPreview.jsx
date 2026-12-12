@@ -22,7 +22,7 @@ export function ApprovalComparison({ event, preview, comparisonLabel }) {
           {preview.channels.map((channel) => label("channelsShort", channel)).join(", ")}
         </Text>
       </div>
-      <SimpleGrid cols={{ base: 1, sm: phases.length }} spacing="sm">
+      <SimpleGrid type="container" cols={{ base: 1, "560px": phases.length }} spacing="sm">
         {phases.map(([phase, [first, last]]) => {
           const points = preview.points.filter((p) => first <= p.ts && p.ts <= last);
           const current = sumOf(points, "yhat");

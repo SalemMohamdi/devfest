@@ -1,6 +1,6 @@
 # UNDERSTANDING.md — SATIM "Transaction Forecast" (DevFest Algiers 2026, FinTech track)
 
-> Source: `4. DevFest challenge - SATIM_ TRANSACTION FORECAST.pdf` (14 pages), plus `data/raw/data_dictionary.md`.
+> Source: the organisers' challenge PDF "4. DevFest challenge - SATIM_ TRANSACTION FORECAST" (14 pages, not kept in the repo), plus `data/raw/data_dictionary.md`.
 > This file explains the challenge in plain words. Read it before you write any code.
 
 ---

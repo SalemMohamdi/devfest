@@ -43,7 +43,7 @@ function Drivers({ hour }) {
       {attribution.breakdown && (
         <div>
           <Text size="sm" fw={650} mb="xs">{t.breakdown}</Text>
-          <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs" className="tf-assistant-breakdown">
+          <SimpleGrid type="container" cols={{ base: 2, "560px": 4 }} spacing="xs" className="tf-assistant-breakdown">
             {Object.entries(attribution.breakdown).map(([name, value]) => (
               <div key={name}>
                 <Text size="xs" c="dimmed">{t[name]}</Text>

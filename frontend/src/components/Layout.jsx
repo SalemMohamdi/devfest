@@ -15,8 +15,10 @@ import { NavLink as RouterLink, Outlet, useLocation, useNavigate } from "react-r
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { fmtDateTime, fr, label } from "../i18n/fr.js";
-import { MENU, NAV_GROUPS, WALL } from "../routes.js";
+import useAssistant from "../hooks/useAssistant.js";
+import { ASSISTANT_PATH, MENU, NAV_GROUPS, WALL } from "../routes.js";
 import { tokens } from "../theme.js";
+import AssistantWidget from "./AssistantWidget.jsx";
 import Icon from "./Icon.jsx";
 import NotificationBell from "./NotificationBell.jsx";
 import { PeakCastLogo, PeakMark } from "./Logo.jsx";
@@ -55,7 +57,7 @@ function NavItem({ item, collapsed, active, badge }) {
 
 /** The menu itself, shared by the desktop sidebar and the mobile drawer. */
 function SidebarContent({ user, collapsed, pathname, openAlerts, onLogout, onToggle }) {
-  const items = MENU.filter((item) => item.roles.includes(user.role));
+  const items = MENU.filter((item) => item.nav !== false && item.roles.includes(user.role));
   const groups = NAV_GROUPS.map((g) => ({ key: g, items: items.filter((i) => i.group === g) })).filter((g) => g.items.length);
   const roleLine = `${label("roles", user.role)}${user.bank_id ? ` · ${user.bank_id}` : ""}`;
 
@@ -137,6 +139,17 @@ export default function Layout() {
   const [alertList, setAlertList] = useState(null); // open ("nouvelle") alerts in the user's scope
   const location = useLocation();
   const navigate = useNavigate();
+
+  // The assistant: one conversation for the floating panel and the full page.
+  const [chatOpen, { toggle: toggleChat, close: closeChat }] = useDisclosure(false);
+  const onAssistantPage = location.pathname === ASSISTANT_PATH;
+  const assistant = useAssistant(user, chatOpen || onAssistantPage);
+  // A link in an answer may point to the page already shown (another alert, a new draft): reopen that page.
+  const [visit, setVisit] = useState(0);
+  const onFollowLink = () => {
+    setVisit((v) => v + 1);
+    if (window.matchMedia("(max-width: 48em)").matches) closeChat(); // on a phone the panel hides the page
+  };
 
   useEffect(() => {
     api.getMeta().then((m) => setAsOf(m.as_of)).catch(() => setAsOf(null));
@@ -230,10 +243,15 @@ export default function Layout() {
       <AppShell.Main className="tf-main">
         <div className="tf-progress" aria-hidden="true" />
         {/* key = path: each page fades in once when it opens (off for prefers-reduced-motion) */}
-        <Box maw={1500} mx="auto" key={location.pathname} className="tf-page-enter">
-          <Outlet />
+        <Box maw={1500} mx="auto" pb={72} key={`${location.pathname}-${visit}`} className="tf-page-enter">
+          <Outlet context={{ assistant }} />
         </Box>
       </AppShell.Main>
+
+      {!onAssistantPage && (
+        <AssistantWidget assistant={assistant} opened={chatOpen} onToggle={toggleChat} onClose={closeChat}
+                         onFollowLink={onFollowLink} />
+      )}
     </AppShell>
   );
 }

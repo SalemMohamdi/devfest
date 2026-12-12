@@ -1,7 +1,7 @@
 # CLAUDE.md — Transaction Forecast (DevFest Algiers 2026 · SATIM · FinTech)
 
 Rules for every Claude Code session on this repo. **Follow them exactly. If a request conflicts with a rule here, say so before acting.**
-Full details: [UNDERSTANDING.md](UNDERSTANDING.md) (challenge rules) · [DATA_NOTES.md](DATA_NOTES.md) (data traps) · [ARCHITECTURE.md](ARCHITECTURE.md) (design + full API contract) · [PLAN.md](PLAN.md) / [TASKS.md](TASKS.md) (who does what).
+Full details: [UNDERSTANDING.md](UNDERSTANDING.md) (challenge rules) · [DATA_NOTES.md](DATA_NOTES.md) (data traps) · [ARCHITECTURE.md](ARCHITECTURE.md) (design + full API contract) · [PLAN.md](docs/team/PLAN.md) / [TASKS.md](docs/team/TASKS.md) (who does what).
 
 ## 1. What we build
 A web platform that forecasts hourly payment volumes per **bank × channel** at **+1h, +24h, +168h** with an **uncertainty range**, and includes:
@@ -15,9 +15,9 @@ Synthetic data only. 3-day hackathon. **A working demo beats an ambitious unfini
 ## 2. Stack (do not add frameworks without the team's OK)
 - **Python 3.11**, one venv at repo root, `requirements.txt` (pinned).
 - **Backend:** FastAPI, SQLAlchemy 2, SQLite (`backend/app.db`), Pydantic, PyJWT, bcrypt.
-- **ML:** pandas, pyarrow, LightGBM, joblib.
+- **ML:** pandas, pyarrow, LightGBM, CatBoost, joblib.
 - **Frontend:** React 18 + Vite, **JavaScript** (no TypeScript), Mantine UI, Recharts, FullCalendar, react-router.
-- **Optional (P3 only):** Gemini via `google-genai` (model from `GEMINI_MODEL` env), Docker / Google Cloud Run.
+- **Optional (P3 only):** Gemini or Groq via HTTPX (`ASSISTANT_PROVIDER` in `.env`). **Deployment:** Docker Compose.
 - **Not used:** Django, Node backend, PostgreSQL, Celery/Redis, Next.js, Tailwind, Prophet, deep learning.
 
 ## 3. Folder structure and owners
@@ -29,7 +29,9 @@ backend/app/       main, config, db, models, schemas, security, scope, timeutil,
 backend/scripts/seed.py · backend/tests/                                  [M2, test_isolation with M4]
 frontend/src/      api/client.js, auth/, components/, pages/, utils/time.js                                   [M3]
 frontend/src/      api/mock/, i18n/fr.js, pages/{Alerts,Audit,Admin,Wall}.jsx                                [M4]
-docs/              model_card [M1] · security_checklist, bugs [M4] · demo_script, slides, screenshots [team]
+ml_catboost/       team CatBoost ensemble (served with FORECAST_MODEL=catboost) · ai-assistant/  assistant answer package
+docs/              model_card [M1] · security_checklist, bugs [M4] · slides, screenshots [team] · team/ (PLAN, TASKS, SUBMISSION_CHECKLIST)
+Dockerfile, docker-compose.yml, .dockerignore   one-command demo (README, Option A)
 README.md [M4]     CLAUDE.md, ARCHITECTURE.md §7 (contract), requirements.txt, package.json = shared (change only via a small announced PR)
 ```
 **Stay inside the folders of the person you are helping.** If a change needs another owner's folder or a shared file, stop and tell the user. Don't do it silently.
@@ -43,6 +45,7 @@ python -m backend.scripts.seed
 uvicorn backend.app.main:app --reload --port 8000     # API, Swagger at /docs
 cd frontend && npm install && npm run dev             # :5173, proxies /api → :8000
 pytest backend/tests
+docker compose up --build                             # or the whole app in one container, :8080
 ```
 On Windows, run Python data scripts with `PYTHONIOENCODING=utf-8`.
 
@@ -132,7 +135,7 @@ Never show a raw code in the UI. Never compare accented strings in code: map CSV
 - **Model selection:** serve LightGBM for a horizon **only if** it beats the baseline on test WAPE. Otherwise serve the baseline and say so.
 - **Peak:** `yhat ≥ N × (1 + pct)` (default 30%) and `yhat ≥ min_volume` (default 100), or `yhat ≥ abs_threshold`.
 - **Demo clock:** `AS_OF` env, default `2026-10-31T23:00:00+01:00`. An earlier `as_of` = replay mode with observed values.
-- **`ml.predict.forecast(...)` signature** (PLAN.md §2) is a contract between M1 and M2. Don't change it without both.
+- **`ml.predict.forecast(...)` signature** (docs/team/PLAN.md §2) is a contract between M1 and M2. Don't change it without both.
 
 ## 10. API contract (summary — full shapes in ARCHITECTURE.md §7)
 Base `/api`, JSON, `Authorization: Bearer <jwt>`, errors `{"detail": "..."}` (400/401/403/404/422).
@@ -149,7 +152,8 @@ POST /events/{id}/approve {comment?} · POST /events/{id}/reject {comment} · GE
 GET  /alerts?bank_id&status&priority&horizon · POST /alerts/{id}/ack {comment}
 GET|POST|PATCH /admin/users · GET|POST /admin/categories · GET|PUT /admin/validation-rules · GET|PUT /admin/alert-rules
 GET  /audit?entity_id&actor&action&start&end · GET /model/metrics
-(P3) POST /assistant/parse-event {text} → {draft} · POST /assistant/ask {question} → {answer,sources} · GET /wall
+GET  /forecasts/windows?category&channels&duration_hours&start&bank_id (safest slots) · GET /deviations?bank_id&status · POST /deviations/{id}/dismiss {comment}
+GET  /assistant/status · POST /assistant/parse-event {text} → {draft} · POST /assistant/ask {question} → {answer,sources}
 ```
 - Any change to these paths or fields = a **contract change**. Update ARCHITECTURE.md §7, `frontend/src/api/client.js` and `frontend/src/api/mock/` in the same PR, and announce it to the team.
 - The frontend calls the API **only** through `frontend/src/api/client.js`.
@@ -164,10 +168,10 @@ Title is always **"Pic de volume attendu"**. Each alert has:
 - `status`.
 
 ## 12. Priorities and working style
-- Build in order **P0 → P1 → P2 → P3** (PLAN.md §4). Don't start P3 (assistant, wall, Cloud Run) unless the team says P0+P1 are green.
+- Build in order **P0 → P1 → P2 → P3** (docs/team/PLAN.md §4). Don't start P3 (assistant, wall, Cloud Run) unless the team says P0+P1 are green.
 - Keep fallbacks working: `FORECAST_MODEL=baseline` (API) and `VITE_USE_MOCK=true` (frontend).
 - Small changes, small PRs. `main` must always run. Never commit `.env`, `app.db`, `data/processed/`, `node_modules/`, `.venv/`. Do commit `ml/artifacts/`.
 - After a backend change, run `pytest backend/tests`. After a UI change, check the page with the 3 roles (central admin, BNK_01 user, BNK_02 user).
 - Write code and comments in English. Write UI text in French, via `fr.js`.
 - Explain things simply: some team members are beginners.
-- Tick the matching box in TASKS.md when a task is done.
+- Tick the matching box in docs/team/TASKS.md when a task is done.

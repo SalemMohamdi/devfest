@@ -12,8 +12,8 @@
 | Team | **M1** = data/ML (Python, pandas). **M2** = backend (Python API + DB). **M3** = frontend core screens (React). **M4** = frontend #2 (admin/ops pages), UI wording, QA, README. **Demo & pitch = whole team together.** |
 | Stack | **Python 3.11 + FastAPI + SQLite + LightGBM** · **React (Vite, JavaScript) + Mantine UI + Recharts + FullCalendar** |
 | Timing | 3 working days (~10 h each). Deadline = end of Day 3 afternoon. Code freeze 3 hours before. |
-| Machines | Python 3.10+ and Node 18+ on every laptop. Plain commands. Docker is optional (Day 3, if time). |
-| Deployment | **Local demo on one laptop** = the plan. Google Cloud Run = nice-to-have (also earns points for Google tech). |
+| Machines | Python 3.10+ and Node 18+ on every laptop. Plain commands, or Docker (one command, see README). |
+| Deployment | **Docker Compose on one machine**: one container, FastAPI serves the API and the built website. The same image could run on Google Cloud Run later (not done). |
 | AI assistant | Optional Gemini or Groq integration for the synthetic demo. |
 | Git | One GitHub repo, short-lived feature branches, pull requests, one person merges. |
 | Language | **UI in French** (data and jury are French-speaking; we show `confirmé`, `pic de volume attendu`). **Code, API and docs in English.** |
@@ -122,7 +122,7 @@ Same thing as ASCII, for the terminal:
 | Calendar | **FullCalendar** (month + list views) | A good-looking calendar in 30 lines, colors per status. | Writing our own grid |
 | Mobile | **Responsive web pages** (Mantine is responsive) | No second codebase. | Flutter/Android app (separate project, no time) |
 | AI (optional) | **Gemini or Groq** via HTTPX, selected with `ASSISTANT_PROVIDER` in `.env` | Structured intent and event-draft fields. FastAPI resolves them against platform data. | A local LLM or model-controlled writes |
-| Hosting (optional) | **Google Cloud Run** (1 container: FastAPI serves the built React files) | One URL, free tier, Google tech. | Kubernetes, separate frontend hosting |
+| Hosting | **Docker Compose** (1 container: FastAPI serves the built React files) | One command, one URL, no account needed. Portable to Cloud Run. | Kubernetes, separate frontend hosting |
 | Background jobs | **None**: forecasts run on request (≈ 4,200 points in < 1 s) | Fewer moving parts. | Celery/Redis/Kafka (overkill) |
 
 ---
@@ -134,7 +134,8 @@ One Python environment at the repo root (backend imports `ml` directly). One Nod
 ```
 transaction-forecast/
 ├── README.md                 # setup, run, demo accounts, architecture summary, AI disclosure
-├── UNDERSTANDING.md  DATA_NOTES.md  ARCHITECTURE.md  PLAN.md  TASKS.md  CLAUDE.md
+├── UNDERSTANDING.md  DATA_NOTES.md  ARCHITECTURE.md  CLAUDE.md
+├── Dockerfile  docker-compose.yml  .dockerignore   # one-command demo (README, Option A)
 ├── requirements.txt          # API, forecasting and test dependencies
 ├── .env.example              # JWT_SECRET, AS_OF, DEMO_PASSWORD, ASSISTANT_PROVIDER, provider keys and models
 ├── data/
@@ -162,7 +163,7 @@ transaction-forecast/
 │   │   ├── scope.py          # allowed_bank_ids(user), can_see_event(user, event)  ← ONLY place for isolation rules
 │   │   ├── timeutil.py       # to_iso(), parse_iso(): always +01:00
 │   │   ├── routers/          # auth, meta, history, forecasts, events, alerts, admin, audit, model, assistant
-│   │   └── services/         # validation.py, audit.py, forecasting.py, alerts.py, assistant.py
+│   │   └── services/         # validation.py, audit.py, forecasting.py, catboost_forecast.py, alerts.py, advisor.py, deviations.py, assistant_*.py
 │   ├── scripts/seed.py       # CSV → app.db (banks, users + demo passwords, transactions, events, audit log)
 │   └── tests/                # test_isolation.py, test_validation.py, test_alert_wording.py, test_audit.py
 ├── frontend/                 # OWNER: M3 (core screens) + M4 (mocks, fr.js, Alerts/Audit/Admin/Wall pages)
@@ -180,6 +181,7 @@ transaction-forecast/
     ├── model_card.md         # protocol, metrics, known limits (OWNER: M1, proofread by M4)
     ├── security_checklist.md # manual isolation/validation/audit checks (OWNER: M4)
     ├── bugs.md               # QA bug list (OWNER: M4)
+    ├── team/                 # PLAN.md, TASKS.md, SUBMISSION_CHECKLIST.md (internal)
     ├── slides/               # pitch slides (OWNER: whole team)
     └── screenshots/          # backup if the live demo fails
 ```
@@ -493,7 +495,8 @@ The Calendar what-if compares one in-memory change at a time over the same 168-h
 | GET | `/assistant/status` | any signed-in user | `{status}` reports availability for the synthetic demo. |
 | POST | `/assistant/parse-event` | any | `{text}` → `{draft: <event fields>, warnings[]}`. **Nothing is saved.** The user reviews it in the normal form, then calls `POST /events`. |
 | POST | `/assistant/ask` | any (scoped) | `{question, bank_id?, channel?, reference?}` → grounded answer and sources, with structured forecast details, a draft or a scenario when relevant. |
-| GET | `/wall` | any (scoped) | `{as_of, banks:[{bank_id, next_peak, alerts_open, max_capacity_pct}]}` for the wall display |
+
+The wall display (`/wall` in the web app) has no route of its own: it reuses the dashboard's data.
 
 ---
 

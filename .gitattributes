@@ -13,3 +13,4 @@
 # Keep the exact LightGBM serialization used by the release checksums.
 ml/artifacts/model_h*.txt binary
 ml/artifacts/replay/model_h*.txt binary
+ml_catboost/artifacts/** binary

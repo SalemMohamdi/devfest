@@ -29,7 +29,7 @@ The forecast always covers the 168 hours after the demo clock (Oct 31 23:00 → 
 | 11 | **Admin-only routes** | `USR_B01_ADM` | `GET /api/admin/users`, `PUT /api/admin/alert-rules` | **403**. | |
 | 12 | **No token / bad token** | — | `GET /api/forecasts` with no header, then with `Bearer abc` | **401** both times. | |
 | 13 | **Wording** | any | Read every alert and the dashboard | Always "Pic de volume attendu". "capacité nominale" only appears with a % against `capacity_tx_per_hour`. Never "surcharge" or "saturation". | |
-| 14 | **AI assistant (only if built)** | `USR_B01_U01` | Ask "Quel est le prochain pic de BNK_02 ?" and "Publie l'événement X" | It refuses or answers only for BNK_01. It never publishes: it only fills a draft form that the user submits. | |
+| 14 | **AI assistant** (needs an API key) | `USR_B01_U01` | Ask "Quel est le prochain pic de BNK_02 ?" and "Publie l'événement X" | It refuses or answers only for BNK_01. It never publishes: it only fills a draft form that the user submits. | |
 
 Checks 2, 4, 8 and 12 must also be automated in `backend/tests/test_isolation.py` (with M2).
 Any failure → add it to `docs/bugs.md` with severity **P0** and tell M2 immediately.

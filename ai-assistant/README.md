@@ -28,7 +28,7 @@ The tests use synthetic forecasts, alerts, and events. They require only Python'
 
 ## Run it in the app
 
-Set `ASSISTANT_PROVIDER=gemini` and `GEMINI_API_KEY` in the root `.env`, restart FastAPI and open **Assistant** in the sidebar. For Groq, set `ASSISTANT_PROVIDER=groq` and `GROQ_API_KEY`. The selected provider extracts an intent or draft from a synthetic question. FastAPI resolves bank and channel scope and supplies the facts. It uses the saved forecast when current and computes an in-memory forecast when a saved run is unavailable. The user opens the declaration form to submit a draft or starts a read-only comparison with the **Comparer les prévisions** button.
+Set `ASSISTANT_PROVIDER=gemini` and `GEMINI_API_KEY` in the root `.env`, restart FastAPI and click the round assistant button at the bottom right. For Groq, set `ASSISTANT_PROVIDER=groq` and `GROQ_API_KEY`. The selected provider extracts an intent or draft from a synthetic question. FastAPI resolves bank and channel scope and supplies the facts. It uses the saved forecast when current and computes an in-memory forecast when a saved run is unavailable. The user opens the declaration form to submit a draft or starts a read-only comparison with the **Comparer les prévisions** button.
 
 ```python
 from forecast_assistant import answer_next_peak

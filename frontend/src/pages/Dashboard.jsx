@@ -8,7 +8,7 @@ import EmptyState from "../components/EmptyState.jsx";
 import FilterBar, { FilterSelect } from "../components/FilterBar.jsx";
 import { Link } from "react-router-dom";
 import {
-  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, SimpleGrid, Stack, Switch, Text, Tooltip,
+  Alert, Badge, Button, Card, Grid, Group, Loader, SegmentedControl, SimpleGrid, Stack, Text, Tooltip,
 } from "@mantine/core";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -80,12 +80,11 @@ export default function Dashboard() {
   const [bankId, setBankId] = useState(isCentral ? "ALL" : undefined);
   const [channel, setChannel] = useState("ALL");
   const [hours, setHours] = useState(168);
-  const [scenario, setScenario] = useState(false);
   const [category, setCategory] = useState(null); // event category filter (null = all)
   const [metrics, setMetrics] = useState(null);
 
   const { meta, banks, history, forecast, alerts, events, loading, error, reload } = useOperationalData({
-    bankId, channel, hours, scenario,
+    bankId, channel, hours,
   });
   const asOf = meta?.as_of;
 
@@ -256,8 +255,6 @@ export default function Dashboard() {
               <Group gap="sm" wrap="wrap">
                 <SegmentedControl size="xs" value={String(hours)} onChange={(v) => setHours(Number(v))}
                                   data={[{ value: "24", label: fr.ui.range["24"] }, { value: "168", label: fr.ui.range["168"] }]} />
-                <Switch size="xs" label={fr.forecast.scenario} checked={scenario}
-                        onChange={(e) => setScenario(e.currentTarget.checked)} />
                 {forecast?.model && (
                   <Tooltip label={fr.ui.model.help} withArrow>
                     <Badge variant="light" color="gray">
